@@ -1,0 +1,180 @@
+package dev.glypher.engine
+
+import dev.glypher.core.matrix.Frame
+import dev.glypher.core.model.Profile
+import dev.glypher.core.model.Scene
+import dev.glypher.core.render.Compositor
+import dev.glypher.core.render.RenderContext
+import dev.glypher.core.rules.ContextEvent
+import dev.glypher.core.rules.Decision
+import dev.glypher.core.rules.EngineState
+import dev.glypher.core.rules.RuleEngine
+import dev.glypher.core.rules.RuleTrace
+import dev.glypher.data.GlypherSettings
+import dev.glypher.glyph.MatrixChannel
+import dev.glypher.glyph.MatrixDriver
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.ZoneId
+
+/** What the director is doing, for the Home screen, the "Why?" panel and diagnostics. */
+data class DirectorState(
+    val running: Boolean = false,
+    val decision: Decision? = null,
+    val trace: List<RuleTrace> = emptyList(),
+    val frame: Frame = Frame.BLANK,
+    val nextWakeInMs: Long? = null,
+)
+
+/**
+ * The engine loop: context + rules -> decision -> composited frame -> driver.
+ *
+ * It sleeps until something changes (a context, an event, settings, the library) or until the
+ * renderer says the picture will change ([Compositor.nextChangeAt]), capped by maxFps. Static
+ * scenes therefore cost no CPU between context changes. All work runs on [dispatcher], which must
+ * be single-threaded so state needs no locking.
+ */
+class Director(
+    private val scope: CoroutineScope,
+    private val dispatcher: CoroutineDispatcher,
+    private val hub: ContextHub,
+    private val driver: MatrixDriver,
+    private val settings: Flow<GlypherSettings>,
+    private val profiles: Flow<List<Profile>>,
+    private val scenes: Flow<List<Scene>>,
+    private val monotonicClock: () -> Long,
+    private val wallClock: () -> Long,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val compositor: Compositor = Compositor(),
+) {
+    private val _state = MutableStateFlow(DirectorState())
+    val state: StateFlow<DirectorState> = _state.asStateFlow()
+
+    private val poke = Channel<Unit>(Channel.CONFLATED)
+    private var job: Job? = null
+
+    // Confined to [dispatcher].
+    private var currentSettings = GlypherSettings()
+    private var profileList: List<Profile> = emptyList()
+    private var sceneMap: Map<String, Scene> = emptyMap()
+    private var engineState = EngineState()
+    private val pendingEvents = ArrayList<ContextEvent>()
+    private val pendingDismissals = HashSet<String>()
+    private var lastSubmitAt = Long.MIN_VALUE / 2
+    private var lastReassertAt = 0L
+    private var showing = false
+    private val ruleEngine = RuleEngine(sceneCycleMs = { id -> sceneMap[id]?.let(::cycleOf) })
+
+    fun start() {
+        if (job != null) return
+        driver.acquire()
+        job = scope.launch(dispatcher) {
+            launch { settings.collect { currentSettings = it; poke() } }
+            launch { profiles.collect { profileList = it; poke() } }
+            launch { scenes.collect { list -> sceneMap = list.associateBy { it.id }; poke() } }
+            launch { hub.snapshot.collect { poke() } }
+            launch { hub.events.collect { pendingEvents += it; poke() } }
+            launch { hub.dismissals.collect { pendingDismissals += it; poke() } }
+            _state.value = _state.value.copy(running = true)
+            loop()
+        }
+    }
+
+    fun stop() {
+        job?.cancel()
+        job = null
+        driver.clear(MatrixChannel.APP)
+        driver.release()
+        showing = false
+        _state.value = DirectorState(running = false)
+    }
+
+    /** Wake the loop now (e.g. after the AOD toy tick or a screen-on event). */
+    fun poke() {
+        poke.trySend(Unit)
+    }
+
+    /** Re-send the current frame even if unchanged (after firmware lights may have covered it). */
+    fun reassert() {
+        driver.invalidate()
+        poke()
+    }
+
+    /** Called by the AOD toy on each EVENT_AOD: mirror the current picture on the toy channel. */
+    fun pushToToy() {
+        scope.launch(dispatcher) {
+            driver.submit(MatrixChannel.TOY, _state.value.frame, currentSettings.brightness)
+        }
+    }
+
+    private suspend fun loop() {
+        while (currentCoroutineContext().isActive) {
+            val now = monotonicClock()
+            val nextWake = tick(now)
+            val wait = nextWake?.let { (it - monotonicClock()).coerceAtLeast(1) }
+            _state.value = _state.value.copy(nextWakeInMs = wait)
+            if (wait == null) poke.receive() else withTimeoutOrNull(wait) { poke.receive() }
+        }
+    }
+
+    /** One evaluation + render. Returns the monotonic time of the next needed wake-up, or null. */
+    private fun tick(now: Long): Long? {
+        val s = currentSettings
+        val profile = profileList.firstOrNull { it.id == s.activeProfileId } ?: profileList.firstOrNull()
+        if (!s.enabled || profile == null) {
+            if (showing) { driver.clear(MatrixChannel.APP); showing = false }
+            pendingEvents.clear(); pendingDismissals.clear()
+            _state.value = _state.value.copy(decision = null, trace = emptyList(), frame = Frame.BLANK)
+            return null
+        }
+
+        val snapshot = hub.snapshot.value
+        val evaluation = ruleEngine.evaluate(profile, snapshot, pendingEvents.toList(), pendingDismissals.toSet(), engineState, now)
+        pendingEvents.clear()
+        pendingDismissals.clear()
+        engineState = evaluation.state
+        val decision = evaluation.decision
+
+        val ctx = RenderContext(values = snapshot.values, wallClockMs = wallClock(), zone = zone())
+        val stack = (listOfNotNull(decision.base) + decision.overlays).mapNotNull { d ->
+            sceneMap[d.sceneId]?.let { it to (now - d.since).coerceAtLeast(0) }
+        }
+
+        val frame = if (stack.isEmpty()) Frame.BLANK else compositor.renderStack(stack, ctx)
+        if (decision.isOff || stack.isEmpty()) {
+            if (showing) { driver.clear(MatrixChannel.APP); showing = false }
+        } else {
+            val reassertDue = s.reassertMs > 0 && now - lastReassertAt >= s.reassertMs
+            if (reassertDue) { driver.invalidate(); lastReassertAt = now }
+            driver.submit(MatrixChannel.APP, frame, s.brightness)
+            lastSubmitAt = now
+            showing = true
+        }
+        _state.value = _state.value.copy(decision = decision, trace = evaluation.trace, frame = frame)
+
+        // When must we wake next?
+        val minFrameGap = 1000L / s.maxFps.coerceIn(1, 60)
+        val renderWake = stack.mapNotNull { (scene, t) -> compositor.nextChangeAt(scene, t, ctx)?.let { next -> now + (next - t) } }
+            .minOrNull()?.coerceAtLeast(lastSubmitAt + minFrameGap)
+        val expiryWake = engineState.activations.values.mapNotNull { it.expiresAt }.minOrNull()
+        val holdWake = profile.rules.mapNotNull { r ->
+            engineState.shownSince[r.id]?.plus(r.action.minDisplayMs)?.takeIf { it > now }
+        }.minOrNull()
+        val reassertWake = if (showing && s.reassertMs > 0) lastReassertAt + s.reassertMs else null
+        return listOfNotNull(renderWake, expiryWake, holdWake, reassertWake).minOrNull()
+    }
+
+    private fun cycleOf(scene: Scene): Long? = scene.cycleMs ?: scene.layers.mapNotNull { layer ->
+        (layer.source as? dev.glypher.core.model.FramesSource)?.frames?.sumOf { it.durationMs.toLong() }
+    }.maxOrNull()
+}

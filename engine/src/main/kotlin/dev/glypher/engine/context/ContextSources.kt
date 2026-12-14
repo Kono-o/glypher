@@ -1,0 +1,270 @@
+package dev.glypher.engine.context
+
+import android.Manifest
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyManager
+import android.util.Log
+import androidx.core.content.ContextCompat
+import dev.glypher.core.model.ContextKey
+import dev.glypher.core.model.EventKey
+import dev.glypher.core.rules.ContextEvent
+import dev.glypher.engine.ContextHub
+import dev.glypher.engine.safely
+import java.time.LocalDateTime
+import kotlin.math.abs
+
+/**
+ * A producer of context state/events. Sources are started by the engine service and must not do
+ * any polling: they register callbacks/receivers and report changes into the [ContextHub].
+ */
+interface ContextSource {
+    val name: String
+    /** Runtime permissions required; the source reports itself unavailable without them. */
+    val permissions: List<String> get() = emptyList()
+    fun start(context: Context, hub: ContextHub)
+    fun stop(context: Context)
+}
+
+private fun Context.has(permission: String) =
+    ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+/** Charging state, plug type, battery level, full/low, fast-charge heuristic. */
+class BatterySource : ContextSource {
+    override val name = "Battery"
+    private var receiver: BroadcastReceiver? = null
+    private var wasPlugged: Boolean? = null
+
+    override fun start(context: Context, hub: ContextHub) {
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                val pct = if (level >= 0) level * 100 / scale else null
+                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+                val full = status == BatteryManager.BATTERY_STATUS_FULL || (plugged && pct == 100)
+                // No public "fast charging" flag exists; use instantaneous current as a heuristic
+                // (Dotwave uses the same approach). Units are microamperes on most devices.
+                val bm = c.getSystemService(BatteryManager::class.java)
+                val currentUa = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0L
+                val fast = plugged && abs(currentUa) >= FAST_CHARGE_UA
+
+                hub.setBattery(pct)
+                hub.setActive(ContextKey.CHARGING, plugged && !full)
+                hub.setActive(ContextKey.CHARGING_FAST, fast && !full)
+                hub.setActive(ContextKey.BATTERY_FULL, full)
+                hub.setActive(ContextKey.BATTERY_LOW, !plugged && pct != null && pct <= LOW_BATTERY)
+                hub.setValues(mapOf("battery.plug" to plugTypeName(intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0))))
+                if (wasPlugged != null && wasPlugged != plugged) {
+                    hub.emitNow { ContextEvent(if (plugged) EventKey.CHARGER_CONNECTED else EventKey.CHARGER_DISCONNECTED, it) }
+                }
+                wasPlugged = plugged
+            }
+        }
+        receiver = r
+        // ACTION_BATTERY_CHANGED is sticky: registering delivers the current state immediately.
+        ContextCompat.registerReceiver(context, r, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun stop(context: Context) {
+        receiver?.let { safely("unregister $name") { context.unregisterReceiver(it) } }
+        receiver = null
+        wasPlugged = null
+    }
+
+    private fun plugTypeName(p: Int) = when (p) {
+        BatteryManager.BATTERY_PLUGGED_AC -> "ac"
+        BatteryManager.BATTERY_PLUGGED_USB -> "usb"
+        BatteryManager.BATTERY_PLUGGED_WIRELESS -> "wireless"
+        BatteryManager.BATTERY_PLUGGED_DOCK -> "dock"
+        else -> "none"
+    }
+
+    private companion object {
+        const val FAST_CHARGE_UA = 2_500_000L
+        const val LOW_BATTERY = 15
+    }
+}
+
+/** Screen on/off, keyguard, unlock events, and the minute clock (for time-window conditions). */
+class ScreenAndTimeSource : ContextSource {
+    override val name = "Screen & time"
+    private var receiver: BroadcastReceiver? = null
+
+    override fun start(context: Context, hub: ContextHub) {
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        fun refresh() {
+            val interactive = context.getSystemService(android.os.PowerManager::class.java)?.isInteractive ?: true
+            hub.setActive(ContextKey.SCREEN_ON, interactive)
+            hub.setActive(ContextKey.SCREEN_OFF, !interactive)
+            hub.setActive(ContextKey.LOCKED, keyguard?.isKeyguardLocked ?: false)
+            val now = LocalDateTime.now()
+            hub.setTime(now.hour * 60 + now.minute, now.dayOfWeek.value)
+        }
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_USER_PRESENT) hub.emitNow { ContextEvent(EventKey.UNLOCKED, it) }
+                refresh()
+            }
+        }
+        receiver = r
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, r, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        refresh()
+    }
+
+    override fun stop(context: Context) {
+        receiver?.let { safely("unregister $name") { context.unregisterReceiver(it) } }
+        receiver = null
+    }
+}
+
+/**
+ * Camera in use and torch. CameraManager availability callbacks need no permission; a camera
+ * becoming "unavailable" means some app opened it. We cannot tell which app.
+ */
+class CameraSource : ContextSource {
+    override val name = "Camera"
+    private val handler = Handler(Looper.getMainLooper())
+    private var availability: CameraManager.AvailabilityCallback? = null
+    private var torch: CameraManager.TorchCallback? = null
+
+    override fun start(context: Context, hub: ContextHub) {
+        val cm = context.getSystemService(CameraManager::class.java) ?: return
+        val inUse = HashSet<String>()
+        val torchOn = HashSet<String>()
+        availability = object : CameraManager.AvailabilityCallback() {
+            override fun onCameraAvailable(cameraId: String) { inUse -= cameraId; hub.setActive(ContextKey.CAMERA_IN_USE, inUse.isNotEmpty()) }
+            override fun onCameraUnavailable(cameraId: String) { inUse += cameraId; hub.setActive(ContextKey.CAMERA_IN_USE, true) }
+        }.also { cm.registerAvailabilityCallback(it, handler) }
+        torch = object : CameraManager.TorchCallback() {
+            override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                if (enabled) torchOn += cameraId else torchOn -= cameraId
+                hub.setActive(ContextKey.TORCH_ON, torchOn.isNotEmpty())
+            }
+        }.also { cm.registerTorchCallback(it, handler) }
+    }
+
+    override fun stop(context: Context) {
+        val cm = context.getSystemService(CameraManager::class.java) ?: return
+        availability?.let(cm::unregisterAvailabilityCallback)
+        torch?.let(cm::unregisterTorchCallback)
+        availability = null
+        torch = null
+    }
+}
+
+/**
+ * Ringing / in call, plus missed and ended events. Needs READ_PHONE_STATE.
+ * The caller's name comes from the dialer's call notification (see GlypherNotificationListener),
+ * so no contacts or call-log permission is needed.
+ */
+class CallSource : ContextSource {
+    override val name = "Calls"
+    override val permissions = listOf(Manifest.permission.READ_PHONE_STATE)
+    private var callback: TelephonyCallback? = null
+
+    override fun start(context: Context, hub: ContextHub) {
+        if (!context.has(Manifest.permission.READ_PHONE_STATE)) {
+            Log.i(TAG, "READ_PHONE_STATE not granted; call contexts disabled")
+            return
+        }
+        val tm = context.getSystemService(TelephonyManager::class.java) ?: return
+        var last = TelephonyManager.CALL_STATE_IDLE
+        var answered = false
+        val cb = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
+            override fun onCallStateChanged(state: Int) {
+                hub.setActive(ContextKey.CALL_RINGING, state == TelephonyManager.CALL_STATE_RINGING)
+                hub.setActive(ContextKey.CALL_ACTIVE, state == TelephonyManager.CALL_STATE_OFFHOOK)
+                if (state == TelephonyManager.CALL_STATE_OFFHOOK) answered = true
+                if (state == TelephonyManager.CALL_STATE_IDLE && last != TelephonyManager.CALL_STATE_IDLE) {
+                    hub.emitNow { ContextEvent(if (answered) EventKey.CALL_ENDED else EventKey.CALL_MISSED, it) }
+                    hub.setValues(mapOf("call.name" to null))
+                    answered = false
+                }
+                last = state
+            }
+        }
+        callback = cb
+        tm.registerTelephonyCallback(ContextCompat.getMainExecutor(context), cb)
+    }
+
+    override fun stop(context: Context) {
+        val tm = context.getSystemService(TelephonyManager::class.java)
+        callback?.let { tm?.unregisterTelephonyCallback(it) }
+        callback = null
+    }
+
+    private companion object { const val TAG = "CallSource" }
+}
+
+/** Do Not Disturb and headphones. */
+class DeviceStateSource : ContextSource {
+    override val name = "Do Not Disturb & audio"
+    private var receiver: BroadcastReceiver? = null
+    private var audioCallback: AudioDeviceCallback? = null
+
+    override fun start(context: Context, hub: ContextHub) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        fun refreshDnd() = hub.setActive(
+            ContextKey.DO_NOT_DISTURB,
+            nm != null && nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL,
+        )
+        receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) = refreshDnd()
+        }.also {
+            ContextCompat.registerReceiver(
+                context, it, IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+        refreshDnd()
+
+        val am = context.getSystemService(AudioManager::class.java) ?: return
+        fun refreshHeadphones() {
+            val outs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            hub.setActive(ContextKey.HEADPHONES, outs.any { it.type in HEADPHONE_TYPES })
+        }
+        audioCallback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = refreshHeadphones()
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = refreshHeadphones()
+        }.also { am.registerAudioDeviceCallback(it, Handler(Looper.getMainLooper())) }
+    }
+
+    override fun stop(context: Context) {
+        receiver?.let { safely("unregister $name") { context.unregisterReceiver(it) } }
+        context.getSystemService(AudioManager::class.java)?.let { am -> audioCallback?.let(am::unregisterAudioDeviceCallback) }
+        receiver = null
+        audioCallback = null
+    }
+
+    private companion object {
+        val HEADPHONE_TYPES = setOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+        )
+    }
+}

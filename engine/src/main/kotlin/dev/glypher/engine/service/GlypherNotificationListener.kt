@@ -1,0 +1,135 @@
+package dev.glypher.engine.service
+
+import android.app.Notification
+import android.content.ComponentName
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import dev.glypher.core.model.ContextKey
+import dev.glypher.core.model.EventKey
+import dev.glypher.core.rules.ContextEvent
+import dev.glypher.engine.GlypherRuntime
+import dev.glypher.engine.safely
+
+/**
+ * Notification access powers four contexts without any other permission:
+ * - NOTIFICATION events (package, dismiss key) for per-app rules,
+ * - the caller's name from the dialer's CallStyle notification,
+ * - live progress (ongoing notifications with a progress bar, e.g. deliveries),
+ * - media sessions (MediaSessionManager requires an enabled listener component).
+ *
+ * Privacy: notification titles/text are never stored or logged. Only values that a scene can show
+ * (caller name, media title/artist, progress) are kept in memory, and only while relevant.
+ */
+class GlypherNotificationListener : NotificationListenerService() {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var sessions: MediaSessionManager? = null
+    private val controllers = HashMap<MediaController, MediaController.Callback>()
+    private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { list -> trackSessions(list.orEmpty()) }
+
+    override fun onListenerConnected() {
+        val hub = GlypherRuntime.get(this).hub
+        val msm = getSystemService(MediaSessionManager::class.java)
+        sessions = msm
+        val me = ComponentName(this, GlypherNotificationListener::class.java)
+        safely("track media sessions") {
+            msm.addOnActiveSessionsChangedListener(sessionListener, me, handler)
+            trackSessions(msm.getActiveSessions(me))
+        }
+        activeNotifications?.forEach { inspect(it, posted = false) }
+        hub.setValues(mapOf("listener.connected" to "true"))
+    }
+
+    override fun onListenerDisconnected() {
+        sessions?.removeOnActiveSessionsChangedListener(sessionListener)
+        controllers.forEach { (c, cb) -> c.unregisterCallback(cb) }
+        controllers.clear()
+        GlypherRuntime.get(this).hub.apply {
+            setActive(ContextKey.MEDIA_PLAYING, false)
+            setActive(ContextKey.LIVE_PROGRESS, false)
+            setValues(mapOf("listener.connected" to null))
+        }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) = inspect(sbn, posted = true)
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        val hub = GlypherRuntime.get(this).hub
+        hub.dismiss(sbn.key)
+        if (sbn.key == progressKey) {
+            progressKey = null
+            hub.setActive(ContextKey.LIVE_PROGRESS, false)
+            hub.setValues(mapOf("progress.percent" to null, "progress.app" to null))
+        }
+    }
+
+    private var progressKey: String? = null
+
+    private fun inspect(sbn: StatusBarNotification, posted: Boolean) {
+        if (sbn.packageName == packageName) return
+        val hub = GlypherRuntime.get(this).hub
+        val n = sbn.notification
+        val extras = n.extras
+
+        // Caller name from the dialer's incoming-call notification (CallStyle carries a Person).
+        if (n.category == Notification.CATEGORY_CALL) {
+            val person = extras.getParcelable(Notification.EXTRA_CALL_PERSON, android.app.Person::class.java)
+            person?.name?.toString()?.takeIf { it.isNotBlank() }?.let { hub.setValues(mapOf("call.name" to it)) }
+            return
+        }
+
+        // Live progress: an ongoing notification with a determinate progress bar.
+        val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
+        val ongoing = n.flags and Notification.FLAG_ONGOING_EVENT != 0
+        if (ongoing && max > 0) {
+            val progress = extras.getInt(Notification.EXTRA_PROGRESS, 0)
+            progressKey = sbn.key
+            hub.setActive(ContextKey.LIVE_PROGRESS, true)
+            hub.setValues(mapOf("progress.percent" to (progress * 100 / max).toString(), "progress.app" to sbn.packageName))
+            return
+        }
+
+        // Ordinary alerting notifications become events. Skip ongoing, group summaries and silent updates.
+        val isSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
+        val onlyAlertOnce = n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0
+        if (posted && !ongoing && !isSummary && !(onlyAlertOnce && sbn.isOngoing)) {
+            hub.emitNow { now ->
+                ContextEvent(EventKey.NOTIFICATION, now, sourcePackage = sbn.packageName, dismissKey = sbn.key)
+            }
+        }
+    }
+
+    private fun trackSessions(list: List<MediaController>) {
+        controllers.forEach { (c, cb) -> c.unregisterCallback(cb) }
+        controllers.clear()
+        list.forEach { controller ->
+            val cb = object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) = publishMedia(list)
+                override fun onMetadataChanged(metadata: MediaMetadata?) = publishMedia(list)
+            }
+            controller.registerCallback(cb, handler)
+            controllers[controller] = cb
+        }
+        publishMedia(list)
+    }
+
+    private fun publishMedia(list: List<MediaController>) {
+        val hub = GlypherRuntime.get(this).hub
+        val playing = list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        hub.setActive(ContextKey.MEDIA_PLAYING, playing != null)
+        val md = playing?.metadata
+        hub.setValues(
+            mapOf(
+                "media.title" to md?.getString(MediaMetadata.METADATA_KEY_TITLE),
+                "media.artist" to md?.getString(MediaMetadata.METADATA_KEY_ARTIST),
+                "media.app" to playing?.packageName,
+            ),
+        )
+    }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="toy_name">Glypher</string>
+    <string name="toy_summary">Your own scenes and rules from the Glypher studio</string>
+    <string name="listener_label">Glypher glyph contexts</string>
+    <string name="engine_channel_name">Glyph engine</string>
+    <string name="engine_notification_title">Glypher is running</string>
+    <string name="engine_notification_text">Driving the Glyph Matrix from your rules</string>
+    <string name="engine_notification_stop">Stop</string>
+</resources>

@@ -1,0 +1,16 @@
+Glypher
+Copyright (c) 2026 the Glypher authors
+
+Third-party components
+----------------------
+Nothing Glyph Matrix SDK (com.nothing.ketchum, glyph-matrix-sdk-2.0.aar)
+  Copyright Nothing Technology Limited. Licensed under the Glyph SDK End User License Agreement:
+  https://github.com/Nothing-Developer-Programme/GlyphMatrix-Developer-Kit/blob/main/LICENSE.md
+  NOT included in this source repository; fetched by scripts/fetch-glyph-sdk.sh.
+  Commercial use requires prior written permission from Nothing.
+
+AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines, kotlinx.serialization: Apache License 2.0.
+
+No source code was copied from other Glyph projects. Format and platform facts are credited in
+docs/RESEARCH.md. "Nothing" and "Glyph" are trademarks of Nothing Technology Limited; Glypher is
+not affiliated with or endorsed by Nothing.

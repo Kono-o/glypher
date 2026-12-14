@@ -1,0 +1,268 @@
+# Glypher: product specification
+
+Status: draft v1 (2026-12-15) · Device: **Nothing Phone (4a) Pro only** · Companion docs:
+[ARCHITECTURE.md](ARCHITECTURE.md), [RESEARCH.md](RESEARCH.md), [DEVICE_SPIKES.md](DEVICE_SPIKES.md),
+[GLYPHTONE_FORMAT.md](GLYPHTONE_FORMAT.md).
+
+## 1. Vision
+
+Glypher is a glyph studio and an all-purpose engine for the Phone (4a) Pro's 13 × 13 round Glyph
+Matrix. Users design what the matrix shows (frames, animations, text, live widgets) and decide
+**when** it shows it (rules over phone contexts such as calls, charging, camera, music and
+notifications). One install replaces a drawer of single-purpose glyph toys.
+
+> Design it. Decide when. Done.
+
+### Goals
+
+1. Full creative control of every pixel and frame, in a studio that is pleasant on a phone.
+2. A rule system powerful enough for "call from Mum → heart, otherwise caller initials", and simple
+   enough that defaults work with zero setup.
+3. Honest about the platform: never promise to override what Nothing's firmware owns (see §3).
+4. Battery-respectful: event-driven, no polling, no wake locks by default.
+5. Private: no account, no network by default, notification content never stored.
+
+### Non-goals (v1)
+
+- Other phones (Phone (3), strip-Glyph phones). The code isolates device geometry, but only the
+  4a Pro is designed, tested and supported.
+- Root, Xposed, or hidden-API tricks. (Optional ADB/Shizuku "takeover" is experimental, §6.10.)
+- Commercial distribution before written permission from Nothing (SDK EULA §2.2).
+
+## 2. Users and key scenarios
+
+| Persona | Scenario |
+|---|---|
+| **Tinkerer** (primary) | Draws a pixel cat, animates it, sets it as the idle scene, adds a charging ring that fills with battery %. |
+| **Commuter** | Phone face-down on a desk: sees who's calling (scrolling name), whether a delivery is arriving (progress ring), and music title. |
+| **Night owl** | Night profile 23:00–07:00: dim clock only, no notification flashes, charging fill at 5% brightness. |
+| **Creator** | Builds an animation + sound and exports it as a glyph ringtone; shares a `.glyph` pack with friends. |
+
+## 3. Platform constraints (summary of RESEARCH.md)
+
+- 137 LEDs, 13 × 13 round mask, 0..255 internal brightness per LED.
+- Two output channels: **app channel** (`setAppMatrixFrame`, any time the process runs) and
+  **AOD toy channel** (only while Glypher is the selected Always-on Glyph Toy; ticks once a minute).
+- Nothing firmware lights outrank the app channel: notification glyphs, contact identifier (calls),
+  camera countdown, flashlight, brightness/ringtone previews. Glypher **cannot override** them; it
+  guides the user to switch them off and re-asserts its frame when they end.
+- Ringtone *lights* can be customised by shipping a glyph ringtone file (§6.8), not by an API.
+- No Glyph Touch on 4a Pro: no button interactions.
+
+## 4. Concepts (glossary)
+
+| Term | Meaning |
+|---|---|
+| **Frame** | One 13 × 13 picture, 169 values 0..255; cells outside the circle are always off. |
+| **Scene** | What the matrix shows: an ordered stack of **layers**, composited bottom → top. The unit of design, sharing and rules. |
+| **Layer** | One source + opacity + blend mode + transform. Sources: Frames, Text, Widget, Generator, Script (later). |
+| **Variable** | A live value usable in text/widgets: `{battery.level}`, `{call.name}`, `{media.title}`, `{time:HH:mm}`, … |
+| **Context** | A phone state (charging, call ringing, camera in use, …) or event (notification, missed call, …). |
+| **Rule** | "When ⟨trigger⟩ [and ⟨conditions⟩] show ⟨scene⟩ as ⟨takeover/overlay⟩ for ⟨duration⟩." |
+| **Profile** | An ordered rule list (order = priority) + an idle scene. One is active at a time. |
+| **Takeover / Overlay** | Takeover replaces lower-priority content; an overlay draws on top of the current base scene. |
+| **Glyphtone** | A ringtone file (Ogg) carrying a light track for the matrix. |
+| **`.glyph` file** | JSON document with scenes and/or profiles; Glypher's sharing and storage format. |
+
+## 5. Information architecture
+
+Bottom navigation, four tabs:
+
+1. **Home**: live matrix mirror, master switch, active profile picker, "what's showing and why",
+   quick test buttons, setup checklist until complete.
+2. **Studio**: scene library (grid of live thumbnails) → scene editor.
+3. **Rules**: active profile's rule list (drag to reorder), rule editor, profiles, simulator.
+4. **Settings**: brightness, frame-rate cap, permissions, takeover guide, diagnostics, about/licences.
+
+## 6. Features
+
+Priorities: **P0** = MVP (v0.1), **P1** = v0.2-0.3, **P2** = later.
+
+### 6.1 Studio: scene editor (P0 unless noted)
+
+- **Canvas**: 13 × 13 round grid at full width, LED-dot rendering identical to the hardware look;
+  cells outside the mask are not drawable. Pinch-free (it's tiny): tap / drag to paint.
+- **Tools**: pencil, eraser, line, rectangle, ellipse (outline/filled), flood fill, eyedropper,
+  move/shift (wraps optional), mirror painting (H, V, quad), rotate 90°, flip, invert, clear.
+- **Brightness**: 16-step palette (0..255) plus custom; "full" default.
+- **Frames timeline** (P0): thumbnails strip, add/duplicate/delete/reorder, per-frame duration,
+  loop mode (loop / once / ping-pong), onion skin (previous frame at 25%), play/pause.
+- **Layers** (P0): add/remove/reorder/hide, opacity, blend (max, normal, add, subtract, multiply,
+  mask), transform (offset, rotate 90° steps, flip).
+- **Text layer** (P0): template with variables, 3 × 5 pixel font (more fonts P1), modes static /
+  marquee / auto, speed, vertical position, alignment, brightness.
+- **Widget layers** (P0 clock, ring, level; P1 bars): stacked clock, progress ring, level fill,
+  bars; each bound to variables.
+- **Generator layers** (P0 four; P1 more): breathe, sparkle, ripple, orbit; P1: rain, game of
+  life, spiral, comet, noise field, fire.
+- **Live mirror** (P0): toggle to show the editor canvas on the real matrix while editing.
+- **Undo/redo** (P0), autosave drafts.
+- **Import** (P1): image / GIF / short video → 13 × 13 with crop circle, threshold, ordered dither,
+  Floyd–Steinberg, brightness/contrast; GIF/video frames become a frames layer.
+- **Keyframe tweening** (P2): move/fade/rotate a layer between keyframes.
+- **Scripting layer** (P2): sandboxed JS (QuickJS) `frame(t, ctx) → pixels`, with CPU time budget.
+
+Validation: the editor warns when a scene used by the AOD toy animates faster than the toy can
+show (once per minute), and when text can't fit in static mode.
+
+### 6.2 Variables (P0 core set)
+
+`time` (with pattern, e.g. `{time:HH:mm}`), `battery.level`, `battery.plug`, `call.name`,
+`media.title`, `media.artist`, `media.app`, `progress.percent`, `progress.app`, `custom.*` (via
+integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `timer.remaining`,
+`steps`, `weather.*` (opt-in network).
+
+### 6.3 Contexts (triggers)
+
+| Context | Type | P | Source |
+|---|---|---|---|
+| Idle (no rule active) | state | P0 | profile idle scene |
+| Charging / fast charging / full / low battery | state | P0 | battery broadcast |
+| Charger connected / disconnected | event | P0 | battery broadcast |
+| Call ringing / in call | state | P0 | TelephonyCallback |
+| Missed call / call ended | event | P0 | TelephonyCallback |
+| Camera in use / torch on | state | P0 | CameraManager callbacks |
+| Media playing | state | P0 | MediaSession via notification listener |
+| Notification (filter by app) | event | P0 | notification listener |
+| Live progress (deliveries, rides, downloads) | state | P1 | ongoing progress notifications |
+| Screen on/off, locked, unlocked | state/event | P0 | broadcasts |
+| Do Not Disturb, headphones | state | P1 | system callbacks |
+| Volume changed | event | P1 | volume broadcast |
+| Face down | state | P1 | accelerometer |
+| Timer running / finished (Glypher timer) | state/event | P2 | built-in |
+| Custom (from Tasker/intents) | state/event | P1 | integration API |
+
+### 6.4 Rules (P0)
+
+- Rule = trigger + optional conditions + action. Shown as a sentence:
+  *"While **charging**, show **Charging ring** (takeover)."*
+  *"When **WhatsApp** posts a notification, show **Ping** on top for **2 loops**, at most every 3 s."*
+- **Conditions** (P0: time window, days, app filter, context is/isn't; P1: battery range, attribute
+  equals, nested any/all/not).
+- **Action**: scene, takeover/overlay, duration (while active / N seconds / N loops / until the
+  notification is dismissed), min display time (anti-flicker), cooldown, transition (cut; P1: fade,
+  wipe, iris).
+- **Priority** = order in the list; drag to reorder. Highest active takeover wins; up to 2 overlays
+  above it.
+- **"Why is this showing?"** (P0): per-rule status (showing / active but hidden by X / inactive /
+  conditions false / cooling down / disabled).
+- **Simulator** (P0): toggle any context or fire any event, see the result on the in-app mirror
+  (and the matrix if enabled). Works on emulators.
+- Default profile "Everyday" (P0): idle clock; call > camera > notification ping > charging > music.
+
+### 6.5 Profiles (P1)
+
+Multiple profiles (Everyday, Night, Focus, Party…). Switch manually, on a schedule, or when a
+context is active (e.g. DND → Night). Each has its own idle scene and rules; rules can be copied.
+
+### 6.6 Always-on Glyph Toy (P0)
+
+Glypher registers one AOD toy, "Glypher". When selected, each `EVENT_AOD` tick (≈1/min) wakes the
+engine and mirrors the current picture on the toy channel. Onboarding opens Nothing's Toys manager
+and asks the user to confirm the selection (there is no API to check it).
+
+### 6.7 Library and sharing
+
+- Built-in presets (P0): stacked clock, charging ring, incoming call, camera dot, now playing,
+  notification ping. Read-only; "Duplicate to edit".
+- `.glyph` import/export through the Android share sheet and file picker (P0).
+- Packs (`.glyphpack` zip of `.glyph` + previews) (P1). QR code for small scenes (P2).
+- Community gallery (P2, needs a backend and moderation; out of scope for v1).
+
+### 6.8 Glyphtones (P1)
+
+- **Export**: pick a scene (or a frames timeline), an audio file (or built-in sound), trim ≤ 30 s,
+  preview on the matrix in sync with audio; export Ogg Opus with 4a Pro tags
+  ([GLYPHTONE_FORMAT.md](GLYPHTONE_FORMAT.md)) to `Ringtones/Compositions`; set as ringtone,
+  notification sound, alarm, or per-contact ringtone.
+- **Import**: open a 4a Pro composition, view its light track as frames, edit, re-export.
+- **Auto-compose** (P2): generate lights from audio onsets/energy.
+
+### 6.9 Integrations (P1)
+
+Exported broadcast receiver guarded by a signature-or-user-approved permission:
+`dev.glypher.action.SHOW_SCENE` (scene id/name, seconds), `SET_VARIABLE` (`custom.<name>`,
+value), `SET_CONTEXT` (custom context on/off), `FIRE_EVENT`. Apps must be approved by the user
+on first use. Tasker/Locale plugin (P2).
+
+### 6.10 Coexistence with system glyphs ("takeover guide") (P0 guide, P2 automation)
+
+A checklist screen explaining which Nothing features outrank Glypher, with deep links to the
+right Settings pages: Glyph notifications, contact identifier (call glyphs), charging meter,
+ringtone glyphs, Flip to Glyph. Per context, the user can let Nothing handle it (disable Glypher's
+rule) or let Glypher handle it (switch Nothing's off).
+
+Experimental (P2, off by default): with ADB-granted `WRITE_SECURE_SETTINGS` (or Shizuku), Glypher
+toggles the community-observed `led_effect_*` keys itself while a rule is active, and restores
+them afterwards. Unverified on 4a Pro (spike S7).
+
+### 6.11 Settings (P0)
+
+Master switch; global brightness; max fps (default 30); re-assert interval (default 3 s; 0 = off);
+preview-only mode; keep animating with screen off (P1, warns about battery); quiet hours (P1;
+optionally follow Nothing's Glyph bedtime); diagnostics (link status, frames sent, last error,
+rule trace, event log; export as text).
+
+### 6.12 Onboarding (P0)
+
+1. Device check: is this a Phone (4a) Pro? If not: preview-only mode banner (app still usable).
+2. System version check: needs a Nothing OS build from 2025-08-01 or later for the app channel,
+   2025-08-29 or later for the Toys manager link (show the build string; best effort).
+3. Notifications permission (engine notification).
+4. Optional, per feature: notification access (notifications, media, caller name, progress), phone
+   state (calls). Each with a one-line why.
+5. Select "Glypher" as the Always-on Glyph Toy (deep link + confirm).
+6. Takeover guide (can skip).
+7. Test buttons: "Simulate call", "Simulate charging", "Ping".
+
+## 7. Non-functional requirements
+
+| Area | Requirement |
+|---|---|
+| Latency | Context change → frame handed to SDK ≤ 150 ms (p95) while the CPU is awake. |
+| Battery | Idle static scene: no periodic wake-ups beyond the clock's 1/min. Animated scenes capped by max fps. No wake locks unless the user opts in. Target < 1.5%/day attributable drain with default profile (measure in spike S8). |
+| Frame rate | ≤ 30 fps default, ≤ 60 max; identical frames never re-sent (except re-assert). |
+| Robustness | SDK disconnects → reconnect with exponential backoff (5 tries). Engine restarts after reboot/app update when enabled. Corrupt scene JSON never crashes: skipped and listed in diagnostics. |
+| Privacy | No INTERNET permission in v1. Notification content not stored or logged; only package + key for events, and caller name / media / progress values in memory while relevant. |
+| Accessibility | All controls labelled; studio usable with TalkBack via a grid-cell list mode; colour-independent indications. |
+| Localisation | All strings in resources; pixel font covers A–Z, 0–9, common punctuation; unsupported characters render as a box. |
+| Compatibility | minSdk 34, targetSdk 36. Builds and runs (preview-only) on emulators and other phones. |
+
+## 8. Permissions
+
+| Permission | Why | When requested |
+|---|---|---|
+| `com.nothing.ketchum.permission.ENABLE` | Glyph SDK | Install time |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Engine service | Install time |
+| `POST_NOTIFICATIONS` | Engine notification | Onboarding |
+| `RECEIVE_BOOT_COMPLETED` | Restart engine | Install time |
+| `READ_PHONE_STATE` | Call contexts | When a call rule is enabled |
+| Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | Notifications, media, caller name, progress | When such a rule is enabled |
+| `RECORD_AUDIO` (P1) | Real audio visualiser | When a visualiser layer is used |
+| `WRITE_SETTINGS` (P1) | Set default ringtone directly | Glyphtone "set as ringtone" (else use system picker) |
+| `WRITE_CONTACTS` (P1) | Per-contact glyphtone | Only for that action |
+
+## 9. Milestones
+
+| Milestone | Content | Exit criteria |
+|---|---|---|
+| **M0 Foundations** ✅ (this repo) | Modules, build, CI, docs, geometry, model, rule engine, renderer, glyphtone codec, driver, engine skeleton, app shell | `./gradlew check assembleDebug` green; pure modules tested |
+| **M1 Device spikes** | Run [DEVICE_SPIKES.md](DEVICE_SPIKES.md) S1–S8 on a real 4a Pro via the Diagnostics screen | `docs/DEVICE_FINDINGS.md` written; open questions in RESEARCH.md resolved |
+| **M2 Engine MVP** | All P0 contexts, default profile, re-assert policy, AOD toy, onboarding | Daily-driver usable with presets |
+| **M3 Studio MVP** | Editor tools, frames, layers, text, widgets, generators, mirror, library, `.glyph` I/O | Make + share a custom animated scene in < 5 min |
+| **M4 Rules UX** | Sentence editor, conditions, simulator, Why panel, profiles | 5 user tests without help |
+| **M5 Glyphtones** | Export/import, set as ringtone/per-contact | Custom ringtone lights up on incoming call on 4a Pro |
+| **M6 Integrations & polish** | Intent API, Tasker, more fonts/generators, import images/GIF | — |
+| **M7 Release** | Permission from Nothing if commercial; GitHub/F-Droid release; privacy policy | — |
+
+## 10. Open questions
+
+1. Does app-channel content stay visible screen-off/locked on 4a Pro, and for how long? (S1, S3)
+2. What exactly does the AOD toy path do between ticks (static only? dimmed?) (S2, S5)
+3. Raw `int[]` value range: 0..255 or 0..4095? (S4)
+4. Which Nothing setting switches off each competing system glyph on 4a Pro, and do the
+   community `led_effect_*` keys exist there? (S7)
+5. Does placing a composition in `Ringtones/Compositions` and choosing it in the ringtone picker
+   play its lights on 4a Pro? (S6)
+6. Licence for Glypher's own code (MIT/Apache/GPL), and whether to seek Nothing's permission for
+   a Play Store release. **Owner decision.**

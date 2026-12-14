@@ -1,0 +1,23 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# Local config / secrets
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Nothing Glyph Matrix SDK: licence forbids redistribution. Fetch with scripts/fetch-glyph-sdk.sh
+app/libs/*.aar
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/

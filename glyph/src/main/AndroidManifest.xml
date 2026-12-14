@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Required by the Glyph Matrix SDK (GlyphMatrix-Developer-Kit README §2.1). -->
+    <uses-permission android:name="com.nothing.ketchum.permission.ENABLE" />
+
+    <!-- Package visibility for the Glyph service and the Glyph Toys manager activity. -->
+    <queries>
+        <package android:name="com.nothing.thirdparty" />
+    </queries>
+
+    <application>
+        <!-- Glyph-Developer-Kit: keys are not required when targeting Android 16+, but Nothing
+             recommends keeping this entry "to avoid potential stability issues". Debug builds use
+             "test"; a release key can be supplied through the glypherNothingKey Gradle property. -->
+        <meta-data
+            android:name="NothingKey"
+            android:value="${nothingKey}" />
+    </application>
+</manifest>

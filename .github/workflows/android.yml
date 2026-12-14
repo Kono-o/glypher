@@ -1,0 +1,35 @@
+name: Android CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "platform-tools" > /dev/null
+
+      # Nothing's SDK is not redistributable, so it is fetched (and checksum-verified) at build time.
+      - name: Fetch Nothing Glyph Matrix SDK
+        run: ./scripts/fetch-glyph-sdk.sh
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Unit tests and debug build
+        run: ./gradlew test testDebugUnitTest assembleDebug lintDebug
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: glypher-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 14
