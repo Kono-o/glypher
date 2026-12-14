@@ -13,6 +13,7 @@ import dev.glypher.core.rules.RuleTrace
 import dev.glypher.data.GlypherSettings
 import dev.glypher.glyph.MatrixChannel
 import dev.glypher.glyph.MatrixDriver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -120,7 +121,15 @@ class Director(
     private suspend fun loop() {
         while (currentCoroutineContext().isActive) {
             val now = monotonicClock()
-            val nextWake = tick(now)
+            // A failing scene must never take the engine (and the app) down: log, show nothing, retry later.
+            val nextWake = try {
+                tick(now)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("Glypher", "Engine tick failed", e)
+                now + ERROR_RETRY_MS
+            }
             val wait = nextWake?.let { (it - monotonicClock()).coerceAtLeast(1) }
             _state.value = _state.value.copy(nextWakeInMs = wait)
             if (wait == null) poke.receive() else withTimeoutOrNull(wait) { poke.receive() }
@@ -177,4 +186,8 @@ class Director(
     private fun cycleOf(scene: Scene): Long? = scene.cycleMs ?: scene.layers.mapNotNull { layer ->
         (layer.source as? dev.glypher.core.model.FramesSource)?.frames?.sumOf { it.durationMs.toLong() }
     }.maxOrNull()
+
+    private companion object {
+        const val ERROR_RETRY_MS = 5_000L
+    }
 }

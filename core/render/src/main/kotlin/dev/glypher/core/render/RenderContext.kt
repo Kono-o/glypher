@@ -24,7 +24,8 @@ data class RenderContext(
  * missing value never shows raw braces on the matrix. `{{` and `}}` are literal braces.
  */
 object Templates {
-    private val TOKEN = Regex("""\{\{|}}|\{([a-zA-Z0-9_.]+)(?::([^}]*))?}""")
+    // Every brace is escaped: Android's ICU regex engine rejects a bare '}' that the desktop JVM accepts.
+    private val TOKEN = Regex("""\{\{|\}\}|\{([a-zA-Z0-9_.]+)(?::([^\}]*))?\}""")
 
     fun resolve(template: String, ctx: RenderContext): String = TOKEN.replace(template) { m ->
         when (m.value) {
