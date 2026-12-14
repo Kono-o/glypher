@@ -19,13 +19,27 @@ object MatrixDrivers {
     }
 
     /**
-     * Opens Nothing's "Manage Glyph Toys" screen (system build 20250829+), where the user can make
-     * Glypher the Always-on Glyph Toy. Returns false if the screen is not available.
+     * Opens the screen where the user makes Glypher the Always-on Glyph Toy. Returns false if
+     * nothing could be opened, so the UI can tell the user where to go by hand.
+     *
+     * Order matters. On the 4a Pro (Nothing OS 4, Android 17) the documented ToysManagerActivity
+     * starts without error and then finishes at once, so the AOD picker it hosts is tried first.
+     * The Glyph app's home screen is the last resort; it has an "Always-on Glyph Toy" card.
      */
     fun openToysManager(context: Context): Boolean {
-        val intent = Intent().setComponent(
-            ComponentName("com.nothing.thirdparty", "com.nothing.thirdparty.matrix.toys.manager.ToysManagerActivity"),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return runCatching { context.startActivity(intent) }.isSuccess
+        val candidates = listOf(
+            Intent().setComponent(ComponentName("com.nothing.thirdparty", "com.nothing.thirdparty.matrix.toys.manager.AodToySelectActivity")),
+            Intent().setComponent(ComponentName("com.nothing.thirdparty", "com.nothing.thirdparty.matrix.toys.manager.ToysManagerActivity")),
+            Intent("com.nothing.glyph.TOYS_MANAGER"),
+            Intent().setComponent(ComponentName("com.nothing.glyph", "com.nothing.glyph.MainActivity")),
+        )
+        return candidates.any { intent ->
+            try {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
     }
 }

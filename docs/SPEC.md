@@ -208,12 +208,12 @@ rule trace, event log; export as text).
 1. Device check: is this a Phone (4a) Pro? If not: preview-only mode banner (app still usable).
 2. System version check: needs a Nothing OS build from 2025-08-01 or later for the app channel,
    2025-08-29 or later for the Toys manager link (show the build string; best effort).
-3. Notifications permission (engine notification).
-4. Optional, per feature: notification access (notifications, media, caller name, progress), phone
+3. Optional, per feature: notification access (notifications, media, caller name, progress), phone
    state (calls). Each with a one-line why.
-5. Select "Glypher" as the Always-on Glyph Toy (deep link + confirm).
-6. Takeover guide (can skip).
-7. Test buttons: "Simulate call", "Simulate charging", "Ping".
+4. Select "Glypher" as the Always-on Glyph Toy (opens the AOD toy picker). Required: Glypher only
+   runs and draws while it is the active toy, and posts no notification of its own.
+5. Takeover guide (can skip).
+6. Test buttons: "Simulate call", "Simulate charging", "Ping".
 
 ## 7. Non-functional requirements
 
@@ -233,9 +233,6 @@ rule trace, event log; export as text).
 | Permission | Why | When requested |
 |---|---|---|
 | `com.nothing.ketchum.permission.ENABLE` | Glyph SDK | Install time |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Engine service | Install time |
-| `POST_NOTIFICATIONS` | Engine notification | Onboarding |
-| `RECEIVE_BOOT_COMPLETED` | Restart engine | Install time |
 | `READ_PHONE_STATE` | Call contexts | When a call rule is enabled |
 | Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | Notifications, media, caller name, progress | When such a rule is enabled |
 | `RECORD_AUDIO` (P1) | Real audio visualiser | When a visualiser layer is used |

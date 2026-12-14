@@ -16,6 +16,9 @@ import dev.glypher.glyph.MatrixDrivers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +40,8 @@ class GlypherRuntime private constructor(context: Context) {
     val settings = SettingsRepository(appContext)
     val hub = ContextHub(SystemClock::elapsedRealtime)
 
+    private val _toyBound = MutableStateFlow(false)
+
     /** Real driver on a Phone (4a) Pro, preview driver elsewhere. */
     val driver: MatrixDriver = MatrixDrivers.create(appContext)
 
@@ -48,6 +53,7 @@ class GlypherRuntime private constructor(context: Context) {
         settings = settings.settings,
         profiles = library.profiles,
         scenes = library.scenes,
+        toyActive = _toyBound,
         monotonicClock = SystemClock::elapsedRealtime,
         wallClock = System::currentTimeMillis,
     )
@@ -61,13 +67,51 @@ class GlypherRuntime private constructor(context: Context) {
     )
 
     private var sourcesStarted = false
+    private val holders = HashSet<String>()
 
-    init {
-        scope.launch { library.seedBuiltIns() }
+    /**
+     * True while the system has Glypher's Always-on Glyph Toy bound. Nothing OS exposes no API or
+     * readable setting for the selected AOD toy, so being bound is the only evidence we get.
+     */
+    val toyBound: StateFlow<Boolean> = _toyBound.asStateFlow()
+
+    internal fun setToyBound(bound: Boolean) {
+        _toyBound.value = bound
     }
 
-    /** Called by the engine service. Idempotent. */
-    fun startEngine() {
+    init {
+        scope.launch {
+            safely("seed built-ins") {
+                settings.setSeededBuiltInRules(library.seedBuiltIns(settings.seededBuiltInRules()))
+            }
+        }
+    }
+
+    /**
+     * Keeps the engine running while at least one holder wants it. There are two holders: the AOD
+     * toy service while the system has it bound, and the app UI while it is on screen (for the
+     * live preview). Glypher has no foreground service, so nothing else keeps it alive.
+     * Only the toy holder lets frames reach the hardware (see [toyBound]).
+     */
+    @Synchronized
+    fun hold(holder: String) {
+        if (holders.add(holder) && holders.size == 1) startEngine()
+    }
+
+    @Synchronized
+    fun release(holder: String) {
+        if (holders.remove(holder) && holders.isEmpty()) stopEngine()
+    }
+
+    /** Re-registers context sources, e.g. after a permission grant lets CallSource listen. */
+    @Synchronized
+    fun restartSources() {
+        if (!sourcesStarted) return
+        sources.forEach { safely("stop ${it.name}") { it.stop(appContext) } }
+        sources.forEach { safely("start ${it.name}") { it.start(appContext, hub) } }
+    }
+
+    private fun startEngine() {
         if (!sourcesStarted) {
             sources.forEach { safely("start ${it.name}") { it.start(appContext, hub) } }
             sourcesStarted = true
@@ -75,7 +119,7 @@ class GlypherRuntime private constructor(context: Context) {
         director.start()
     }
 
-    fun stopEngine() {
+    private fun stopEngine() {
         director.stop()
         if (sourcesStarted) {
             sources.forEach { safely("stop ${it.name}") { it.stop(appContext) } }

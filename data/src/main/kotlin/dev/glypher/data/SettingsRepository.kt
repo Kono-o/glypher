@@ -7,8 +7,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 data class GlypherSettings(
@@ -35,6 +37,15 @@ class SettingsRepository(private val context: Context) {
         val previewOnly = booleanPreferencesKey("preview_only")
         val reassertMs = intPreferencesKey("reassert_ms")
         val onboardingDone = booleanPreferencesKey("onboarding_done")
+    }
+
+    private val seededRulesKey = stringSetPreferencesKey("seeded_builtin_rules")
+
+    /** Built-in rule ids already offered to the user's profile (see LibraryRepository.seedBuiltIns). */
+    suspend fun seededBuiltInRules(): Set<String> = context.dataStore.data.first()[seededRulesKey].orEmpty()
+
+    suspend fun setSeededBuiltInRules(ids: Set<String>) {
+        context.dataStore.edit { it[seededRulesKey] = ids }
     }
 
     val settings: Flow<GlypherSettings> = context.dataStore.data.map { p -> p.toSettings() }

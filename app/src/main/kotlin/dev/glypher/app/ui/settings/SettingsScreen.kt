@@ -53,6 +53,7 @@ fun SettingsScreen(runtime: GlypherRuntime, modifier: Modifier = Modifier) {
             Line("Frames sent", link.framesSent.toString())
             Line("Last error", link.lastError ?: "none")
             Line("Engine", if (director.running) "running" else "stopped")
+            Line("Output", if (director.outputAllowed) "to the matrix" else "app preview only (Glypher is not the active toy)")
             Line("Next wake", director.nextWakeInMs?.let { "${it} ms" } ?: "on next change")
         }
 

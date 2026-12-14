@@ -35,6 +35,8 @@ data class DirectorState(
     val trace: List<RuleTrace> = emptyList(),
     val frame: Frame = Frame.BLANK,
     val nextWakeInMs: Long? = null,
+    /** False when the picture is only mirrored in the app because another AOD toy owns the matrix. */
+    val outputAllowed: Boolean = false,
 )
 
 /**
@@ -53,6 +55,8 @@ class Director(
     private val settings: Flow<GlypherSettings>,
     private val profiles: Flow<List<Profile>>,
     private val scenes: Flow<List<Scene>>,
+    /** True while the system has Glypher's AOD toy bound, i.e. Glypher is the selected toy. */
+    private val toyActive: Flow<Boolean>,
     private val monotonicClock: () -> Long,
     private val wallClock: () -> Long,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
@@ -74,6 +78,7 @@ class Director(
     private var lastSubmitAt = Long.MIN_VALUE / 2
     private var lastReassertAt = 0L
     private var showing = false
+    private var toyBound = false
     private val ruleEngine = RuleEngine(sceneCycleMs = { id -> sceneMap[id]?.let(::cycleOf) })
 
     fun start() {
@@ -84,6 +89,7 @@ class Director(
             launch { profiles.collect { profileList = it; poke() } }
             launch { scenes.collect { list -> sceneMap = list.associateBy { it.id }; poke() } }
             launch { hub.snapshot.collect { poke() } }
+            launch { toyActive.collect { toyBound = it; poke() } }
             launch { hub.events.collect { pendingEvents += it; poke() } }
             launch { hub.dismissals.collect { pendingDismissals += it; poke() } }
             _state.value = _state.value.copy(running = true)
@@ -114,7 +120,7 @@ class Director(
     /** Called by the AOD toy on each EVENT_AOD: mirror the current picture on the toy channel. */
     fun pushToToy() {
         scope.launch(dispatcher) {
-            driver.submit(MatrixChannel.TOY, _state.value.frame, currentSettings.brightness)
+            if (outputAllowed()) driver.submit(MatrixChannel.TOY, _state.value.frame, currentSettings.brightness)
         }
     }
 
@@ -160,7 +166,10 @@ class Director(
         }
 
         val frame = if (stack.isEmpty()) Frame.BLANK else compositor.renderStack(stack, ctx)
-        if (decision.isOff || stack.isEmpty()) {
+        // The picture is always computed for the in-app mirror, but it only reaches the hardware
+        // when Glypher owns the matrix. Otherwise the app channel would cover the user's chosen toy.
+        val allowed = outputAllowed()
+        if (decision.isOff || stack.isEmpty() || !allowed) {
             if (showing) { driver.clear(MatrixChannel.APP); showing = false }
         } else {
             val reassertDue = s.reassertMs > 0 && now - lastReassertAt >= s.reassertMs
@@ -169,7 +178,7 @@ class Director(
             lastSubmitAt = now
             showing = true
         }
-        _state.value = _state.value.copy(decision = decision, trace = evaluation.trace, frame = frame)
+        _state.value = _state.value.copy(decision = decision, trace = evaluation.trace, frame = frame, outputAllowed = allowed)
 
         // When must we wake next?
         val minFrameGap = 1000L / s.maxFps.coerceIn(1, 60)
@@ -182,6 +191,9 @@ class Director(
         val reassertWake = if (showing && s.reassertMs > 0) lastReassertAt + s.reassertMs else null
         return listOfNotNull(renderWake, expiryWake, holdWake, reassertWake).minOrNull()
     }
+
+    /** Frames reach the hardware only while Glypher is the active Always-on Glyph Toy. */
+    private fun outputAllowed() = toyBound
 
     private fun cycleOf(scene: Scene): Long? = scene.cycleMs ?: scene.layers.mapNotNull { layer ->
         (layer.source as? dev.glypher.core.model.FramesSource)?.frames?.sumOf { it.durationMs.toLong() }

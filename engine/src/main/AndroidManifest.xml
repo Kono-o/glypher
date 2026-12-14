@@ -1,26 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Optional, requested at runtime only when a call rule is enabled. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
     <application>
-        <!-- The engine: context sources + rule engine + renderer, drawing via setAppMatrixFrame(). -->
-        <service
-            android:name=".service.EngineService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Drives the Nothing Glyph Matrix (rear LED display) from phone state: calls, charging, camera, media and notifications." />
-        </service>
-
         <!-- Always-on Glyph Toy. Phone (4a) Pro supports AOD toys only (aod_support must be 1).
-             Selected in Settings > Glyph Interface > Flip to Glyph > Always-on Glyph Toy. -->
+             Picked in the Glyph app > Always-on Glyph Toy. This is the only thing that runs Glypher in
+             the background: the engine lives exactly as long as the system keeps it bound. -->
         <service
             android:name=".service.GlypherToyService"
             android:exported="true">
@@ -52,13 +39,5 @@
             </intent-filter>
         </service>
 
-        <receiver
-            android:name=".service.BootReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
     </application>
 </manifest>

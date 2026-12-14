@@ -19,11 +19,34 @@ class LibraryRepository(
     val scenes: Flow<List<Scene>> = db.scenes().observeAll().map { list -> list.mapNotNull { decodeScene(it.json) } }
     val profiles: Flow<List<Profile>> = db.profiles().observeAll().map { list -> list.mapNotNull { decodeProfile(it.json) } }
 
-    /** Inserts built-in presets that are missing. User edits are never overwritten. */
-    suspend fun seedBuiltIns() {
+    /**
+     * Seeds built-ins. Built-in scenes are read-only, so they are always refreshed to the shipped
+     * version. The built-in profile is user-editable: it is inserted if missing, and built-in rules
+     * added in later versions are merged in once. [seededRuleIds] are the rules offered before
+     * (so ones the user deleted stay deleted); returns the updated set to persist.
+     */
+    suspend fun seedBuiltIns(seededRuleIds: Set<String>): Set<String> {
         val now = clock()
-        db.scenes().insertIfMissing(BuiltInPresets.scenes.map { toEntity(it, builtIn = true, now) })
-        db.profiles().insertIfMissing(listOf(toEntity(BuiltInPresets.defaultProfile, position = 0, builtIn = true, now)))
+        BuiltInPresets.scenes.forEach { db.scenes().upsert(toEntity(it, builtIn = true, now)) }
+        val preset = BuiltInPresets.defaultProfile
+        db.profiles().insertIfMissing(listOf(toEntity(preset, position = 0, builtIn = true, now)))
+
+        val presetIds = preset.rules.map { it.id }
+        // Installs from before rule tracking had exactly the original five rules.
+        val offered = seededRuleIds.ifEmpty { LEGACY_RULE_IDS }
+        val entity = db.profiles().get(preset.id) ?: return offered + presetIds
+        val profile = decodeProfile(entity.json) ?: return offered + presetIds
+        val rules = profile.rules.toMutableList()
+        preset.rules.forEachIndexed { i, rule ->
+            if (rule.id in offered || rules.any { it.id == rule.id }) return@forEachIndexed
+            // Insert right after the nearest preceding preset rule the user still has.
+            val anchor = preset.rules.take(i).asReversed().firstNotNullOfOrNull { prev ->
+                rules.indexOfFirst { it.id == prev.id }.takeIf { it >= 0 }
+            }
+            rules.add(anchor?.plus(1) ?: 0, rule)
+        }
+        if (rules != profile.rules) db.profiles().upsert(toEntity(profile.copy(rules = rules), entity.position, builtIn = true, now))
+        return offered + presetIds
     }
 
     suspend fun scene(id: String): Scene? = db.scenes().get(id)?.let { decodeScene(it.json) }
@@ -81,4 +104,10 @@ class LibraryRepository(
 
     private fun decodeScene(json: String): Scene? = runCatching { GlyphJson.decodeScene(json) }.getOrNull()
     private fun decodeProfile(json: String): Profile? = runCatching { GlyphJson.decodeProfile(json) }.getOrNull()
+
+    private companion object {
+        val LEGACY_RULE_IDS = setOf(
+            "builtin.rule.call", "builtin.rule.camera", "builtin.rule.notification", "builtin.rule.charging", "builtin.rule.music",
+        )
+    }
 }

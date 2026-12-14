@@ -1,6 +1,7 @@
 package dev.glypher.app.ui.home
 
 import android.Manifest
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -20,13 +21,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.glypher.app.ui.Card
 import dev.glypher.app.ui.MatrixView
@@ -38,13 +45,13 @@ import dev.glypher.core.model.EventKey
 import dev.glypher.core.rules.ContextEvent
 import dev.glypher.data.GlypherSettings
 import dev.glypher.engine.GlypherRuntime
-import dev.glypher.engine.service.EngineService
 import dev.glypher.glyph.LinkStatus
 import dev.glypher.glyph.MatrixDrivers
 import kotlinx.coroutines.launch
 
 private val SIMULATED = listOf(
-    ContextKey.CALL_RINGING to "Call",
+    ContextKey.CALL_RINGING to "Ringing",
+    ContextKey.CALL_ACTIVE to "On call",
     ContextKey.CHARGING to "Charging",
     ContextKey.CAMERA_IN_USE to "Camera",
     ContextKey.MEDIA_PLAYING to "Music",
@@ -54,7 +61,6 @@ private val SIMULATED = listOf(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(runtime: GlypherRuntime, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by runtime.settings.settings.collectAsStateWithLifecycle(GlypherSettings())
     val director by runtime.director.state.collectAsStateWithLifecycle()
@@ -62,23 +68,24 @@ fun HomeScreen(runtime: GlypherRuntime, modifier: Modifier = Modifier) {
     val overrides by runtime.hub.simulatorOverrides.collectAsStateWithLifecycle()
     val scenes by runtime.library.scenes.collectAsStateWithLifecycle(emptyList())
     val profiles by runtime.library.profiles.collectAsStateWithLifecycle(emptyList())
-    val phonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) { EngineService.stop(context); EngineService.start(context) } // restart so CallSource registers
-    }
-    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val toyBound by runtime.toyBound.collectAsStateWithLifecycle()
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("GLYPHER", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             Switch(
                 checked = settings.enabled,
-                onCheckedChange = { on ->
-                    scope.launch { runtime.settings.update { it.copy(enabled = on) } }
-                    if (on) EngineService.start(context) else EngineService.stop(context)
-                },
+                onCheckedChange = { on -> scope.launch { runtime.settings.update { it.copy(enabled = on) } } },
             )
         }
         Text(linkText(link.status, link.detail), style = MaterialTheme.typography.labelMedium, color = GlypherColors.Muted)
+        if (settings.enabled && director.running && !director.outputAllowed) {
+            Text(
+                "PREVIEW ONLY · GLYPHER IS NOT THE ACTIVE GLYPH TOY",
+                style = MaterialTheme.typography.labelMedium,
+                color = GlypherColors.Muted,
+            )
+        }
 
         MatrixView(director.frame, Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp), "Live matrix mirror")
 
@@ -128,30 +135,104 @@ fun HomeScreen(runtime: GlypherRuntime, modifier: Modifier = Modifier) {
         )
 
         SectionLabel("Setup")
-        Card {
-            SetupRow("Notification access", "Notifications, music, caller name, deliveries", Permissions.notificationAccessGranted(context)) {
-                Permissions.openNotificationAccess(context)
-            }
-            SetupRow("Calls", "Ringing and in-call scenes", null) { phonePermission.launch(Manifest.permission.READ_PHONE_STATE) }
-            SetupRow("Engine notification", "Required on Android 13+ to show the running notice", null) {
-                notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            SetupRow("Always-on Glyph Toy", "Pick “Glypher” in Nothing's toy manager", null) { MatrixDrivers.openToysManager(context) }
-        }
+        SetupCard(runtime, toyBound)
         Spacer(Modifier.padding(bottom = 24.dp))
     }
 }
 
 @Composable
-private fun SetupRow(title: String, subtitle: String, done: Boolean?, onClick: () -> Unit) {
+private fun SetupCard(runtime: GlypherRuntime, toyBound: Boolean) {
+    val context = LocalContext.current
+    var perms by remember { mutableStateOf(Permissions.read(context)) }
+    // Coming back from any Settings page is a resume: re-read everything then.
+    LifecycleResumeEffect(Unit) {
+        perms = Permissions.read(context)
+        onPauseOrDispose {}
+    }
+    // Once Android stops showing a permission dialog, the button sends the user to App info instead.
+    var phoneBlocked by rememberSaveable { mutableStateOf(false) }
+    var listenerTried by rememberSaveable { mutableStateOf(false) }
+
+    val phonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        perms = Permissions.read(context)
+        if (granted) {
+            runtime.restartSources() // so CallSource registers its listener
+        } else {
+            phoneBlocked = Permissions.isPermanentlyDenied(context, Manifest.permission.READ_PHONE_STATE)
+        }
+    }
+
+    Card {
+        SetupRow(
+            title = "Notification access",
+            subtitle = "Notifications, music, caller name, deliveries",
+            done = perms.notificationAccess,
+            action = "Grant",
+        ) {
+            listenerTried = true
+            Permissions.openNotificationAccess(context)
+        }
+        if (!perms.notificationAccess && listenerTried) {
+            Hint(
+                "Switch greyed out or “Restricted setting”? Android blocks this for apps not installed from a store. " +
+                    "Open App info, tap ⋮ (top right), choose “Allow restricted settings”, then come back and tap Grant.",
+                action = "App info",
+            ) { Permissions.openAppDetails(context) }
+        }
+        SetupRow(
+            title = "Calls",
+            subtitle = "Ringing and in-call scenes",
+            done = perms.phoneState,
+            action = if (phoneBlocked) "Settings" else "Grant",
+        ) {
+            if (phoneBlocked) Permissions.openAppDetails(context) else phonePermission.launch(Manifest.permission.READ_PHONE_STATE)
+        }
+        if (!perms.phoneState && phoneBlocked) Hint("Android won't ask again. Allow “Phone” under App info › Permissions.")
+        // Nothing OS gives apps no way to read which toy is selected, so this row never claims DONE.
+        // It shows ACTIVE only while the system actually has the toy bound (screen off / AOD).
+        SetupRow(
+            title = "Always-on Glyph Toy",
+            subtitle = if (toyBound) "Glypher is the always-on toy" else "Pick “Glypher” in Nothing's toy manager",
+            done = toyBound,
+            doneLabel = "ACTIVE",
+            action = "Open",
+        ) {
+            if (!MatrixDrivers.openToysManager(context)) {
+                Toast.makeText(
+                    context,
+                    "Couldn't open it. Go to Settings › Glyph Interface › Flip to Glyph › Always-on Glyph Toy.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupRow(
+    title: String,
+    subtitle: String,
+    done: Boolean,
+    action: String,
+    doneLabel: String = "DONE",
+    onClick: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted)
         }
         Spacer(Modifier.width(12.dp))
-        if (done == true) Text("DONE", style = MaterialTheme.typography.labelMedium, color = GlypherColors.Muted)
-        else OutlinedButton(onClick = onClick) { Text("Set up") }
+        if (done) Text(doneLabel, style = MaterialTheme.typography.labelMedium, color = GlypherColors.Muted)
+        else OutlinedButton(onClick = onClick) { Text(action) }
+    }
+}
+
+@Composable
+private fun Hint(text: String, action: String? = null, onClick: () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Text(text, style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted)
+        if (action != null) TextButton(onClick = onClick) { Text(action) }
     }
 }
 

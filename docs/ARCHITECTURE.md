@@ -25,8 +25,8 @@ depends on.
                              │                                               │
                     ┌────────▼─────────┐                                     │
                     │     :engine      │  GlypherRuntime (manual DI) · Director · ContextHub
-                    │                  │  ContextSources · EngineService (FGS) · GlypherToyService
-                    │                  │  GlypherNotificationListener · BootReceiver
+                    │                  │  ContextSources · GlypherToyService (runs the engine)  
+                    │                  │  GlypherNotificationListener                 
                     └──┬──────┬─────┬──┘
                        │      │     │
             ┌──────────▼┐ ┌───▼───┐ ┌▼──────────────┐
@@ -66,7 +66,7 @@ AndroidX core 1.19 / Compose 1.13), targetSdk 36 (the 4a Pro's Android 16), minS
 bytecode. `gradle.properties` is tuned for 8 GB machines (3 GB heap, in-process Kotlin compiler).
 
 **DI decision:** a hand-written `GlypherRuntime` container instead of Hilt. Glypher is one process
-whose system-bound services (engine FGS, AOD toy, notification listener) must share one driver,
+whose system-bound services (AOD toy, notification listener) and the UI must share one driver,
 hub and director; there are ~10 singletons. Revisit if the graph grows (ADR-worthy).
 
 ## 3. Runtime components
@@ -74,12 +74,17 @@ hub and director; there are ~10 singletons. Revisit if the graph grows (ADR-wort
 | Component | Android type | Lifetime | Job |
 |---|---|---|---|
 | `GlypherRuntime` | process singleton | process | Builds and owns everything below |
-| `EngineService` | foreground service, `specialUse` | while master switch on | Starts context sources + director; keeps process alive |
-| `GlypherToyService` | bound service (`com.nothing.glyph.TOY`, `aod_support=1`) | while selected as AOD toy and system binds it | On `EVENT_AOD`: poke director, mirror current frame on toy channel |
+| `GlypherToyService` | bound service (`com.nothing.glyph.TOY`, `aod_support=1`) | while selected as AOD toy and system binds it | Holds the engine (context sources + director) and is the only thing that lets frames reach the matrix. On `EVENT_AOD`: poke director, mirror current frame on toy channel |
 | `GlypherNotificationListener` | `NotificationListenerService` | while notification access granted | Notification events, dismissals, caller name, live progress, media sessions |
-| `BootReceiver` | receiver | – | Restart engine after boot / app update if enabled |
+| `MainActivity` | activity | while on screen | Also holds the engine, for the live preview only. No output unless the toy is bound |
 | `Director` | coroutine on a single-thread dispatcher | while engine runs | Evaluate → render → submit → schedule |
 | `NothingMatrixDriver` | `HandlerThread` | ref-counted | All SDK calls, conflation, dedupe, reconnect |
+
+**Decision (2026-12-15): no foreground service.** Glypher runs only while it is the selected
+Always-on Glyph Toy (plus while its UI is open, preview only). An earlier always-on `EngineService`
+drew on the app channel, which outranks every AOD toy, so it covered whatever toy the user had
+picked and needed a permanent notification. Engine lifetime is ref-counted by holders
+(`GlypherRuntime.hold/release`: `"toy"`, `"ui"`); output is gated on the toy being bound.
 
 ## 4. Data flow
 
