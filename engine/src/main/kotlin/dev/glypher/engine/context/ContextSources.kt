@@ -47,6 +47,8 @@ class BatterySource : ContextSource {
     override val name = "Battery"
     private var receiver: BroadcastReceiver? = null
     private var wasPlugged: Boolean? = null
+    private var wasFull: Boolean? = null
+    private var wasLow: Boolean? = null
 
     override fun start(context: Context, hub: ContextHub) {
         val r = object : BroadcastReceiver() {
@@ -72,7 +74,12 @@ class BatterySource : ContextSource {
                 if (wasPlugged != null && wasPlugged != plugged) {
                     hub.emitNow { ContextEvent(if (plugged) EventKey.CHARGER_CONNECTED else EventKey.CHARGER_DISCONNECTED, it) }
                 }
+                val low = !plugged && pct != null && pct <= LOW_BATTERY
+                if (wasFull == false && full) hub.emitNow { ContextEvent(EventKey.BATTERY_FULL, it) }
+                if (wasLow == false && low) hub.emitNow { ContextEvent(EventKey.BATTERY_LOW, it) }
                 wasPlugged = plugged
+                wasFull = full
+                wasLow = low
             }
         }
         receiver = r
@@ -84,6 +91,8 @@ class BatterySource : ContextSource {
         receiver?.let { safely("unregister $name") { context.unregisterReceiver(it) } }
         receiver = null
         wasPlugged = null
+        wasFull = null
+        wasLow = null
     }
 
     private fun plugTypeName(p: Int) = when (p) {
@@ -227,10 +236,13 @@ class DeviceStateSource : ContextSource {
 
     override fun start(context: Context, hub: ContextHub) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        fun refreshDnd() = hub.setActive(
-            ContextKey.DO_NOT_DISTURB,
-            nm != null && nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL,
-        )
+        var dnd: Boolean? = null
+        fun refreshDnd() {
+            val on = nm != null && nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
+            if (dnd != null && dnd != on) hub.emitNow { ContextEvent(if (on) EventKey.DND_ON else EventKey.DND_OFF, it) }
+            dnd = on
+            hub.setActive(ContextKey.DO_NOT_DISTURB, on)
+        }
         receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) = refreshDnd()
         }.also {
@@ -241,9 +253,15 @@ class DeviceStateSource : ContextSource {
         refreshDnd()
 
         val am = context.getSystemService(AudioManager::class.java) ?: return
+        var headphones: Boolean? = null
         fun refreshHeadphones() {
             val outs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            hub.setActive(ContextKey.HEADPHONES, outs.any { it.type in HEADPHONE_TYPES })
+            val on = outs.any { it.type in HEADPHONE_TYPES }
+            if (headphones != null && headphones != on) {
+                hub.emitNow { ContextEvent(if (on) EventKey.HEADPHONES_CONNECTED else EventKey.HEADPHONES_DISCONNECTED, it) }
+            }
+            headphones = on
+            hub.setActive(ContextKey.HEADPHONES, on)
         }
         audioCallback = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = refreshHeadphones()

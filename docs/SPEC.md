@@ -140,8 +140,10 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
 - **Conditions** (P0: time window, days, app filter, context is/isn't; P1: battery range, attribute
   equals, nested any/all/not).
 - **Action**: scene, takeover/overlay, duration (while active / N seconds / N loops / until the
-  notification is dismissed), min display time (anti-flicker), cooldown, transition (cut; P1: fade,
-  wipe, iris).
+  notification is dismissed), min display time (anti-flicker), cooldown, transition (Default =
+  the app-wide setting, or cut, fade, dip to dark, dissolve, wipe down/up, sweep, iris, push up),
+  optional **intro** (played once when the rule takes over) and **outro** (played once after a
+  lasting moment ends, skipped when something more important interrupts).
 - **Priority** = order in the list; drag to reorder. Highest active takeover wins; up to 2 overlays
   above it.
 - **"Why is this showing?"** (P0): per-rule status (showing / active but hidden by X / inactive /

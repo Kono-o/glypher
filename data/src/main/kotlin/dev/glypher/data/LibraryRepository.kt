@@ -8,6 +8,7 @@ import dev.glypher.core.render.BuiltInPresets
 import dev.glypher.core.render.Compositor
 import dev.glypher.core.render.RenderContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Scenes and profiles, backed by Room. Built-ins are (re)seeded on start and are read-only. */
@@ -36,6 +37,14 @@ class LibraryRepository(
         val offered = seededRuleIds.ifEmpty { LEGACY_RULE_IDS }
         val entity = db.profiles().get(preset.id) ?: return offered + presetIds
         val profile = decodeProfile(entity.json) ?: return offered + presetIds
+        // Untouched profile from an earlier version: take the new preset as is (new order included).
+        val presetById = preset.rules.associateBy { it.id }
+        val untouched = profile.rules.map { it.id } in BuiltInPresets.previousDefaultRuleOrders &&
+            profile.rules.all { it == presetById[it.id] }
+        if (untouched) {
+            db.profiles().upsert(toEntity(profile.copy(rules = preset.rules), entity.position, builtIn = true, now))
+            return offered + presetIds
+        }
         val rules = profile.rules.toMutableList()
         preset.rules.forEachIndexed { i, rule ->
             if (rule.id in offered || rules.any { it.id == rule.id }) return@forEachIndexed
@@ -62,7 +71,37 @@ class LibraryRepository(
         db.profiles().upsert(toEntity(profile, position, builtIn = BuiltInPresets.isBuiltIn(profile.id), clock()))
     }
 
-    suspend fun deleteScene(id: String) = db.scenes().delete(id)
+    /**
+     * Deletes one of the user's looks. Any moment still using it falls back to its shipped preset
+     * (or is left without an intro/outro), so deleting a look never leaves a moment dark.
+     */
+    suspend fun deleteScene(id: String) {
+        if (BuiltInPresets.isBuiltIn(id)) return
+        db.scenes().delete(id)
+        val preset = BuiltInPresets.defaultProfile
+        val fallbackFor = preset.rules.associate { it.id to it.action.sceneId }
+        db.profiles().observeAll().first().forEach { entity ->
+            val profile = decodeProfile(entity.json) ?: return@forEach
+            val repaired = profile.copy(
+                idleSceneId = profile.idleSceneId?.let { if (it == id) preset.idleSceneId else it },
+                rules = profile.rules.mapNotNull { rule ->
+                    val a = rule.action
+                    if (a.sceneId != id && a.enterSceneId != id && a.exitSceneId != id) return@mapNotNull rule
+                    val main = if (a.sceneId == id) fallbackFor[rule.id] else a.sceneId
+                    // A custom rule whose only look is gone has nothing to show: drop it.
+                    main ?: return@mapNotNull null
+                    rule.copy(
+                        action = a.copy(
+                            sceneId = main,
+                            enterSceneId = a.enterSceneId.takeIf { it != id },
+                            exitSceneId = a.exitSceneId.takeIf { it != id },
+                        ),
+                    )
+                },
+            )
+            if (repaired != profile) db.profiles().upsert(toEntity(repaired, entity.position, entity.builtIn, clock()))
+        }
+    }
 
     /** Imports a `.glyph` document; scenes/profiles whose ids collide with built-ins get new ids. */
     suspend fun import(text: String, newId: () -> String): GlyphFile {
@@ -73,7 +112,16 @@ class LibraryRepository(
             val remapped = p.copy(
                 id = if (BuiltInPresets.isBuiltIn(p.id)) newId() else p.id,
                 idleSceneId = p.idleSceneId?.let { idMap[it] ?: it },
-                rules = p.rules.map { r -> r.copy(action = r.action.copy(sceneId = idMap[r.action.sceneId] ?: r.action.sceneId)) },
+                rules = p.rules.map { r ->
+                    val a = r.action
+                    r.copy(
+                        action = a.copy(
+                            sceneId = idMap[a.sceneId] ?: a.sceneId,
+                            enterSceneId = a.enterSceneId?.let { idMap[it] ?: it },
+                            exitSceneId = a.exitSceneId?.let { idMap[it] ?: it },
+                        ),
+                    )
+                },
             )
             saveProfile(remapped, position = 100 + i)
         }

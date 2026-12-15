@@ -29,7 +29,12 @@ class Compositor(
     private val generators: GeneratorRenderer = GeneratorRenderer(),
 ) {
 
-    fun render(scene: Scene, t: Long, ctx: RenderContext): Frame = render(scene.layers, t, ctx)
+    /**
+     * Renders [scene] at [t]. When the scene has a timeline length ([Scene.cycleMs]) its timeline
+     * loops: layers appear inside their [Layer.startMs]..[Layer.endMs] window and follow their
+     * keyframes; free-running layers keep their own clock across loops.
+     */
+    fun render(scene: Scene, t: Long, ctx: RenderContext): Frame = render(scene.layers, t, ctx, scene.cycleMs)
 
     /** Composites several scenes bottom-to-top with MAX blending (base scene + overlays). */
     fun renderStack(scenes: List<Pair<Scene, Long>>, ctx: RenderContext): Frame {
@@ -41,14 +46,17 @@ class Compositor(
         return Frame.of(out)
     }
 
-    fun render(layers: List<Layer>, t: Long, ctx: RenderContext): Frame {
+    fun render(layers: List<Layer>, t: Long, ctx: RenderContext, cycleMs: Long? = null): Frame {
         val acc = IntArray(MatrixSpec.CELLS)
         val layerBuf = MutableFrame()
+        val tl = timelineTime(t, cycleMs)
         for (layer in layers) {
-            if (!layer.visible || layer.opacity <= 0f) continue
+            if (!layer.visible || layer.opacity <= 0f || !inWindow(layer, tl)) continue
+            val pose = Motion.pose(layer, tl - layer.startMs)
+            if (pose.opacity <= 0f) continue
             layerBuf.clear()
-            renderSource(layer.source, t, ctx, layerBuf)
-            blend(acc, layerBuf, layer)
+            renderSource(layer.source, if (layer.freeRun) t else tl - layer.startMs, ctx, layerBuf)
+            blend(acc, layerBuf, layer, pose)
         }
         return Frame.of(acc)
     }
@@ -57,15 +65,35 @@ class Compositor(
      * Earliest time > [t] at which the output may change, or null if it only changes when the
      * context changes. The engine uses this to sleep instead of ticking at a fixed frame rate.
      */
-    fun nextChangeAt(scene: Scene, t: Long, ctx: RenderContext): Long? =
-        scene.layers.filter { it.visible && it.opacity > 0f }
-            .mapNotNull { nextChange(it.source, t, ctx) }
-            .minOrNull()
+    fun nextChangeAt(scene: Scene, t: Long, ctx: RenderContext): Long? {
+        val cycle = scene.cycleMs?.takeIf { it > 0 }
+        val tl = timelineTime(t, cycle)
+        val candidates = ArrayList<Long>()
+        for (layer in scene.layers) {
+            if (!layer.visible || layer.opacity <= 0f) continue
+            // Appearing / disappearing.
+            if (layer.startMs > tl) candidates += t + (layer.startMs - tl)
+            layer.endMs?.let { if (it > tl) candidates += t + (it - tl) }
+            if (!inWindow(layer, tl)) continue
+            val rel = tl - layer.startMs
+            if (layer.freeRun) nextChange(layer.source, t, ctx)?.let { candidates += it }
+            else nextChange(layer.source, rel, ctx)?.let { candidates += t + (it - rel) }
+            Motion.nextChange(layer, rel)?.let { candidates += t + it }
+        }
+        if (cycle != null) candidates += t + (cycle - tl)
+        return candidates.filter { it > t }.minOrNull()
+    }
+
+    private fun timelineTime(t: Long, cycleMs: Long?): Long =
+        if (cycleMs != null && cycleMs > 0) Math.floorMod(t, cycleMs) else t
+
+    private fun inWindow(layer: Layer, tl: Long): Boolean =
+        tl >= layer.startMs && layer.endMs.let { it == null || tl < it }
 
     private fun renderSource(source: LayerSource, t: Long, ctx: RenderContext, out: MutableFrame) = when (source) {
         is FramesSource -> frames.render(source, t, out)
         is TextSource -> text.render(source, t, ctx, out)
-        is WidgetSource -> widgets.render(source, ctx, out)
+        is WidgetSource -> widgets.render(source, t, ctx, out)
         is GeneratorSource -> generators.render(source, t, out)
         is ScriptSource -> Unit // Scripting milestone; renders blank for now.
     }
@@ -78,9 +106,10 @@ class Compositor(
         is ScriptSource -> null
     }
 
-    private fun blend(acc: IntArray, layer: MutableFrame, spec: Layer) {
-        val opacity = spec.opacity.coerceIn(0f, 1f)
-        val tf = spec.transform
+    private fun blend(acc: IntArray, layer: MutableFrame, spec: Layer, pose: Motion.Pose) {
+        val opacity = (spec.opacity * pose.opacity).coerceIn(0f, 1f)
+        val tf = if (pose.x == 0 && pose.y == 0) spec.transform
+        else spec.transform.copy(offsetX = spec.transform.offsetX + pose.x, offsetY = spec.transform.offsetY + pose.y)
         for (y in 0 until MatrixSpec.SIZE) for (x in 0 until MatrixSpec.SIZE) {
             val i = MatrixSpec.index(x, y)
             val (sx, sy) = sourceCoords(x, y, tf)
@@ -91,8 +120,8 @@ class Compositor(
                 BlendMode.MAX -> maxOf(dst, src)
                 BlendMode.ADD -> minOf(255, dst + src)
                 BlendMode.SUBTRACT -> maxOf(0, dst - src)
-                BlendMode.MULTIPLY -> (dst * layer[sx, sy]) / 255
-                BlendMode.MASK -> if (layer[sx, sy] > 0) dst else 0
+                BlendMode.MULTIPLY -> (dst * src) / 255
+                BlendMode.MASK -> if (src > 0) dst else 0
             }
         }
     }

@@ -1,0 +1,215 @@
+package dev.glypher.app.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.glypher.app.ui.theme.DotStyle
+import dev.glypher.app.ui.theme.GlypherColors
+import dev.glypher.core.matrix.Frame
+import dev.glypher.core.model.Scene
+import dev.glypher.core.model.Transition
+import dev.glypher.core.render.BuiltInPresets
+import dev.glypher.core.render.Presenter
+import dev.glypher.core.render.RenderContext
+import dev.glypher.core.render.SceneTiming
+import dev.glypher.core.render.Transitions
+
+// ---------------------------------------------------------------------------------------------
+// Transitions
+// ---------------------------------------------------------------------------------------------
+
+private const val HOLD_MS = 900L
+
+/** Two pictures handing over to each other forever with [kind]: clock → charging → clock … */
+@Composable
+fun TransitionPreview(kind: Transition, t: Long, ctx: RenderContext, durationMs: Long, size: Dp = 64.dp) {
+    val compositor = LocalCompositor.current
+    val a = remember { BuiltInPresets.scenes.first { it.id == BuiltInPresets.clock.id } }
+    val b = remember { BuiltInPresets.scenes.firstOrNull { it.id == "builtin.charging.ring" } ?: BuiltInPresets.scenes.last() }
+    val d = durationMs.coerceAtLeast(1)
+    val period = 2 * (HOLD_MS + d)
+    val lt = t % period
+    val frame = remember(kind, lt / 33, ctx.wallClockMs / 1000) {
+        val fa = compositor.render(a, t, ctx)
+        val fb = compositor.render(b, t, ctx)
+        when {
+            lt < HOLD_MS -> fa
+            lt < HOLD_MS + d -> Transitions.mix(kind, fa, fb, (lt - HOLD_MS).toFloat() / d)
+            lt < 2 * HOLD_MS + d -> fb
+            else -> Transitions.mix(kind, fb, fa, (lt - 2 * HOLD_MS - d).toFloat() / d)
+        }
+    }
+    MatrixView(frame, Modifier.size(size), Transitions.label(kind))
+}
+
+/**
+ * A row of live transition tiles. [includeDefault] adds "Default" (= the app-wide setting, shown
+ * with [defaultKind]'s animation) for per-moment choices.
+ */
+@Composable
+fun TransitionPicker(
+    selected: Transition,
+    t: Long,
+    ctx: RenderContext,
+    durationMs: Long,
+    includeDefault: Boolean,
+    defaultKind: Transition,
+    onPick: (Transition) -> Unit,
+) {
+    val options = (if (includeDefault) listOf(Transition.AUTO) else emptyList()) + Transitions.CHOICES
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        options.forEach { kind ->
+            val isSel = kind == selected
+            val border by animateColorAsState(if (isSel) GlypherColors.White else GlypherColors.Card, label = "border")
+            Column(
+                Modifier
+                    .width(104.dp)
+                    .press(RoundedCornerShape(24.dp), GlypherColors.Card) { onPick(kind) }
+                    .border(1.5.dp, border, RoundedCornerShape(24.dp))
+                    .padding(vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TransitionPreview(if (kind == Transition.AUTO) defaultKind else kind, t, ctx, durationMs, 68.dp)
+                Text(
+                    if (kind == Transition.AUTO) "Default" else Transitions.label(kind),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isSel) GlypherColors.White else GlypherColors.Muted,
+                    modifier = Modifier.padding(top = 10.dp),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sequences: intro → loop → outro
+// ---------------------------------------------------------------------------------------------
+
+enum class SequenceSlot(val label: String) { INTRO("Intro"), LOOP("Loop"), OUTRO("Outro") }
+
+/**
+ * Plays a moment exactly as the phone will: the real [Presenter] runs intro → loop → outro →
+ * dark, then starts again. Runs on its own simulated clock so each pass starts cleanly.
+ */
+@Composable
+fun SequencePreview(
+    intro: Scene?,
+    loop: Scene?,
+    outro: Scene?,
+    transition: Transition,
+    durationMs: Long,
+    t: Long,
+    ctx: RenderContext,
+    size: Dp,
+    onPhase: ((Presenter.Phase?) -> Unit)? = null,
+) {
+    val presenter = remember(intro?.id, loop?.id, outro?.id, transition, durationMs) { Presenter(LocalCompositorHolder.compositor) }
+    val introLen = intro?.let { SceneTiming.onceLength(it) } ?: 0
+    val outroLen = outro?.let { SceneTiming.onceLength(it) } ?: 0
+    val loopLen = (loop?.let { SceneTiming.cycleOf(it) } ?: 2_500L).coerceIn(2_000L, 4_000L)
+    val period = durationMs + introLen + loopLen + outroLen + durationMs + 700
+    val lt = t % period
+    val scenes = remember(intro, loop, outro) { listOfNotNull(intro, loop, outro).associateBy { it.id } }
+    val lastLt = remember(presenter) { LongArray(1) }
+    val (frame, phase) = remember(presenter, t) {
+        if (loop == null) return@remember Frame.BLANK to null
+        // Each pass starts from dark with a fresh state machine.
+        if (lt < lastLt[0]) presenter.reset()
+        lastLt[0] = lt
+        val active = lt < durationMs + introLen + loopLen
+        val target = if (active) {
+            Presenter.Target("moment", loop.id, 0, intro?.id, outro?.id, transition, priority = 1)
+        } else null
+        val out = presenter.step(target, emptyList(), if (active) setOf("moment") else emptySet(), scenes::get, lt, ctx, transition.takeIf { it != Transition.AUTO } ?: Transition.FADE, durationMs)
+        out.frame to out.status.phase
+    }
+    if (onPhase != null) SideEffect { onPhase(phase) }
+    MatrixView(frame, Modifier.size(size), "Sequence preview")
+}
+
+/** Holder so non-composable code above can reuse one compositor per process. */
+internal object LocalCompositorHolder {
+    val compositor = dev.glypher.core.render.Compositor()
+}
+
+/** Three stages as round tiles joined by lines: the one being edited is outlined, the live one dotted red. */
+@Composable
+fun SequenceStrip(
+    intro: Scene?,
+    loop: Scene?,
+    outro: Scene?,
+    showOutro: Boolean,
+    editing: SequenceSlot,
+    playing: Presenter.Phase?,
+    t: Long,
+    ctx: RenderContext,
+    onSlot: (SequenceSlot) -> Unit,
+) {
+    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        val slots = if (showOutro) SequenceSlot.entries else SequenceSlot.entries - SequenceSlot.OUTRO
+        slots.forEachIndexed { i, slot ->
+            if (i > 0) Box(Modifier.weight(0.3f).padding(bottom = 30.dp).size(width = 1.dp, height = 1.dp).background(GlypherColors.Faint))
+            val scene = when (slot) {
+                SequenceSlot.INTRO -> intro
+                SequenceSlot.LOOP -> loop
+                SequenceSlot.OUTRO -> outro
+            }
+            val live = when (slot) {
+                SequenceSlot.INTRO -> playing == Presenter.Phase.ENTER
+                SequenceSlot.LOOP -> playing == Presenter.Phase.MAIN
+                SequenceSlot.OUTRO -> playing == Presenter.Phase.EXIT
+            }
+            Column(
+                Modifier.weight(1f).press(RoundedCornerShape(24.dp), GlypherColors.Black) { onSlot(slot) }.padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.size(76.dp).clip(CircleShape)
+                        .border(if (slot == editing) 2.dp else 1.dp, if (slot == editing) GlypherColors.White else GlypherColors.Outline, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (scene != null) ScenePreview(scene, t, ctx, 68.dp)
+                    else Text("+", style = MaterialTheme.typography.headlineSmall, color = GlypherColors.Faint)
+                }
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(if (live) GlypherColors.Red else GlypherColors.Black))
+                    Spacer(Modifier.width(6.dp))
+                    Text(slot.label.uppercase(), style = DotStyle, color = if (slot == editing) GlypherColors.White else GlypherColors.Muted)
+                }
+                Text(
+                    scene?.name ?: "None",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GlypherColors.Muted,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}

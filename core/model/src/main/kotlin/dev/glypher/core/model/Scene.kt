@@ -20,10 +20,26 @@ data class Scene(
     val tags: List<String> = emptyList(),
     /** Recommended context, e.g. "charging". Only a hint for the library UI. */
     val category: SceneCategory = SceneCategory.GENERAL,
+    /** One line for pickers, e.g. "Digits roll over when the minute changes". */
+    val description: String = "",
 )
 
 @Serializable
-enum class SceneCategory { GENERAL, CLOCK, CHARGING, CALL, CAMERA, MUSIC, NOTIFICATION, TIMER, PROGRESS, AMBIENT }
+enum class SceneCategory {
+    GENERAL, CLOCK, CHARGING, CALL, IN_CALL, CAMERA, MUSIC, NOTIFICATION, TIMER, PROGRESS, AMBIENT,
+    /** Looping while something is being looked for or set up: scanning, pairing, connecting. */
+    SEARCHING,
+    ALARM,
+    NAVIGATION,
+    RECORDING,
+    /** One-shots. */
+    SUCCESS,
+    FAILURE,
+    CONNECTED,
+    DISCONNECTED,
+    /** One-shot heads-ups: battery low, missed call, silent mode, Do Not Disturb, airplane mode. */
+    ALERT,
+}
 
 @Serializable
 data class Layer(
@@ -35,7 +51,37 @@ data class Layer(
     val opacity: Float = 1f,
     val blend: BlendMode = BlendMode.MAX,
     val transform: Transform = Transform(),
+    /** Where on the scene timeline the layer appears (ms from the start of the scene's cycle). */
+    val startMs: Long = 0,
+    /** Where it disappears; null = until the end of the cycle. */
+    val endMs: Long? = null,
+    /**
+     * Repeat this layer's keyframed motion for as long as it is visible (true), or play it once
+     * and hold the last pose (false). Frames have their own [FramesSource.loop].
+     */
+    val loop: Boolean = true,
+    /**
+     * Let the layer's own animation (spinner, marquee, frames) run on continuously instead of
+     * restarting every time the scene's timeline loops.
+     */
+    val freeRun: Boolean = false,
+    /** Animated position and opacity, relative to [transform]/[opacity]. Times are from [startMs]. */
+    val keyframes: List<Keyframe> = emptyList(),
 )
+
+@Serializable
+data class Keyframe(
+    val atMs: Long,
+    val x: Int = 0,
+    val y: Int = 0,
+    /** Multiplies the layer's opacity. */
+    val opacity: Float = 1f,
+    /** How to move from this keyframe to the next. */
+    val ease: Ease = Ease.SMOOTH,
+)
+
+@Serializable
+enum class Ease { LINEAR, SMOOTH, HOLD }
 
 @Serializable
 data class Transform(
@@ -130,14 +176,30 @@ data class WidgetSource(
 
 @Serializable
 enum class WidgetKind {
-    /** Hours above minutes in the 3x5 font. params: format24 ("true"/"false"). */
+    /**
+     * Hours above minutes. params: font ("4x5" bold, default; "3x5"), format24 ("true"/"false"),
+     * transition ("roll" digits roll over when they change, default; "none"),
+     * seconds ("blink" centre dot, "ring" comet on the outer ring, "none" default).
+     */
     CLOCK_STACKED,
-    /** Outer ring filled clockwise to a 0..100 value. params: value (template, e.g. "{battery.level}"), dim (0..255 for unfilled). */
+    /** Outer ring filled clockwise to a 0..100 value. params: value (template), dim, sweep ("true": fills up on entry), pulse ("true": head breathes). */
     PROGRESS_RING,
-    /** Bottom-up fill of the whole disc. params: value (template). */
+    /** Bottom-up fill of the whole disc. params: value (template), wave ("true": animated liquid surface). */
     LEVEL_FILL,
     /** Vertical bars, e.g. a fake or real equalizer. params: bars, value0..n (templates) or "source=audio". */
     BARS,
+    /** Hands, tick marks and a seconds dot on the ring. params: seconds ("true" default). */
+    CLOCK_ANALOG,
+    /** Big 5x7 hour in the middle, minutes as a ring that fills over the hour. params: format24. */
+    CLOCK_HOUR_RING,
+    /** Time since the scene started (e.g. call length), minutes above seconds, rolling digits. */
+    TIMER,
+    /** A 0..999 value in big 5x7 digits (3 digits fall back to 3x5). params: value (template). */
+    BIG_VALUE,
+    /** Horizontal progress bar with the number above it. params: value (template). */
+    BAR,
+    /** LEDs light one by one from the bottom; the newest one shimmers. params: value (template). */
+    DOT_FILL,
 }
 
 /** Procedural animation. [params] are generator-specific numbers. */
@@ -151,14 +213,28 @@ data class GeneratorSource(
 
 @Serializable
 enum class GeneratorKind {
-    /** Whole disc fades in and out. params: periodMs, min, max. */
+    /** Whole disc (or just the ring, ring=1) fades in and out. params: periodMs, min, max, ring. */
     BREATHE,
     /** Random twinkling LEDs. params: density (0..1), fadeMs. */
     SPARKLE,
-    /** Rings expanding from the centre. params: periodMs, width. */
+    /** Rings expanding from the centre. params: periodMs, width, rings (staggered copies). */
     RIPPLE,
     /** A comet running around the outer ring. params: periodMs, tail. */
     ORBIT,
+    /** Mirrored bars bouncing around the middle row. params: bars, gap, speed, amp (0..1). */
+    EQUALIZER,
+    /** Arms sweeping round the centre with a fading trail. params: periodMs, arms, radius, inner, trail (radians). */
+    SPIN,
+    /** Ring split into lit/dim segments that rotate. params: periodMs, segments, duty (0..1), dim. */
+    CHASE,
+    /** Bubbles rising from the bottom. params: count, speed (rows per second). */
+    RISE,
+    /** A bright line sweeping up and down with a trail. params: periodMs. */
+    SCAN,
+    /** Two quick beats then a rest, like a pulse. params: periodMs, max, ring. */
+    HEARTBEAT,
+    /** Spokes shooting out from the centre. params: periodMs, spokes. */
+    BURST,
 }
 
 /** Reserved for the scripting milestone (sandboxed QuickJS). Renders blank until implemented. */

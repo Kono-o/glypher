@@ -33,7 +33,9 @@ class CompositorTest {
 
     @Test
     fun `stacked clock renders 12 over 34`() {
-        val frame = compositor.render(BuiltInPresets.clock, 0, at(12, 34))
+        // Compact 3x5 variant, one second into the minute (the roll animation is over by then).
+        val scene = Scene("t", "t", listOf(Layer("c", "c", WidgetSource(WidgetKind.CLOCK_STACKED, mapOf("font" to "3x5")))))
+        val frame = compositor.render(scene, 0, at(12, 34, 1))
         val expected = listOf(
             "             ",
             "   .#. ###   ",

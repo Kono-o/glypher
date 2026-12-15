@@ -9,20 +9,48 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import java.io.File
 
-/** Monochrome, OLED-black, one red accent: in the spirit of the hardware it drives. */
+/**
+ * Colours of Nothing's own Glyph screens (Glyph app, Always-on Glyph Toy picker): OLED black,
+ * charcoal grouped cards, white text, grey secondary text, and red used sparingly for "live".
+ */
 object GlypherColors {
     val Black = Color(0xFF000000)
-    val Surface = Color(0xFF111111)
-    val SurfaceHigh = Color(0xFF1C1C1C)
-    val Outline = Color(0xFF2E2E2E)
-    val White = Color(0xFFF2F2F2)
-    val Muted = Color(0xFF8A8A8A)
+    /** Grouped-list and tile background. */
+    val Card = Color(0xFF1C1C1C)
+    val CardPressed = Color(0xFF262626)
+    val Outline = Color(0xFF333333)
+    val White = Color(0xFFFFFFFF)
+    val Muted = Color(0xFF9E9E9E)
+    val Faint = Color(0xFF5C5C5C)
     val Red = Color(0xFFD71921)
 
-    /** Unlit LED, from Nothing's preview spec (#1C1C1C). */
-    val LedOff = Color(0xFF1C1C1C)
+    /** Unlit LED in previews, as in Nothing's own toy thumbnails. */
+    val LedOff = Color(0xFF1F1F1F)
     val LedOn = Color(0xFFFFFFFF)
+
+    // Kept for older call sites.
+    val Surface = Card
+}
+
+/**
+ * Nothing OS ships its typefaces as world-readable system fonts. Glypher uses them where they
+ * exist (never bundling them) and falls back to platform fonts elsewhere:
+ * NType82 Headline for page titles, Ndot 57 for dot-matrix numerals, Lettera Mono for data.
+ */
+object NothingFonts {
+    private fun load(name: String): FontFamily? = try {
+        val file = File("/system/fonts", name)
+        if (file.canRead()) FontFamily(android.graphics.Typeface.createFromFile(file)) else null
+    } catch (e: RuntimeException) {
+        null
+    }
+
+    val headline: FontFamily = load("NType82-Headline.otf") ?: FontFamily.Serif
+    val dot: FontFamily = load("Ndot-57.otf") ?: FontFamily.Monospace
+    val mono: FontFamily = load("LetteraMonoLL-Regular.otf") ?: FontFamily.Monospace
+    val body: FontFamily = FontFamily.Default
 }
 
 private val colors = darkColorScheme(
@@ -35,23 +63,35 @@ private val colors = darkColorScheme(
     onBackground = GlypherColors.White,
     surface = GlypherColors.Black,
     onSurface = GlypherColors.White,
-    surfaceVariant = GlypherColors.Surface,
+    surfaceVariant = GlypherColors.Card,
     onSurfaceVariant = GlypherColors.Muted,
-    surfaceContainer = GlypherColors.Surface,
-    surfaceContainerHigh = GlypherColors.SurfaceHigh,
+    surfaceContainer = GlypherColors.Card,
+    surfaceContainerHigh = GlypherColors.Card,
+    surfaceContainerHighest = GlypherColors.CardPressed,
     outline = GlypherColors.Outline,
+    outlineVariant = GlypherColors.Outline,
     error = GlypherColors.Red,
 )
 
-private val mono = FontFamily.Monospace
-
 private val typography = Typography(
-    headlineMedium = TextStyle(fontFamily = mono, fontWeight = FontWeight.Medium, fontSize = 26.sp, letterSpacing = 1.sp),
-    titleLarge = TextStyle(fontFamily = mono, fontWeight = FontWeight.Medium, fontSize = 20.sp, letterSpacing = 0.5.sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp),
-    labelSmall = TextStyle(fontFamily = mono, fontSize = 11.sp, letterSpacing = 1.sp),
-    labelMedium = TextStyle(fontFamily = mono, fontSize = 12.sp, letterSpacing = 0.8.sp),
+    // Page titles: "Always-on Glyph Toy", "Flip to Glyph".
+    displaySmall = TextStyle(fontFamily = NothingFonts.headline, fontSize = 42.sp, lineHeight = 48.sp, letterSpacing = (-0.5).sp),
+    headlineSmall = TextStyle(fontFamily = NothingFonts.headline, fontSize = 26.sp, lineHeight = 32.sp),
+    // List and tile titles.
+    titleLarge = TextStyle(fontFamily = NothingFonts.body, fontSize = 21.sp, lineHeight = 26.sp),
+    titleMedium = TextStyle(fontFamily = NothingFonts.body, fontSize = 18.sp, lineHeight = 23.sp),
+    // Secondary lines under titles.
+    bodyLarge = TextStyle(fontFamily = NothingFonts.body, fontSize = 16.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontFamily = NothingFonts.body, fontSize = 15.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontFamily = NothingFonts.body, fontSize = 13.sp, lineHeight = 18.sp),
+    // Section headers: "System", "Tools", "Triggers".
+    labelLarge = TextStyle(fontFamily = NothingFonts.body, fontSize = 15.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = NothingFonts.mono, fontSize = 12.sp, letterSpacing = 0.4.sp),
+    labelSmall = TextStyle(fontFamily = NothingFonts.mono, fontSize = 11.sp, letterSpacing = 0.6.sp),
 )
+
+/** Dot-matrix numerals and short labels (Ndot 57), e.g. priority numbers and percentages. */
+val DotStyle = TextStyle(fontFamily = NothingFonts.dot, fontSize = 22.sp, fontWeight = FontWeight.Normal, letterSpacing = 1.sp)
 
 @Composable
 fun GlypherTheme(content: @Composable () -> Unit) {

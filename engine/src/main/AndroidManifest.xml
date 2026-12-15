@@ -3,6 +3,12 @@
 
     <!-- Optional, requested at runtime only when a call rule is enabled. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Optional "Nearby devices": Bluetooth scanning/pairing/connection moments. Never used for location. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Wi-Fi joining/joined/failed moments (install-time, no prompt). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application>
         <!-- Always-on Glyph Toy. Phone (4a) Pro supports AOD toys only (aod_support must be 1).

@@ -3,12 +3,16 @@ package dev.glypher.engine
 import dev.glypher.core.matrix.Frame
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.Scene
+import dev.glypher.core.model.Transition
 import dev.glypher.core.render.Compositor
+import dev.glypher.core.render.Presenter
+import dev.glypher.core.render.SceneTiming
 import dev.glypher.core.render.RenderContext
 import dev.glypher.core.rules.ContextEvent
 import dev.glypher.core.rules.Decision
 import dev.glypher.core.rules.EngineState
 import dev.glypher.core.rules.RuleEngine
+import dev.glypher.core.rules.RuleStatus
 import dev.glypher.core.rules.RuleTrace
 import dev.glypher.data.GlypherSettings
 import dev.glypher.glyph.MatrixChannel
@@ -37,6 +41,8 @@ data class DirectorState(
     val nextWakeInMs: Long? = null,
     /** False when the picture is only mirrored in the app because another AOD toy owns the matrix. */
     val outputAllowed: Boolean = false,
+    /** Which stage of the state machine is showing: intro, loop, outro, and any hand-over. */
+    val presentation: Presenter.Status = Presenter.Status(null, null, null, null),
 )
 
 /**
@@ -79,7 +85,16 @@ class Director(
     private var lastReassertAt = 0L
     private var showing = false
     private var toyBound = false
-    private val ruleEngine = RuleEngine(sceneCycleMs = { id -> sceneMap[id]?.let(::cycleOf) })
+    private val ruleEngine = RuleEngine(sceneCycleMs = { id -> sceneMap[id]?.let(SceneTiming::onceLength) })
+    /** Scenes that threw while rendering, with when we last logged it (to avoid log spam). */
+    private val brokenScenes = HashMap<String, Long>()
+    private val presenter = Presenter(compositor) { id, e ->
+        val now = monotonicClock()
+        if ((brokenScenes[id] ?: Long.MIN_VALUE / 2) + 60_000 < now) {
+            brokenScenes[id] = now
+            android.util.Log.e("Glypher", "Scene $id failed to render; showing it blank", e)
+        }
+    }
 
     fun start() {
         if (job != null) return
@@ -149,7 +164,8 @@ class Director(
         if (!s.enabled || profile == null) {
             if (showing) { driver.clear(MatrixChannel.APP); showing = false }
             pendingEvents.clear(); pendingDismissals.clear()
-            _state.value = _state.value.copy(decision = null, trace = emptyList(), frame = Frame.BLANK)
+            presenter.reset()
+            _state.value = _state.value.copy(decision = null, trace = emptyList(), frame = Frame.BLANK, presentation = Presenter.Status(null, null, null, null))
             return null
         }
 
@@ -161,15 +177,31 @@ class Director(
         val decision = evaluation.decision
 
         val ctx = RenderContext(values = snapshot.values, wallClockMs = wallClock(), zone = zone())
-        val stack = (listOfNotNull(decision.base) + decision.overlays).mapNotNull { d ->
-            sceneMap[d.sceneId]?.let { it to (now - d.since).coerceAtLeast(0) }
+        val ruleIndex = profile.rules.withIndex().associate { it.value.id to it.index }
+        val target = decision.base?.let { d ->
+            val action = d.ruleId?.let { id -> profile.rules.firstOrNull { it.id == id }?.action }
+            Presenter.Target(
+                key = d.ruleId ?: IDLE_KEY,
+                sceneId = d.sceneId,
+                since = d.since,
+                enterSceneId = action?.enterSceneId,
+                exitSceneId = action?.exitSceneId,
+                transition = action?.transition ?: Transition.AUTO,
+                priority = d.ruleId?.let { ruleIndex[it] } ?: Int.MAX_VALUE,
+            )
         }
+        val overlays = decision.overlays.mapNotNull { d -> sceneMap[d.sceneId]?.let { it to (now - d.since).coerceAtLeast(0) } }
+        val stillActive = evaluation.trace
+            .filter { it.status == RuleStatus.SHOWING || it.status == RuleStatus.ACTIVE_HIDDEN }
+            .mapTo(HashSet()) { it.ruleId }
+        val out = presenter.step(target, overlays, stillActive, sceneMap::get, now, ctx, s.transition, s.transitionMs.toLong())
+        val frame = out.frame
+        val dark = out.status.key == null && overlays.isEmpty() && out.status.transition == null
 
-        val frame = if (stack.isEmpty()) Frame.BLANK else compositor.renderStack(stack, ctx)
         // The picture is always computed for the in-app mirror, but it only reaches the hardware
         // when Glypher owns the matrix. Otherwise the app channel would cover the user's chosen toy.
         val allowed = outputAllowed()
-        if (decision.isOff || stack.isEmpty() || !allowed) {
+        if (dark || !allowed) {
             if (showing) { driver.clear(MatrixChannel.APP); showing = false }
         } else {
             val reassertDue = s.reassertMs > 0 && now - lastReassertAt >= s.reassertMs
@@ -178,12 +210,13 @@ class Director(
             lastSubmitAt = now
             showing = true
         }
-        _state.value = _state.value.copy(decision = decision, trace = evaluation.trace, frame = frame, outputAllowed = allowed)
+        _state.value = _state.value.copy(
+            decision = decision, trace = evaluation.trace, frame = frame, outputAllowed = allowed, presentation = out.status,
+        )
 
         // When must we wake next?
         val minFrameGap = 1000L / s.maxFps.coerceIn(1, 60)
-        val renderWake = stack.mapNotNull { (scene, t) -> compositor.nextChangeAt(scene, t, ctx)?.let { next -> now + (next - t) } }
-            .minOrNull()?.coerceAtLeast(lastSubmitAt + minFrameGap)
+        val renderWake = out.nextWakeAt?.coerceAtLeast(lastSubmitAt + minFrameGap)
         val expiryWake = engineState.activations.values.mapNotNull { it.expiresAt }.minOrNull()
         val holdWake = profile.rules.mapNotNull { r ->
             engineState.shownSince[r.id]?.plus(r.action.minDisplayMs)?.takeIf { it > now }
@@ -195,11 +228,8 @@ class Director(
     /** Frames reach the hardware only while Glypher is the active Always-on Glyph Toy. */
     private fun outputAllowed() = toyBound
 
-    private fun cycleOf(scene: Scene): Long? = scene.cycleMs ?: scene.layers.mapNotNull { layer ->
-        (layer.source as? dev.glypher.core.model.FramesSource)?.frames?.sumOf { it.durationMs.toLong() }
-    }.maxOrNull()
-
     private companion object {
         const val ERROR_RETRY_MS = 5_000L
+        const val IDLE_KEY = "idle"
     }
 }

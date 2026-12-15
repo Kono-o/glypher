@@ -5,7 +5,10 @@ import android.os.SystemClock
 import dev.glypher.data.GlypherDatabase
 import dev.glypher.data.LibraryRepository
 import dev.glypher.data.SettingsRepository
+import dev.glypher.engine.context.AudioAndModesSource
 import dev.glypher.engine.context.BatterySource
+import dev.glypher.engine.context.BluetoothSource
+import dev.glypher.engine.context.WifiSource
 import dev.glypher.engine.context.CallSource
 import dev.glypher.engine.context.CameraSource
 import dev.glypher.engine.context.ContextSource
@@ -64,6 +67,9 @@ class GlypherRuntime private constructor(context: Context) {
         CameraSource(),
         CallSource(),
         DeviceStateSource(),
+        BluetoothSource(),
+        WifiSource(),
+        AudioAndModesSource(),
     )
 
     private var sourcesStarted = false

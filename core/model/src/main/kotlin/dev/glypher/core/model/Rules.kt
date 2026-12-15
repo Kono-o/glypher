@@ -70,6 +70,18 @@ enum class ContextKey {
     TIMER_RUNNING,
     /** Set and cleared through the integration API; the name is in Condition/variables. */
     CUSTOM,
+    /** Something is looking for Bluetooth devices (e.g. the pairing screen is open). */
+    BLUETOOTH_SCANNING,
+    /** A Bluetooth device is being paired. */
+    BLUETOOTH_PAIRING,
+    /** Wi-Fi is joining a network (authenticating, getting an address). */
+    WIFI_CONNECTING,
+    /** An alarm is going off (the clock app's full-screen alarm notification). */
+    ALARM_RINGING,
+    /** Turn-by-turn navigation is running. */
+    NAVIGATING,
+    /** Some app is recording from the microphone. */
+    MIC_IN_USE,
 }
 
 /** Instantaneous happenings. */
@@ -84,6 +96,25 @@ enum class EventKey {
     UNLOCKED,
     TIMER_FINISHED,
     CUSTOM,
+    BLUETOOTH_CONNECTED,
+    BLUETOOTH_DISCONNECTED,
+    BLUETOOTH_PAIRED,
+    BLUETOOTH_PAIR_FAILED,
+    WIFI_CONNECTED,
+    WIFI_FAILED,
+    WIFI_DISCONNECTED,
+    BATTERY_FULL,
+    BATTERY_LOW,
+    HEADPHONES_CONNECTED,
+    HEADPHONES_DISCONNECTED,
+    SILENT_ON,
+    SILENT_OFF,
+    DND_ON,
+    DND_OFF,
+    AIRPLANE_ON,
+    AIRPLANE_OFF,
+    /** A progress notification (download, delivery) reached the end. */
+    PROGRESS_DONE,
 }
 
 @Serializable
@@ -138,7 +169,18 @@ data class RuleAction(
     val minDisplayMs: Long = 0,
     /** After an activation ends, ignore new events for this long. */
     val cooldownMs: Long = 0,
-    val transition: Transition = Transition.CUT,
+    /** How this rule's look arrives on screen. AUTO uses the app-wide setting. */
+    val transition: Transition = Transition.AUTO,
+    /**
+     * Optional intro: played once when the rule takes over, before [sceneId] starts looping
+     * (e.g. a plug sliding in before the charging ring).
+     */
+    val enterSceneId: String? = null,
+    /**
+     * Optional outro: played once after the rule stops (its context ended), before the next look
+     * appears. Skipped when something more important interrupts.
+     */
+    val exitSceneId: String? = null,
 )
 
 @Serializable
@@ -171,5 +213,27 @@ sealed interface DurationPolicy {
     data object UntilDismissed : DurationPolicy
 }
 
+/** How one look hands over to the next on the matrix. */
 @Serializable
-enum class Transition { CUT, FADE, WIPE_DOWN, IRIS }
+enum class Transition {
+    /** Use the app-wide default (Settings). */
+    AUTO,
+    /** Instant switch. */
+    CUT,
+    /** Cross-fade. */
+    FADE,
+    /** Old look fades out completely before the new one fades in. */
+    DIP,
+    /** LEDs flip over one by one in a fixed random order, like a dot-matrix refresh. */
+    DISSOLVE,
+    /** A line sweeps from top to bottom. */
+    WIPE_DOWN,
+    /** A line sweeps from bottom to top. */
+    WIPE_UP,
+    /** A clock hand sweeps round clockwise from 12. */
+    SWEEP,
+    /** A circle opens from the centre. */
+    IRIS,
+    /** The old look slides up and away as the new one rises in. */
+    PUSH_UP,
+}

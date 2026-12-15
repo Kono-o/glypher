@@ -18,13 +18,18 @@ import dev.glypher.engine.service.GlypherNotificationListener
 data class PermissionState(
     val notificationAccess: Boolean,
     val phoneState: Boolean,
+    val nearbyDevices: Boolean,
 )
 
 object Permissions {
     fun read(context: Context) = PermissionState(
         notificationAccess = notificationAccessGranted(context),
         phoneState = granted(context, Manifest.permission.READ_PHONE_STATE),
+        nearbyDevices = NEARBY.all { granted(context, it) },
     )
+
+    /** Bluetooth scanning and connection events (Android's "Nearby devices"). */
+    val NEARBY = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
 
     fun granted(context: Context, permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED

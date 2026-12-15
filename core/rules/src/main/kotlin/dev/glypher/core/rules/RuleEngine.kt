@@ -199,7 +199,9 @@ class RuleEngine(
     private fun expiryFor(rule: Rule, now: Long): Long? = when (val d = rule.action.duration) {
         DurationPolicy.WhileActive -> now + maxOf(defaultEventDurationMs, rule.action.minDisplayMs)
         is DurationPolicy.ForMillis -> now + maxOf(d.millis, rule.action.minDisplayMs)
-        is DurationPolicy.Loops -> now + (sceneCycleMs(rule.action.sceneId) ?: defaultEventDurationMs) * d.count.coerceAtLeast(1)
+        // An intro plays before the loops start, so the activation lasts that much longer.
+        is DurationPolicy.Loops -> now + (sceneCycleMs(rule.action.sceneId) ?: defaultEventDurationMs) * d.count.coerceIn(1, 1_000) +
+            (rule.action.enterSceneId?.let(sceneCycleMs) ?: 0L)
         DurationPolicy.UntilDismissed -> null
     }
 

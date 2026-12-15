@@ -21,6 +21,7 @@ class ContextHub(private val monotonicClock: () -> Long) {
 
     private val real = MutableStateFlow(ContextSnapshot())
     private val simulated = MutableStateFlow<Map<ContextKey, Boolean>>(emptyMap())
+    private val simulatedValues = HashMap<ContextKey, Map<String, String>>()
     private val _snapshot = MutableStateFlow(ContextSnapshot())
 
     /** Effective snapshot: real state with simulator overrides applied. */
@@ -68,13 +69,20 @@ class ContextHub(private val monotonicClock: () -> Long) {
         _dismissals.tryEmit(key)
     }
 
-    /** Simulator: force a context on/off; null removes the override. */
-    fun simulate(key: ContextKey, active: Boolean?) {
+    /**
+     * Simulator: force a context on/off; null removes the override. [values] are sample template
+     * values (song title, percent...) that apply while the override is on, so scenes look real.
+     */
+    @Synchronized
+    fun simulate(key: ContextKey, active: Boolean?, values: Map<String, String> = emptyMap()) {
+        if (active == true) simulatedValues[key] = values else simulatedValues.remove(key)
         simulated.update { if (active == null) it - key else it + (key to active) }
         publish()
     }
 
+    @Synchronized
     fun clearSimulation() {
+        simulatedValues.clear()
         simulated.value = emptyMap()
         publish()
     }
@@ -83,6 +91,7 @@ class ContextHub(private val monotonicClock: () -> Long) {
         val r = real.value
         val overrides = simulated.value
         val active = (r.active + overrides.filterValues { it }.keys) - overrides.filterValues { !it }.keys
-        _snapshot.value = r.copy(active = active)
+        val values = simulatedValues.values.fold(r.values) { acc, v -> acc + v }
+        _snapshot.value = r.copy(active = active, values = values)
     }
 }

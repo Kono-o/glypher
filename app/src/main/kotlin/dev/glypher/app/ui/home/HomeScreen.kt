@@ -1,246 +1,201 @@
 package dev.glypher.app.ui.home
 
-import android.Manifest
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import dev.glypher.app.ui.theme.DotStyle
+import dev.glypher.core.render.Presenter
+import dev.glypher.core.render.Transitions
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.glypher.app.ui.Card
+import dev.glypher.app.ui.GearIcon
+import dev.glypher.app.ui.GlyphContext
+import dev.glypher.app.ui.Group
+import dev.glypher.app.ui.IconTap
+import dev.glypher.app.ui.LiveBadge
 import dev.glypher.app.ui.MatrixView
-import dev.glypher.app.ui.Permissions
-import dev.glypher.app.ui.SectionLabel
+import dev.glypher.app.ui.MomentGroup
+import dev.glypher.app.ui.MomentRow
+import dev.glypher.app.ui.Navigator
+import dev.glypher.app.ui.Page
+import dev.glypher.app.ui.Routes
+import dev.glypher.app.ui.ScenePreview
+import dev.glypher.app.ui.SectionHeader
+import dev.glypher.app.ui.Tile
+import dev.glypher.app.ui.TileGrid
+import dev.glypher.app.ui.ToggleRow
+import dev.glypher.app.ui.rememberActiveProfile
+import dev.glypher.app.ui.rememberPreviewContext
+import dev.glypher.app.ui.rememberPreviewTime
+import dev.glypher.app.ui.setup.SetupSection
 import dev.glypher.app.ui.theme.GlypherColors
-import dev.glypher.core.model.ContextKey
-import dev.glypher.core.model.EventKey
-import dev.glypher.core.rules.ContextEvent
+import dev.glypher.core.matrix.Frame
 import dev.glypher.data.GlypherSettings
 import dev.glypher.engine.GlypherRuntime
-import dev.glypher.glyph.LinkStatus
 import dev.glypher.glyph.MatrixDrivers
 import kotlinx.coroutines.launch
 
-private val SIMULATED = listOf(
-    ContextKey.CALL_RINGING to "Ringing",
-    ContextKey.CALL_ACTIVE to "On call",
-    ContextKey.CHARGING to "Charging",
-    ContextKey.CAMERA_IN_USE to "Camera",
-    ContextKey.MEDIA_PLAYING to "Music",
-    ContextKey.LIVE_PROGRESS to "Progress",
-)
-
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Home, laid out like Nothing's Glyph app: big title, the live matrix, a master switch, then a
+ * tile per moment (each tile plays the look currently chosen for it), tools and setup.
+ */
 @Composable
-fun HomeScreen(runtime: GlypherRuntime, modifier: Modifier = Modifier) {
+fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by runtime.settings.settings.collectAsStateWithLifecycle(GlypherSettings())
     val director by runtime.director.state.collectAsStateWithLifecycle()
-    val link by runtime.driver.state.collectAsStateWithLifecycle()
-    val overrides by runtime.hub.simulatorOverrides.collectAsStateWithLifecycle()
-    val scenes by runtime.library.scenes.collectAsStateWithLifecycle(emptyList())
-    val profiles by runtime.library.profiles.collectAsStateWithLifecycle(emptyList())
     val toyBound by runtime.toyBound.collectAsStateWithLifecycle()
+    val scenes by runtime.library.scenes.collectAsStateWithLifecycle(emptyList())
+    val active = rememberActiveProfile(runtime)
+    val profile = active.profile
+    val t = rememberPreviewTime()
+    val ctx = rememberPreviewContext(runtime)
+    val sceneById = scenes.associateBy { it.id }
 
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("GLYPHER", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            Switch(
-                checked = settings.enabled,
-                onCheckedChange = { on -> scope.launch { runtime.settings.update { it.copy(enabled = on) } } },
-            )
-        }
-        Text(linkText(link.status, link.detail), style = MaterialTheme.typography.labelMedium, color = GlypherColors.Muted)
-        if (settings.enabled && director.running && !director.outputAllowed) {
-            Text(
-                "PREVIEW ONLY · GLYPHER IS NOT THE ACTIVE GLYPH TOY",
-                style = MaterialTheme.typography.labelMedium,
-                color = GlypherColors.Muted,
-            )
-        }
-
-        MatrixView(director.frame, Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp), "Live matrix mirror")
-
-        val decision = director.decision
-        val sceneName = { id: String -> scenes.firstOrNull { it.id == id }?.name ?: id }
-        val profile = profiles.firstOrNull { it.id == settings.activeProfileId } ?: profiles.firstOrNull()
-        Card {
-            Text("NOW SHOWING", style = MaterialTheme.typography.labelSmall, color = GlypherColors.Muted)
-            val base = decision?.base
-            Text(
-                when {
-                    !settings.enabled -> "Off (master switch)"
-                    base == null -> "Nothing (no idle scene)"
-                    else -> sceneName(base.sceneId)
-                },
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            val why = when {
-                base == null -> ""
-                base.ruleId == null -> "Idle scene of profile '${profile?.name ?: "?"}'"
-                else -> "Rule: " + (profile?.rules?.firstOrNull { it.id == base.ruleId }?.name ?: base.ruleId)
-            }
-            if (why.isNotEmpty()) Text(why, color = GlypherColors.Muted)
-            decision?.overlays?.forEach { Text("+ overlay: ${sceneName(it.sceneId)}", color = GlypherColors.Muted) }
-        }
-
-        SectionLabel("Simulator")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SIMULATED.forEach { (key, label) ->
-                FilterChip(
-                    selected = overrides[key] == true,
-                    onClick = { runtime.hub.simulate(key, if (overrides[key] == true) null else true) },
-                    label = { Text(label) },
+    Page(
+        title = "Glypher",
+        onBack = null,
+        actions = { IconTap("Settings", { nav.go(Routes.SETTINGS) }) { GearIcon() } },
+    ) {
+        item(key = "hero") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                MatrixView(director.frame, Modifier.size(232.dp), "Live matrix")
+                val p = director.presentation
+                val showing = (p.sceneId ?: director.decision?.base?.sceneId)?.let { sceneById[it]?.name }
+                // State-machine readout in the dot-matrix face: MOMENT · STAGE, or the hand-over under way.
+                val moment = when (p.key) {
+                    null -> null
+                    "idle" -> GlyphContext.CLOCK.title
+                    else -> GlyphContext.entries.firstOrNull { it.ruleId == p.key }?.title
+                        ?: profile?.rules?.firstOrNull { it.id == p.key }?.name
+                }
+                val stage = when (p.phase) {
+                    Presenter.Phase.ENTER -> "Intro"
+                    Presenter.Phase.EXIT -> "Outro"
+                    else -> null
+                }
+                val readout = listOfNotNull(moment, stage, p.transition?.let { Transitions.label(it) }).joinToString("  ·  ")
+                Text(
+                    readout.uppercase().ifBlank { " " },
+                    style = DotStyle,
+                    color = GlypherColors.Muted,
+                    modifier = Modifier.padding(top = 18.dp),
+                )
+                Text(
+                    when {
+                        !settings.enabled -> "Glypher is switched off"
+                        showing == null -> "Nothing to show"
+                        else -> showing
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = GlypherColors.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                val live = settings.enabled && toyBound
+                LiveBadge(
+                    live = live,
+                    text = if (live) "Live on the matrix" else "Preview · not the active toy",
+                    modifier = Modifier.padding(top = 12.dp),
+                    onClick = if (live) null else ({ MatrixDrivers.openToysManager(context) }),
                 )
             }
-            FilterChip(
-                selected = false,
-                onClick = { runtime.hub.emitNow { ContextEvent(EventKey.NOTIFICATION, it, sourcePackage = "simulator") } },
-                label = { Text("Ping") },
+        }
+        item(key = "master") {
+            Box(Modifier.padding(top = 28.dp)) {
+                Group(listOf { shape ->
+                    ToggleRow(shape, "Glypher", "Run your looks and rules", settings.enabled) { on ->
+                        scope.launch { runtime.settings.update { it.copy(enabled = on) } }
+                    }
+                })
+            }
+        }
+        item(key = "moments") {
+            SectionHeader(MomentGroup.EVERYDAY.title)
+            val everyday = GlyphContext.entries.filter { it.group == MomentGroup.EVERYDAY }
+            TileGrid(everyday.size) { i, mod ->
+                val c = everyday[i]
+                val sceneId = profile?.let(c::sceneId)
+                val on = profile?.let(c::isOn) == true
+                Tile(
+                    title = c.title,
+                    subtitle = if (on) sceneById[sceneId]?.name ?: "Missing look" else "Off",
+                    modifier = mod,
+                    checked = on,
+                    onCheckedChange = { v -> profile?.let { active.save(c.setOn(it, v)) } },
+                    icon = { ScenePreview(if (on) sceneById[sceneId] else null, t, ctx, 52.dp) },
+                    onClick = { nav.go(Routes.context(c)) },
+                )
+            }
+        }
+        listOf(MomentGroup.WHILE, MomentGroup.WHEN).forEach { group ->
+            item(key = "group-${group.name}") {
+                SectionHeader(group.title)
+                Group(
+                    GlyphContext.entries.filter { it.group == group }.map { c ->
+                        { shape: androidx.compose.ui.graphics.Shape ->
+                            val sceneId = profile?.let(c::sceneId)
+                            val on = profile?.let(c::isOn) == true
+                            MomentRow(
+                                shape, c.title,
+                                if (on) sceneById[sceneId]?.name ?: "Missing look" else "Off · ${c.blurb.lowercase()}",
+                                on,
+                                { v -> profile?.let { active.save(c.setOn(it, v)) } },
+                                leading = { ScenePreview(if (on) sceneById[sceneId] else null, t, ctx, 48.dp) },
+                            ) { nav.go(Routes.context(c)) }
+                        }
+                    },
+                )
+            }
+        }
+        item(key = "tools") {
+            SectionHeader("Tools")
+            val tools = listOf(
+                Triple("Studio", "Draw your own looks", Routes.STUDIO),
+                Triple("Simulator", "Try any moment now", Routes.SIMULATOR),
+                Triple("Priority", "What wins when two happen", Routes.PRIORITY),
             )
+            TileGrid(tools.size) { i, mod ->
+                val (title, sub, route) = tools[i]
+                Tile(title, sub, mod, icon = { ToolGlyph(i) }, onClick = { nav.go(route) })
+            }
         }
-        Text(
-            "Toggles override real phone state so you can test rules anywhere, including the emulator.",
-            style = MaterialTheme.typography.bodySmall,
-            color = GlypherColors.Muted,
-        )
-
-        SectionLabel("Setup")
-        SetupCard(runtime, toyBound)
-        Spacer(Modifier.padding(bottom = 24.dp))
-    }
-}
-
-@Composable
-private fun SetupCard(runtime: GlypherRuntime, toyBound: Boolean) {
-    val context = LocalContext.current
-    var perms by remember { mutableStateOf(Permissions.read(context)) }
-    // Coming back from any Settings page is a resume: re-read everything then.
-    LifecycleResumeEffect(Unit) {
-        perms = Permissions.read(context)
-        onPauseOrDispose {}
-    }
-    // Once Android stops showing a permission dialog, the button sends the user to App info instead.
-    var phoneBlocked by rememberSaveable { mutableStateOf(false) }
-    var listenerTried by rememberSaveable { mutableStateOf(false) }
-
-    val phonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        perms = Permissions.read(context)
-        if (granted) {
-            runtime.restartSources() // so CallSource registers its listener
-        } else {
-            phoneBlocked = Permissions.isPermanentlyDenied(context, Manifest.permission.READ_PHONE_STATE)
-        }
-    }
-
-    Card {
-        SetupRow(
-            title = "Notification access",
-            subtitle = "Notifications, music, caller name, deliveries",
-            done = perms.notificationAccess,
-            action = "Grant",
-        ) {
-            listenerTried = true
-            Permissions.openNotificationAccess(context)
-        }
-        if (!perms.notificationAccess && listenerTried) {
-            Hint(
-                "Switch greyed out or “Restricted setting”? Android blocks this for apps not installed from a store. " +
-                    "Open App info, tap ⋮ (top right), choose “Allow restricted settings”, then come back and tap Grant.",
-                action = "App info",
-            ) { Permissions.openAppDetails(context) }
-        }
-        SetupRow(
-            title = "Calls",
-            subtitle = "Ringing and in-call scenes",
-            done = perms.phoneState,
-            action = if (phoneBlocked) "Settings" else "Grant",
-        ) {
-            if (phoneBlocked) Permissions.openAppDetails(context) else phonePermission.launch(Manifest.permission.READ_PHONE_STATE)
-        }
-        if (!perms.phoneState && phoneBlocked) Hint("Android won't ask again. Allow “Phone” under App info › Permissions.")
-        // Nothing OS gives apps no way to read which toy is selected, so this row never claims DONE.
-        // It shows ACTIVE only while the system actually has the toy bound (screen off / AOD).
-        SetupRow(
-            title = "Always-on Glyph Toy",
-            subtitle = if (toyBound) "Glypher is the always-on toy" else "Pick “Glypher” in Nothing's toy manager",
-            done = toyBound,
-            doneLabel = "ACTIVE",
-            action = "Open",
-        ) {
-            if (!MatrixDrivers.openToysManager(context)) {
-                Toast.makeText(
-                    context,
-                    "Couldn't open it. Go to Settings › Glyph Interface › Flip to Glyph › Always-on Glyph Toy.",
-                    Toast.LENGTH_LONG,
-                ).show()
+        item(key = "setup") { SetupSection(runtime) }
+        item(key = "footer") {
+            Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
+                Text(
+                    "Nothing's own lights (ringtones, notifications, flashlight) always win over apps.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GlypherColors.Faint,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }
 }
 
+/** Tiny dot-matrix glyphs for the tool tiles: a palette, a play button, a ranked list. */
 @Composable
-private fun SetupRow(
-    title: String,
-    subtitle: String,
-    done: Boolean,
-    action: String,
-    doneLabel: String = "DONE",
-    onClick: () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted)
-        }
-        Spacer(Modifier.width(12.dp))
-        if (done) Text(doneLabel, style = MaterialTheme.typography.labelMedium, color = GlypherColors.Muted)
-        else OutlinedButton(onClick = onClick) { Text(action) }
+private fun ToolGlyph(index: Int) {
+    val art = when (index) {
+        0 -> listOf("", "", "...#####", "..#.....#", ".#.##....#", ".#.##..#.#", ".#.....##.#", ".#.......#", "..#.....#", "...#####")
+        1 -> listOf("", "", "", "....#", "....##", "....###", "....####", "....###", "....##", "....#")
+        else -> listOf("", "", "", "..#########", "", "..#######", "", "..#####", "", "..###")
     }
+    val frame = Frame.fromRows(List(13) { y -> (art.getOrNull(y) ?: "").padEnd(13, '.').take(13) })
+    MatrixView(frame, Modifier.size(52.dp), "Tool")
 }
-
-@Composable
-private fun Hint(text: String, action: String? = null, onClick: () -> Unit = {}) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        Text(text, style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted)
-        if (action != null) TextButton(onClick = onClick) { Text(action) }
-    }
-}
-
-private fun linkText(status: LinkStatus, detail: String): String = when (status) {
-    LinkStatus.CONNECTED -> "MATRIX CONNECTED"
-    LinkStatus.CONNECTING -> "CONNECTING…"
-    LinkStatus.UNSUPPORTED -> "PREVIEW ONLY · $detail"
-    LinkStatus.DISCONNECTED -> "RECONNECTING… $detail"
-    LinkStatus.ERROR -> "ERROR · $detail"
-    LinkStatus.IDLE -> "ENGINE STOPPED"
-}.uppercase()

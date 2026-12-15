@@ -1,5 +1,9 @@
 package dev.glypher.data
 
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.emptyPreferences
+import dev.glypher.core.model.Transition
+import kotlinx.coroutines.flow.catch
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -26,6 +30,10 @@ data class GlypherSettings(
     /** Re-send the current frame every N ms while showing, to recover after firmware lights. 0 = off. */
     val reassertMs: Int = 3_000,
     val onboardingDone: Boolean = false,
+    /** How one look hands over to the next when a rule doesn't choose its own. */
+    val transition: Transition = Transition.DISSOLVE,
+    /** Length of a hand-over in ms. */
+    val transitionMs: Int = 450,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -37,6 +45,8 @@ class SettingsRepository(private val context: Context) {
         val previewOnly = booleanPreferencesKey("preview_only")
         val reassertMs = intPreferencesKey("reassert_ms")
         val onboardingDone = booleanPreferencesKey("onboarding_done")
+        val transition = stringPreferencesKey("transition")
+        val transitionMs = intPreferencesKey("transition_ms")
     }
 
     private val seededRulesKey = stringSetPreferencesKey("seeded_builtin_rules")
@@ -48,7 +58,10 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[seededRulesKey] = ids }
     }
 
-    val settings: Flow<GlypherSettings> = context.dataStore.data.map { p -> p.toSettings() }
+    // A failed read (I/O error) falls back to defaults instead of killing every collector.
+    val settings: Flow<GlypherSettings> = context.dataStore.data
+        .catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }
+        .map { p -> p.toSettings() }
 
     suspend fun update(transform: (GlypherSettings) -> GlypherSettings) {
         context.dataStore.edit { p ->
@@ -60,6 +73,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.previewOnly] = next.previewOnly
             p[Keys.reassertMs] = next.reassertMs.coerceAtLeast(0)
             p[Keys.onboardingDone] = next.onboardingDone
+            p[Keys.transition] = next.transition.takeIf { it != Transition.AUTO }?.name ?: Transition.DISSOLVE.name
+            p[Keys.transitionMs] = next.transitionMs.coerceIn(0, 3_000)
         }
     }
 
@@ -73,10 +88,17 @@ class SettingsRepository(private val context: Context) {
             previewOnly = this[Keys.previewOnly] ?: d.previewOnly,
             reassertMs = this[Keys.reassertMs] ?: d.reassertMs,
             onboardingDone = this[Keys.onboardingDone] ?: d.onboardingDone,
+            transition = this[Keys.transition]?.let { name -> Transition.entries.firstOrNull { it.name == name } }
+                ?.takeIf { it != Transition.AUTO } ?: d.transition,
+            transitionMs = (this[Keys.transitionMs] ?: d.transitionMs).coerceIn(0, 3_000),
         )
     }
 
     private companion object {
-        val Context.dataStore by preferencesDataStore(name = "settings")
+        // A corrupt settings file is replaced with defaults rather than crashing on every start.
+        val Context.dataStore by preferencesDataStore(
+            name = "settings",
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+        )
     }
 }

@@ -74,6 +74,17 @@ class Frame private constructor(private val data: ByteArray) {
         fun fromBase64(encoded: String): Frame = fromBytes(Base64.getDecoder().decode(encoded))
 
         /**
+         * Lenient decode for stored and imported data: bad Base64 gives a blank frame, short or
+         * long data is padded or cut to 169 cells. Never throws.
+         */
+        fun fromBase64OrBlank(encoded: String): Frame = try {
+            val bytes = Base64.getDecoder().decode(encoded.trim())
+            fromBytes(bytes.copyOf(MatrixSpec.CELLS))
+        } catch (_: IllegalArgumentException) {
+            BLANK
+        }
+
+        /**
          * Parses 13 rows of 13 chars. '.', ' ' and '0' are off, '#' is full, '1'..'9' map to
          * brightness steps, 'a'..'f' are hex steps (value * 17). Cells outside the mask are ignored.
          */

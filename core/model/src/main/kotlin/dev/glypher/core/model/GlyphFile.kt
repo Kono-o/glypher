@@ -46,6 +46,8 @@ object GlyphJson {
         prettyPrint = false
         classDiscriminator = "type"
         explicitNulls = false
+        // Values from a newer (or older) version that this build doesn't know fall back to defaults.
+        coerceInputValues = true
     }
 
     fun encode(file: GlyphFile): String = json.encodeToString(GlyphFile.serializer(), file)

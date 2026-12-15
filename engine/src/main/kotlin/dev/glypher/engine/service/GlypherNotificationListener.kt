@@ -53,6 +53,9 @@ class GlypherNotificationListener : NotificationListenerService() {
         GlypherRuntime.get(this).hub.apply {
             setActive(ContextKey.MEDIA_PLAYING, false)
             setActive(ContextKey.LIVE_PROGRESS, false)
+            setActive(ContextKey.ALARM_RINGING, false)
+            setActive(ContextKey.NAVIGATING, false)
+            setActive(ContextKey.TIMER_RUNNING, false)
             setValues(mapOf("listener.connected" to null))
         }
     }
@@ -62,14 +65,34 @@ class GlypherNotificationListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         val hub = GlypherRuntime.get(this).hub
         hub.dismiss(sbn.key)
-        if (sbn.key == progressKey) {
-            progressKey = null
-            hub.setActive(ContextKey.LIVE_PROGRESS, false)
-            hub.setValues(mapOf("progress.percent" to null, "progress.app" to null))
-        }
+        if (sbn.key == progressKey) endProgress(hub)
+        track(hub, sbn.key, null)
     }
 
     private var progressKey: String? = null
+    private var lastPercent = 0
+
+    /** Notifications that stand for an ongoing state, by key. */
+    private val alarms = HashSet<String>()
+    private val navigation = HashSet<String>()
+    private val timers = HashSet<String>()
+
+    private fun endProgress(hub: dev.glypher.engine.ContextHub) {
+        progressKey = null
+        hub.setActive(ContextKey.LIVE_PROGRESS, false)
+        hub.setValues(mapOf("progress.percent" to null, "progress.app" to null))
+        if (lastPercent >= 90) hub.emitNow { ContextEvent(EventKey.PROGRESS_DONE, it) }
+        lastPercent = 0
+    }
+
+    /** Files [key] under the state it represents (or none), and refreshes those contexts. */
+    private fun track(hub: dev.glypher.engine.ContextHub, key: String, into: MutableSet<String>?) {
+        listOf(alarms, navigation, timers).forEach { if (it !== into) it.remove(key) }
+        into?.add(key)
+        hub.setActive(ContextKey.ALARM_RINGING, alarms.isNotEmpty())
+        hub.setActive(ContextKey.NAVIGATING, navigation.isNotEmpty())
+        hub.setActive(ContextKey.TIMER_RUNNING, timers.isNotEmpty())
+    }
 
     private fun inspect(sbn: StatusBarNotification, posted: Boolean) {
         if (sbn.packageName == packageName) return
@@ -84,16 +107,31 @@ class GlypherNotificationListener : NotificationListenerService() {
             return
         }
 
+        val ongoing = n.flags and Notification.FLAG_ONGOING_EVENT != 0
+
+        // States carried by notifications: a ringing alarm (full-screen alarm notification),
+        // turn-by-turn navigation, and a running countdown timer.
+        val state = when {
+            n.category == Notification.CATEGORY_ALARM && n.fullScreenIntent != null -> alarms
+            n.category == Notification.CATEGORY_NAVIGATION && ongoing -> navigation
+            ongoing && extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN) && n.`when` > System.currentTimeMillis() -> timers
+            else -> null
+        }
+        track(hub, sbn.key, state)
+        if (state != null) return
+
         // Live progress: an ongoing notification with a determinate progress bar.
         val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
-        val ongoing = n.flags and Notification.FLAG_ONGOING_EVENT != 0
         if (ongoing && max > 0) {
             val progress = extras.getInt(Notification.EXTRA_PROGRESS, 0)
             progressKey = sbn.key
+            lastPercent = progress * 100 / max
             hub.setActive(ContextKey.LIVE_PROGRESS, true)
-            hub.setValues(mapOf("progress.percent" to (progress * 100 / max).toString(), "progress.app" to sbn.packageName))
+            hub.setValues(mapOf("progress.percent" to lastPercent.toString(), "progress.app" to sbn.packageName))
             return
         }
+        // The progress notification turned into something else (e.g. "Download complete").
+        if (sbn.key == progressKey) endProgress(hub)
 
         // Ordinary alerting notifications become events. Skip ongoing, group summaries and silent updates.
         val isSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0

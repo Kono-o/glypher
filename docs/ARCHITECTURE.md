@@ -145,6 +145,26 @@ Properties: pure, deterministic, O(rules + events), fully unit-tested (`RuleEngi
 - **Brightness and gamma are not applied in the compositor**; the driver applies global brightness
   (`Brightness.apply`) so previews and hardware match.
 - Overlays: `renderStack` composites base + overlays with MAX blending.
+- Hostile input never throws or hangs: generator params are clamped (`sanitize`), bad frame data
+  decodes blank (`Frame.fromBase64OrBlank`); `RobustnessTest` fuzzes thousands of random scenes.
+
+### 6a. Presentation state machine (`core/render/Presenter.kt`)
+
+The rule engine stays derived-state (it says *what* should show); the presenter, called by the
+`Director` each tick, decides *how it gets there*:
+
+- Stages: `ENTER` (the rule's intro, played once) → `MAIN` (the look, looping) → `EXIT` (outro,
+  played once after the rule's context ended) → whatever is next. An "off" stage renders dark.
+- Every hand-over (different rule, different look for the same rule, end of an outro, from/to
+  dark) runs a `Transition` (`Transitions.mix`, a pure function of two frames and progress). The
+  incoming rule's transition wins; `AUTO` uses the setting (default Dissolve, 450 ms).
+- An outro plays only if the outgoing rule is no longer active *and* the next target is lower
+  priority; an incoming call never waits. A more important target interrupts an outro; the
+  context returning during an outro resumes the loop.
+- Intros play once per activation: regaining the screen after an interruption resumes the loop.
+- A hand-over starting mid-transition starts from the half-mixed picture (no jumps).
+- Scenes that throw while rendering show blank and are logged once a minute, never crashing the loop.
+- One-shot (`Loops`) activations are extended by the intro's length.
 
 ## 7. Hardware output (`:glyph`)
 
