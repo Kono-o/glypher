@@ -73,16 +73,6 @@ internal fun few(names: List<String>, link: String = "and"): String = when (name
     else -> "${names[0]} and ${names.size - 1} more"
 }
 
-/** "From Sam and 2 more in Discord and WhatsApp". */
-@Composable
-internal fun whoLine(rule: WhoRule): String {
-    val apps = rule.apps.map { rememberAppFace(it)?.name ?: "…" }
-    val who = if (rule.names.isEmpty()) "Anyone" else few(rule.names)
-    return listOfNotNull(
-        who, if (apps.isEmpty()) "in any app" else "in ${few(apps)}", rule.words.takeIf { it.isNotEmpty() }?.let { w -> "mentioning ${few(w.map { "“$it”" }, "or")}" },
-    ).joinToString(" ")
-}
-
 @Composable
 internal fun ruleTitle(rule: WhoRule): String = rule.name.ifBlank {
     if (rule.names.isNotEmpty()) few(rule.names) else if (rule.apps.isNotEmpty()) few(rule.apps.map { rememberAppFace(it)?.name ?: "…" }) else rule.words.firstOrNull()?.let { "“$it”" } ?: "New rule"
@@ -125,10 +115,8 @@ fun PeopleScreen(runtime: GlypherRuntime, nav: Navigator) {
                     Text(ruleTitle(rule), Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.titleLarge, color = GlypherColors.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     NothingSwitch(rule.enabled, { on -> profile?.let { p -> active.save(p.copy(who = p.who.map { if (it.id == rule.id) it.copy(enabled = on) else it })) } })
                 }
-                Text(
-                    if (rule.isReady) whoLine(rule) else "Not finished: choose who and a glyph", style = MaterialTheme.typography.bodyMedium,
-                    color = if (rule.isReady) GlypherColors.Muted else GlypherColors.Red, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
+                if (rule.isReady) RuleSentence(rule, usualSignal(profile), if (rule.enabled) t else 0, ctx, MaterialTheme.typography.bodyLarge, Modifier.padding(top = 4.dp))
+                else Text("Not finished: choose who and a glyph", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Red)
                 Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOfNotNull(rule.messageSceneId ?: rule.signalSceneId, rule.callSceneId).distinct().forEach { ScenePreview(scenes[it], if (rule.enabled) t else 0, ctx, 56.dp) }
                     Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(36.dp).background(GlypherColors.Outline))

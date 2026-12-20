@@ -31,7 +31,11 @@ import dev.glypher.app.update.Updater
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.Scene
 import dev.glypher.core.model.Shuffle
+import dev.glypher.core.render.BuiltInPresets
 import dev.glypher.core.render.Presenter
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import dev.glypher.core.render.Transitions
 import dev.glypher.data.GlypherSettings
 import dev.glypher.engine.GlypherRuntime
@@ -76,20 +80,28 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
             }, Modifier.padding(top = 8.dp))
         }
         item("flow") {
-            val people = profile?.who.orEmpty().count { it.enabled && it.isReady }
-            Group(listOf(
-                { shape -> NavRow(shape, "People & apps", if (people == 0) "Their own glyph when they write or call" else if (people == 1) "1 rule on" else "$people rules on") { nav.go(Routes.PEOPLE) } },
-                { shape -> NavRow(shape, "Flow", "How one glyph leads to the next") { nav.go(Routes.FLOW) } },
-            ), Modifier.padding(top = 8.dp))
+            val on = profile?.who.orEmpty().filter { it.enabled && it.isReady }
+            val ctx = rememberPreviewContext(runtime)
+            val t = rememberPreviewTime()
+            Row(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tile("People & apps", if (on.isEmpty()) "Their own glyph" else "${on.size} ${if (on.size == 1) "rule" else "rules"} on", Modifier.weight(1f), { nav.go(Routes.PEOPLE) }) {
+                    ScenePreview(sceneById[on.firstNotNullOfOrNull { it.messageSceneId } ?: "builtin.portrait.faces.happy"], t, ctx, 48.dp)
+                }
+                Tile("Flow", "Glyph to glyph", Modifier.weight(1f), { nav.go(Routes.FLOW) }) {
+                    ScenePreview(sceneById[profile?.idleSceneId], t, ctx, 34.dp)
+                    Text("→", Modifier.padding(horizontal = 6.dp), style = DotStyle.copy(fontSize = 18.sp), color = GlypherColors.Muted)
+                    ScenePreview(BuiltInPresets.charging, t, ctx, 34.dp)
+                }
+            }
         }
         item("events") {
-            Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 30.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
                 Text("Events", style = MaterialTheme.typography.headlineSmall)
-                Text("${shown.size}", Modifier.padding(start = 10.dp).weight(1f), style = DotStyle, color = GlypherColors.Muted)
-                Pill("+ Rule", primary = true) { nav.go(Routes.NEW_RULE) }
+                Text("${shown.size}", Modifier.padding(start = 10.dp, bottom = 3.dp).weight(1f), style = DotStyle.copy(fontSize = 17.sp), color = GlypherColors.Muted)
+                Pill("+ Rule", fill = GlypherColors.Card) { nav.go(Routes.NEW_RULE) }
             }
             SearchField("Search events or glyphs", query) { query = it }
-            Choices(filters.map { it.first }, filter.coerceAtMost(filters.lastIndex)) { filter = it }
+            Chips(filters.map { it.first }, filter.coerceAtMost(filters.lastIndex)) { filter = it }
         }
         if (shown.isEmpty()) item("none") { Text("Nothing here. Try another filter.", Modifier.padding(horizontal = 24.dp, vertical = 12.dp), color = GlypherColors.Muted) }
         shown.groupBy { it.group }.toSortedMap().forEach { (group, events) ->
@@ -147,10 +159,10 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
             Text("GLYPH MATRIX", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelMedium, color = GlypherColors.Muted)
         }
         Box(
-            Modifier.fillMaxWidth().height(234.dp).drawBehind {
+            Modifier.fillMaxWidth().height(196.dp).drawBehind {
                 val step = 9.dp.toPx()
-                val r = 112.dp.toPx()
-                for (i in 1..(size.width / step / 2).toInt()) for (j in -11..11) {
+                val r = 92.dp.toPx()
+                for (i in 1..(size.width / step / 2).toInt()) for (j in -9..9) {
                     val offset = Offset(i * step, j * step)
                     if (offset.getDistance() > r + step && offset.x < center.x - 14.dp.toPx()) {
                         drawCircle(GlypherColors.Outline, 0.9.dp.toPx(), center + offset)
@@ -169,7 +181,7 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
             }, contentAlignment = Alignment.Center,
         ) { MatrixView(
             director.frame,
-            Modifier.size(196.dp).onGloballyPositioned { heroMatrix = it.boundsInWindow().run { android.graphics.Rect(left.toInt(), top.toInt(), right.toInt(), bottom.toInt()) } },
+            Modifier.size(158.dp).onGloballyPositioned { heroMatrix = it.boundsInWindow().run { android.graphics.Rect(left.toInt(), top.toInt(), right.toInt(), bottom.toInt()) } },
             "Current Glyph Matrix",
         ) }
         val p = director.presentation
@@ -210,6 +222,37 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
             Pill(if (toyBound) "Settings" else "Set up Glyph", Modifier.weight(1f), primary = true) { nav.tab(Routes.SETTINGS) }
             Pill("Simulator", Modifier.weight(1f), fill = GlypherColors.Outline) {
                 nav.go(Routes.SIMULATOR)
+            }
+        }
+    }
+}
+
+/** A square-ish card on Home that opens a page: a little live picture, a name and one line. */
+@Composable
+private fun Tile(title: String, caption: String, modifier: Modifier, onClick: () -> Unit, picture: @Composable RowScope.() -> Unit) {
+    Column(modifier.fillMaxHeight().press(RoundedCornerShape(28.dp), GlypherColors.Card, onClick = onClick).padding(18.dp)) {
+        Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically, content = picture)
+        Spacer(Modifier.height(16.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = GlypherColors.White)
+        Text(caption, style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+    }
+}
+
+/** Event filters as small pills: the chosen one white, the rest quiet. */
+@Composable
+private fun Chips(labels: List<String>, selected: Int, select: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        labels.forEachIndexed { i, label ->
+            val on = i == selected
+            Box(
+                Modifier.press(CircleShape, if (on) GlypherColors.White else GlypherColors.Card, if (on) GlypherColors.White else GlypherColors.CardPressed) { select(i) }
+                    .heightIn(min = 40.dp).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) GlypherColors.Black else GlypherColors.Muted, maxLines = 1)
             }
         }
     }

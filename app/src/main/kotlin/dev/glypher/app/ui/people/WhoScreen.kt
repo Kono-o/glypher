@@ -99,7 +99,8 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
         item("sentence") {
             Box(Modifier.padding(horizontal = 16.dp)) {
                 Card {
-                    Text(sentence(rule), style = MaterialTheme.typography.headlineSmall, color = GlypherColors.White)
+                    if (rule.names.isEmpty() && rule.apps.isEmpty() && rule.words.isEmpty()) Text(sentence(rule), style = MaterialTheme.typography.headlineSmall, color = GlypherColors.White)
+                    else RuleSentence(rule, usualSignal(profile), t, ctx, MaterialTheme.typography.headlineSmall)
                     // What their message plays: the notification animation, then their picture.
                     val usual = profile.rules.firstOrNull { it.trigger == OnEvent(EventKey.NOTIFICATION) && !it.id.startsWith(WhoRule.PREFIX) }?.action?.sceneId
                     Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
