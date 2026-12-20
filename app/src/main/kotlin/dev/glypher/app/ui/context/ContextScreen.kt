@@ -170,6 +170,7 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
                 if (event.trigger == OnEvent(EventKey.NOTIFICATION) || event.trigger == WhileContext(ContextKey.CALL_RINGING)) {
                     Group(listOf { shape -> NavRow(shape, "People & apps", "Rules for several people, apps and words at once") { nav.go(Routes.PEOPLE) } }, Modifier.padding(vertical = 8.dp))
                 }
+                if (event.trigger == WhileContext(ContextKey.MEDIA_PLAYING)) MusicPlayersPanel(runtime, settings.mediaApps)
                 VariantsPanel(runtime, event, action?.variants.orEmpty()) { v -> save { p -> event.updateAction(p) { it.copy(variants = v) } } }
             }
             EventTab.EFFECTS -> item("effects") {

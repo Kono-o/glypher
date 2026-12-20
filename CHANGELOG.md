@@ -5,6 +5,7 @@ what the app shows on its Updates page.
 
 ## Unreleased
 
+- **Music playing** only lights up for music apps such as Spotify and YouTube Music, not YouTube, Instagram or TikTok. Choose your own in the event's Apps tab
 - Home now asks before downloading an update and shows the changelog, version and size. Choose Later to keep using Glypher.
 
 ## 0.0.2 (2026-12-21)

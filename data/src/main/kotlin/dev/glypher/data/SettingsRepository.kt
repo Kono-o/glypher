@@ -42,6 +42,8 @@ data class GlypherSettings(
     val toyHaptics: Boolean = true,
     /** Look for a new version when the app opens, at most once a day. */
     val autoUpdate: Boolean = true,
+    /** Media apps switched on or off for the music event, on top of `MediaPlayers`' lists. */
+    val mediaApps: Map<String, Boolean> = emptyMap(),
 )
 
 /** A toy's chosen options and personal best. */
@@ -64,6 +66,7 @@ class SettingsRepository(private val context: Context) {
         val effect = stringPreferencesKey("effect")
         val toyHaptics = booleanPreferencesKey("toy_haptics")
         val autoUpdate = booleanPreferencesKey("auto_update")
+        val mediaApps = stringPreferencesKey("media_apps")
         val toys = stringPreferencesKey("toys")
         val lookTurns = stringPreferencesKey("look_turns")
     }
@@ -140,6 +143,7 @@ class SettingsRepository(private val context: Context) {
             if (e == null) p.remove(Keys.effect) else p[Keys.effect] = "${e.kind.name} ${e.amount} ${e.periodMs} ${e.size} ${e.angle}"
             p[Keys.toyHaptics] = next.toyHaptics
             p[Keys.autoUpdate] = next.autoUpdate
+            p[Keys.mediaApps] = next.mediaApps.entries.joinToString("\n") { "${it.key}\t${if (it.value) 1 else 0}" }
         }
     }
 
@@ -164,6 +168,7 @@ class SettingsRepository(private val context: Context) {
             },
             toyHaptics = this[Keys.toyHaptics] ?: d.toyHaptics,
             autoUpdate = this[Keys.autoUpdate] ?: d.autoUpdate,
+            mediaApps = this[Keys.mediaApps].orEmpty().split('\n').mapNotNull { line -> line.split('\t').takeIf { it.size == 2 }?.let { (k, v) -> k to (v == "1") } }.toMap(),
         )
     }
 

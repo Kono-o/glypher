@@ -130,7 +130,7 @@ internal fun VariantsPanel(runtime: GlypherRuntime, event: GlyphEvent, variants:
 }
 
 @Composable
-private fun AppPickerDialog(onClose: () -> Unit, onPick: (InstalledApp) -> Unit) = FullDialog(onClose) {
+internal fun AppPickerDialog(onClose: () -> Unit, onPick: (InstalledApp) -> Unit) = FullDialog(onClose) {
     val context = LocalContext.current
     val apps by produceState(emptyList<InstalledApp>()) { value = withContext(Dispatchers.IO) { installedApps(context) } }
     var query by remember { mutableStateOf("") }

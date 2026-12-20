@@ -13,6 +13,7 @@ import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.EventKey
+import dev.glypher.core.model.MediaPlayers
 import dev.glypher.core.rules.ContextEvent
 import dev.glypher.engine.GlypherRuntime
 import dev.glypher.engine.safely
@@ -45,6 +46,7 @@ class GlypherNotificationListener : NotificationListenerService() {
             msm.addOnActiveSessionsChangedListener(sessionListener, me, handler)
             trackSessions(msm.getActiveSessions(me))
         }
+        hub.mediaChanged = { publishMedia(players) }
         activeNotifications?.forEach { inspect(it, posted = false) }
         hub.setValues(mapOf("listener.connected" to "true"))
     }
@@ -54,6 +56,7 @@ class GlypherNotificationListener : NotificationListenerService() {
         controllers.forEach { (c, cb) -> c.unregisterCallback(cb) }
         controllers.clear()
         GlypherRuntime.get(this).hub.apply {
+            mediaChanged = null
             calls.forgetApps()
             setActive(ContextKey.MEDIA_PLAYING, false)
             setActive(ContextKey.LIVE_PROGRESS, false)
@@ -215,7 +218,10 @@ class GlypherNotificationListener : NotificationListenerService() {
         }
     }
 
+    private var players: List<MediaController> = emptyList()
+
     private fun trackSessions(list: List<MediaController>) {
+        players = list
         controllers.forEach { (c, cb) -> c.unregisterCallback(cb) }
         controllers.clear()
         list.forEach { controller ->
@@ -231,7 +237,9 @@ class GlypherNotificationListener : NotificationListenerService() {
 
     private fun publishMedia(list: List<MediaController>) {
         val hub = GlypherRuntime.get(this).hub
-        val playing = list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        val choices = hub.mediaChoices
+        // Only players the user counts as music: a clip in a feed is not.
+        val playing = list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING && MediaPlayers.allows(it.packageName, choices) }
         hub.setActive(ContextKey.MEDIA_PLAYING, playing != null)
         val md = playing?.metadata
         hub.setValues(

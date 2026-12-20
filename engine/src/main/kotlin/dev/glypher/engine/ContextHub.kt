@@ -59,6 +59,13 @@ class ContextHub(private val monotonicClock: () -> Long) {
     /** Some rule looks for words, so notification events have to carry their text. */
     @Volatile var wantsText = false
 
+    /** The user's music players, see `MediaPlayers`. */
+    @Volatile var mediaChoices: Map<String, Boolean> = emptyMap()
+        set(value) { field = value; main.post { mediaChanged?.invoke() } }
+
+    /** Set by the notification listener while it is connected: looks at the players again. */
+    @Volatile var mediaChanged: (() -> Unit)? = null
+
     /** Somebody who wrote or called lately. */
     data class Sender(val name: String, val app: String)
 

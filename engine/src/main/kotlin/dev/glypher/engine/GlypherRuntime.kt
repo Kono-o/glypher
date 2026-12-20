@@ -116,6 +116,7 @@ class GlypherRuntime private constructor(context: Context) {
 
     init {
         scope.launch { settings.settings.collect { brightness = it.brightness; toys.haptics = it.toyHaptics } }
+        scope.launch { settings.settings.map { it.mediaApps }.distinctUntilChanged().collect { hub.mediaChoices = it } }
         // The motion sensor is only listened to while a rule that is switched on needs it.
         scope.launch {
             combine(library.profiles, settings.settings) { profiles, s -> (profiles.firstOrNull { it.id == s.activeProfileId } ?: profiles.firstOrNull())?.rules.orEmpty() }

@@ -201,6 +201,12 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
   notifications (call type, or a full-screen intent without a running timer), in a call for the
   ongoing ones, with the caller's name and the app. When the notification goes away the call ends or,
   if it was never answered, is missed (after 1.5 s, since apps swap notifications when answering).
+- **Music players**: the Music playing event's "Apps" tab lists which media apps count as music.
+  Music players (Spotify, YouTube Music, Apple Music…) light it up; video, social, chat and browser
+  apps (YouTube, Instagram, TikTok…) stay dark. Each installed app on either list has a switch, apps can
+  be added to either list, "Other apps" decides for the rest (default on), and Reset goes back to the
+  shipped lists (`MediaPlayers`). Choices are app-wide settings. A player that isn't allowed doesn't
+  count as playing at all, so its title doesn't reach `{media.title}` either.
 - **Custom rules**: any trigger can have rules of the user's own, which they can rename and delete.
 - **Hand-overs per pair**: the profile can name an effect for one source → destination (e.g. Clock →
   Charging = Zap, and something else on the way back). It beats the rule's own transition.
