@@ -5,6 +5,13 @@ what the app shows on its Updates page.
 
 ## Unreleased
 
+## 0.0.4 (2026-12-21)
+
+- **Delete what you made**: rules you created have a bin in their header, and you can hold one on Home or in People & apps to delete it, always after asking. Connections you added in Flow can be removed
+- **Rules can start a game**: pick a game, toy or tool under "Start a game" on any rule. Face down or charging plays it while that lasts; a shake or flip plays one round. Only while Glypher is your Always-on Glyph Toy, and never over a toy you opened yourself
+- **Transition in or play on top**: every event has the switch right under its preview, so a notification can either take over with its transitions or draw over what's already showing
+- **Search** no longer drops the keyboard as you type, in the app pickers (including music players), glyph pickers and Add a layer. App search also matches package names
+
 ## 0.0.3 (2026-12-21)
 
 - **Aliases**: give a person every name they go by and tie each one to its app, so "lonely mc" only counts on Discord and "Mayank" on WhatsApp. Names picked from recent messages are tied to their app for you
