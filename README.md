@@ -1,71 +1,169 @@
 <p align="center">
-  <img src="docs/media/banner.gif" alt="Glypher" width="100%">
+  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="docs/media/banner.gif" alt="Glypher" width="100%"></a>
+</p>
+
+<h3 align="center">A studio, a toy box and a brain for the Glyph Matrix<br>of the Nothing Phone (4a) Pro</h3>
+
+<p align="center">
+  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/github/v/release/Kono-o/glypher?style=flat-square&color=f63535&labelColor=111&label=release" alt="Latest release"></a>
+  <a href="https://github.com/Kono-o/glypher/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/Kono-o/glypher/android.yml?style=flat-square&labelColor=111&label=tests" alt="Tests"></a>
+  <a href="https://github.com/Kono-o/glypher/releases"><img src="https://img.shields.io/github/downloads/Kono-o/glypher/total?style=flat-square&color=333&labelColor=111" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-333?style=flat-square&labelColor=111" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/Kotlin-Compose-333?style=flat-square&labelColor=111&logo=kotlin&logoColor=white" alt="Kotlin and Compose">
+  <img src="https://img.shields.io/badge/Android-14%2B-333?style=flat-square&labelColor=111&logo=android&logoColor=white" alt="Android 14 or later">
 </p>
 
 <p align="center">
-  <b>A studio, a toy box and a brain for the Glyph Matrix of the Nothing Phone (4a) Pro.</b>
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#events">Events</a> ·
+  <a href="#toys">Toys</a> ·
+  <a href="#studio">Studio</a> ·
+  <a href="#flow">Flow</a> ·
+  <a href="#the-app">The app</a> ·
+  <a href="#the-repository">Repository</a> ·
+  <a href="#questions">Questions</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/github/v/release/Kono-o/glypher?style=flat-square&color=000&labelColor=000&label=release" alt="Latest release"></a>
-  <a href="https://github.com/Kono-o/glypher/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/Kono-o/glypher/android.yml?style=flat-square&labelColor=000&label=tests" alt="Tests"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-000?style=flat-square&labelColor=000" alt="MIT licence"></a>
-</p>
+<p align="center"><img src="docs/media/montage.gif" alt="Forty-four glyphs in quick match cuts, each one starting in the shape the last one ended in" width="88%"></p>
 
-<p align="center"><img src="docs/media/story.gif" alt="One glyph leading to the next: the time, a message, a call, charging, music, a photo" width="80%"></p>
+Your phone has 137 LEDs on its back. Glypher decides what they show, and when: a call swings in, the battery fills
+with liquid, every photo you take develops in its own way. Then it lets you draw your own.
 
-Your phone has 137 LEDs on its back. Glypher decides what they show, and when: a call swings in, the
-battery fills with liquid, every photo you take develops in its own way. Then it lets you draw your own.
+<table align="center">
+  <tr align="center">
+    <td><h3>448</h3>glyphs</td>
+    <td><h3>57</h3>events</td>
+    <td><h3>53</h3>toys, games, tools</td>
+    <td><h3>44</h3>effects</td>
+    <td><h3>34</h3>transitions</td>
+    <td><h3>14</h3>pixel fonts</td>
+  </tr>
+</table>
 
-## What it does
+## Events
 
-**Events.** Calls, messages, charging, the camera, music, alarms, focus modes, earphones, Wi-Fi, the torch, QR
-codes and more. Each has several glyphs and can take turns between them, so no two photos look the same.
+Calls, messages, charging, the camera, music, alarms, focus modes, earphones, Wi-Fi, the torch, QR codes and more. Each
+has several glyphs and can take turns between them, so no two photos look the same.
 
-<p align="center"><img src="docs/media/glyphs.gif" alt="Twenty-four of the built-in glyphs, moving" width="100%"></p>
+<p align="center"><img src="docs/media/glyphs.gif" alt="A wall of forty-eight glyphs, each turning into another and back" width="100%"></p>
 
-**Toys.** Dice, a hamster wheel, stacking blocks, a spirit level, a compass and dozens more. Tilt, shake and tap to
-play, feel it in the vibration, and turn the phone over to play on the matrix itself.
+## Toys
 
-<p align="center"><img src="docs/media/toys.gif" alt="Sixteen toys being played" width="100%"></p>
+Dice, a hamster wheel, falling blocks, a spirit level, a compass, a maze and dozens more. Tilt, shake and tap to play,
+feel it in the vibration, and turn the phone over to play on the matrix itself.
 
-**Studio.** Layers, drawing, text in many pixel fonts, live values, gauges, particles, fireworks, effects and a timeline.
-Take any built-in glyph apart and make it yours.
+<p align="center"><img src="docs/media/toys.gif" alt="Twenty-four toys being played" width="100%"></p>
 
-**Flow.** Pick the transition between any two glyphs, and see who wins when two things happen at once.
+## Studio
 
-<p align="center">
-  <img src="docs/media/home.png" alt="Home: the live matrix and every event" width="24%">
-  <img src="docs/media/toybox.png" alt="Toys" width="24%">
-  <img src="docs/media/studio.png" alt="Studio" width="24%">
-  <img src="docs/media/flow.png" alt="Flow" width="24%">
-</p>
+Layers, drawing, text, live values such as the time or the battery, gauges, particles, fireworks, effects and a
+timeline. Start from nothing, or take any built-in glyph apart and make it yours.
+
+## Flow
+
+One glyph leads to the next. Pick the transition between any two, and see who wins when two things happen at once.
+
+<p align="center"><img src="docs/media/story.gif" alt="One glyph leading to the next: the time, a message, a call, charging, music, a photo" width="88%"></p>
+
+## The app
+
+<table align="center">
+  <tr>
+    <td width="33%"><img src="docs/media/app-home.gif" alt="Recording: the app opens and its logo flies onto the matrix on Home"></td>
+    <td width="33%"><img src="docs/media/app-dice.gif" alt="Recording: a die rolling"></td>
+    <td width="33%"><img src="docs/media/app-update.gif" alt="Recording: an update downloading in the app"></td>
+  </tr>
+  <tr align="center"><td><b>Home</b><br>what the matrix shows right now</td><td><b>Dice</b><br>one of the toys</td><td><b>Updates</b><br>downloaded inside the app</td></tr>
+  <tr>
+    <td><img src="docs/media/toybox.png" alt="The toy box"></td>
+    <td><img src="docs/media/studio.png" alt="Studio"></td>
+    <td><img src="docs/media/flow.png" alt="Flow"></td>
+  </tr>
+  <tr align="center"><td><b>Toys</b></td><td><b>Studio</b></td><td><b>Flow</b></td></tr>
+</table>
 
 ## Install
 
-1. Download the APK from the [latest release](https://github.com/Kono-o/glypher/releases/latest) and open it on your phone.
+> [!IMPORTANT]
+> Glypher is made for the **Nothing Phone (4a) Pro** only. On any other phone it is just a preview on the screen.
+
+1. Download the APK (about 4 MB) from the [latest release](https://github.com/Kono-o/glypher/releases/latest) and open it on your phone.
 2. Open Glypher and follow **Set up Glyph**: choose Glypher as the Always-on Glyph Toy, and allow what you want it to react to.
-3. Nothing's own lights (calls, notifications, torch) outrank every app. Switch off the ones you'd rather leave to Glypher in
-   *Settings › Glyph Interface*.
+3. Nothing's own lights (calls, notifications, torch) outrank every app. Switch off the ones you'd rather leave to Glypher
+   in *Settings › Glyph Interface*.
 
-Updates arrive in the app. It works on the **Phone (4a) Pro only**; elsewhere it is a preview.
+Later updates arrive in the app. To check that a download is genuine, compare its signature with the one in
+[SECURITY.md](SECURITY.md).
 
-**Private by design**: no account, no tracking. The only thing it asks the internet is whether there is a new version.
-[More](PRIVACY.md)
+**Private by design.** No account, no ads, no tracking. The only thing it asks the internet is whether there is a new
+version, and you can switch that off. [More](PRIVACY.md)
 
-## Build
+## The repository
+
+Kotlin and Jetpack Compose, in small modules. The matrix, rules, renderer and toys are plain Kotlin with no Android in
+them, so they are tested without a phone, and the pictures above come from the same renderer as the lights on the back.
+
+```mermaid
+flowchart LR
+  app[":app<br>screens"] --> engine[":engine<br>what to show, when"]
+  engine --> glyph[":glyph<br>the LEDs"]
+  engine --> data[":data<br>your glyphs and rules"]
+  engine --> rules[":core:rules<br>who wins"]
+  engine --> render[":core:render<br>glyphs, effects, transitions"]
+  engine --> toys[":core:toys<br>toys, games, tools"]
+```
+
+| | |
+|---|---|
+| [`core/`](core) | The 13 × 13 matrix and its fonts, the model, the renderer, the rules, the toys, the ringtone format |
+| [`engine/`](engine) · [`glyph/`](glyph) · [`data/`](data) | Listening to the phone, driving the LEDs, saving your work |
+| [`app/`](app) | Home, Toys, Studio, Flow and Settings |
+| [`docs/`](docs) | [Architecture](docs/ARCHITECTURE.md), [specification](docs/SPEC.md), and [what we know about the hardware](docs/RESEARCH.md) |
+| [`scripts/`](scripts) | Fetching the SDK, making a release, drawing the icon and the pictures on this page |
+
+<details>
+<summary><b>Build it yourself</b></summary>
 
 JDK 21 and the Android SDK (`android-37.2`).
 
 ```sh
+git clone https://github.com/Kono-o/glypher && cd glypher
 ./scripts/fetch-glyph-sdk.sh        # Nothing's SDK; its licence keeps it out of this repository
 ./gradlew test testDebugUnitTest
 ./gradlew installDebug
 ```
 
-Kotlin and Compose. The matrix, rules, renderer and toys are plain Kotlin modules with no Android in them, so they are
-tested without a phone. [Architecture](docs/ARCHITECTURE.md) · [Specification](docs/SPEC.md) ·
-[What we know about the hardware](docs/RESEARCH.md) · [Contributing](CONTRIBUTING.md)
+The pictures on this page:
+
+```sh
+GLYPHER_MEDIA=/tmp/media ./gradlew :core:render:test :core:toys:test --rerun
+python3 scripts/make-media.py /tmp/media
+```
+
+</details>
+
+[What's new](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Report a bug or ask for a glyph](https://github.com/Kono-o/glypher/issues) · [Security](SECURITY.md)
+
+## Questions
+
+<details>
+<summary><b>Nothing shows on the back of my phone</b></summary>
+
+Glypher only draws while it is the chosen Always-on Glyph Toy. Open **Set up Glyph** on Home, and choose it there.
+</details>
+
+<details>
+<summary><b>Nothing's own animation plays over mine</b></summary>
+
+The phone gives its own ringtone and notification lights priority over every app. Turn those off in
+*Settings › Glyph Interface* and Glypher takes over.
+</details>
+
+<details>
+<summary><b>Does it work on the Phone (3) or other Nothing phones?</b></summary>
+
+No. Their lights have a different shape and size, and every glyph here is drawn for these 137 LEDs.
+</details>
 
 ## Credits
 

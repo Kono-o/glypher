@@ -1,5 +1,6 @@
 package dev.glypher.core.render
 
+import dev.glypher.core.matrix.Frame
 import dev.glypher.core.model.Transition
 import org.junit.Test
 import java.io.File
@@ -20,12 +21,44 @@ class MediaDump {
         ),
     )
 
+    /** A glyph's frames; one that plays once and goes dark is cut there, so that it starts again. */
+    private fun playing(id: String): List<Frame> {
+        val frames = (0 until WALL_FRAMES + 60).map { look(id, 300 + it * 70L) }
+        val last = frames.indexOfLast { f -> f.toByteArray().count { it.toInt() != 0 } > 4 }
+        return frames.take((last + 4).coerceIn(1, frames.size))
+    }
+
     @Test
     fun dump() {
         val out = System.getenv("GLYPHER_MEDIA") ?: return
         File(out).mkdirs()
-        File(out, "montage").writeText(
-            MONTAGE.joinToString("\n") { id -> (listOf(id) + (0 until 72).map { look(id, it * 50L).toBase64() }).joinToString("|") },
+        // The wall: each tile plays one glyph, changes to a second one with a transition, and changes back.
+        File(out, "wall").writeText(
+            WALL.mapIndexed { n, (first, second) ->
+                val kind = Transitions.CHOICES.filter { it != Transition.CUT }.let { it[n * 5 % it.size] }
+                val back = Transitions.CHOICES.filter { it != Transition.CUT }.let { it[(n * 7 + 3) % it.size] }
+                val there = 14 + (n % 8 + n / 8) * 2
+                val (one, two) = playing(first) to playing(second)
+                val frames = (0 until WALL_FRAMES).map { t ->
+                    val a = one[(if (t < 60) t + WALL_FRAMES else t) % one.size]
+                    val b = two[t % two.size]
+                    when {
+                        t < there -> a
+                        t < there + FADE -> Transitions.mix(kind, a, b, (t - there + 1f) / FADE)
+                        t < there + 48 -> b
+                        t < there + 48 + FADE -> Transitions.mix(back, b, a, (t - there - 47f) / FADE)
+                        else -> a
+                    }
+                }
+                (listOf("$first+$second") + frames.map { it.toBase64() }).joinToString("|")
+            }.joinToString("\n"),
+        )
+        // Every glyph, for the script to find cuts where one picture has the shape of the next.
+        File(out, "every").writeText(
+            BuiltInPresets.scenes.joinToString("\n") { s ->
+                val id = s.id.removePrefix("builtin.")
+                (listOf("$id~${s.name}") + (0 until 50).map { look(id, 400 + it * 70L).toBase64() }).joinToString("|")
+            },
         )
         File(out, "story").writeText(
             STORY.indices.joinToString("\n") { k ->
@@ -39,11 +72,22 @@ class MediaDump {
     }
 
     private companion object {
-        val MONTAGE = (
-            "clock.flip charging.galaxy call.beloved music.skyline notification.rocket photo.polaroid dnd.sleep airplane.climb " +
-                "torch.lighthouse ambient.galaxy timer.glass unlock.key battery.party qr.scan dark.eclipse nav.car " +
-                "rec.mic.waves alarm.sunrise earphones.sound progress.van success.trophy notification.invader fun.ghost ambient.fireworks"
-            ).split(" ")
+        const val WALL_FRAMES = 96
+        const val FADE = 9
+        val WALL = (
+            "clock.flip+clock.orbits charging.galaxy+charging.volcano call.beloved+call.phone.ripple music.skyline+music.cassette " +
+                "notification.rocket+notification.meteor photo.polaroid+camera.shutter dnd.sleep+dnd.zen airplane.climb+airplane.window " +
+                "torch.lighthouse+torch.bulb ambient.galaxy+ambient.eye timer.glass+timer.tea unlock.key+unlock.print " +
+                "battery.party+battery.drip qr.scan+qr.build dark.eclipse+light.bloom nav.car+nav.compass " +
+                "rec.mic.waves+rec.tape alarm.sunrise+alarm.bell earphones.sound+earphones.case progress.van+progress.gravity " +
+                "success.trophy+success.star notification.invader+fail.skull fun.ghost+fun.dice ambient.fireworks+ambient.atom " +
+                "clock.hands+clock.moon charging.helix+charging.reactor incall.waveform+incall.voices music.disco+music.speaker " +
+                "notification.mail+notification.heart camera.eye+camera.reel timer.hourglass+timer.candle wifi.globe+wifi.bars " +
+                "ambient.campfire+ambient.lava search.radar+search.magnifier charging.tornado+charging.storm call.spotlight+call.phone.swing " +
+                "clock.daylight+clock.binary music.record+music.waveform success.thumb+fail.sad connect.headphones+connect.plug " +
+                "ambient.snake+ambient.plasma bluetooth.atom+bluetooth.waves unlock.door+lock.snap fun.cool+camera.smile " +
+                "nav.radar+nav.pin battery.crown+battery.skull ambient.moon+ambient.fireflies torch.sunrise+screenshot"
+            ).split(" ").map { it.substringBefore('+') to it.substringAfter('+') }
         val STORY = listOf(
             Triple("It's 23:33", "clock.flip", Transition.STARDUST),
             Triple("A message lands", "notification.letter", Transition.DISSOLVE),

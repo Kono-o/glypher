@@ -166,7 +166,7 @@ class ToyBoxTest {
     fun media() {
         val out = System.getenv("GLYPHER_MEDIA") ?: return
         File(out).mkdirs()
-        val ids = "dice hamster water pendulum level bottle stack blocks compass coin cradle buddy snake marble spinner timer".split(" ")
+        val ids = "dice hamster water pendulum level bottle stack blocks compass coin cradle buddy snake marble spinner timer sand globe pong bricks racer maze launcher pond".split(" ")
         File(out, "toys").writeText(ids.joinToString("\n") { id ->
             val toy = start(id, 4)
             var k = 0
