@@ -1,5 +1,7 @@
 package dev.glypher.app.ui.toys
 
+import dev.glypher.app.ui.theme.DotStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -82,7 +84,7 @@ private fun ToyTile(info: ToyInfo, best: Int?, modifier: Modifier, onClick: () -
         Text(info.name, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.White, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             if (best != null) if (info.lowerIsBetter) "BEST $best MS" else "BEST $best" else " ",
-            style = MaterialTheme.typography.labelSmall, color = GlypherColors.Muted, maxLines = 1,
+            style = DotStyle.copy(fontSize = 12.sp, letterSpacing = 0.sp), color = GlypherColors.Muted, maxLines = 1,
         )
     }
 }

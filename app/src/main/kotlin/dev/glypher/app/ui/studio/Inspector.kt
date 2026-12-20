@@ -287,10 +287,10 @@ private fun FramesInspector(state: EditorState, layer: Layer, src: FramesSource)
         if (src.frames.size > 1) ToggleLine("Change every frame", "Moves, flips, stamps and clears apply to the whole animation", state.everyFrame) { state.everyFrame = it }
         Tiles(
             listOf(
-                Deed("←") { state.reshape { m -> shift(m, -1, 0) } },
-                Deed("↑") { state.reshape { m -> shift(m, 0, -1) } },
-                Deed("↓") { state.reshape { m -> shift(m, 0, 1) } },
-                Deed("→") { state.reshape { m -> shift(m, 1, 0) } },
+                Deed("Left") { state.reshape { m -> shift(m, -1, 0) } },
+                Deed("Up") { state.reshape { m -> shift(m, 0, -1) } },
+                Deed("Down") { state.reshape { m -> shift(m, 0, 1) } },
+                Deed("Right") { state.reshape { m -> shift(m, 1, 0) } },
             ),
             4,
         )
@@ -386,6 +386,7 @@ private fun TextInspector(state: EditorState, layer: Layer, src: TextSource) {
             CommitSlider("Pause when lined up", src.holdMs.toFloat(), 0f..5_000f, { if (it < 50f) "no pause" else ms(it) }) { v -> set { it.copy(holdMs = (v / 100).roundToInt() * 100) } }
             CommitSlider("Gap between repeats", src.gap.toFloat(), 1f..13f, { "${it.roundToInt()} px" }) { v -> set { it.copy(gap = v.roundToInt()) } }
         } else {
+            Text("Align", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White, modifier = Modifier.padding(top = 4.dp))
             PillRow(listOf("Left" to TextAlign.START, "Centre" to TextAlign.CENTER, "Right" to TextAlign.END), src.align) { a -> set { it.copy(align = a) } }
         }
         CommitSlider("Row", src.y.toFloat(), -4f..12f, { "${it.roundToInt()}" }) { v -> set { it.copy(y = v.roundToInt()) } }
@@ -412,7 +413,7 @@ internal fun FontPicker(selected: String, text: String, digits: Boolean = false,
             }
             Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable { onPick(font.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 MatrixView(frame, Modifier.size(66.dp).border(BorderStroke(2.dp, if (font.id == selected) GlypherColors.White else GlypherColors.Card), CircleShape).padding(3.dp), font.label)
-                Text(font.label, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelSmall, color = if (font.id == selected) GlypherColors.White else GlypherColors.Muted)
+                Text(font.label, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, color = if (font.id == selected) GlypherColors.White else GlypherColors.Muted)
             }
         }
     }

@@ -12,8 +12,8 @@ want=$(grep -oiE '([0-9a-f]{2}:){31}[0-9a-f]{2}' SECURITY.md | tr -d ':' | tr 'A
 [[ -n "$notes" ]] || { echo "CHANGELOG.md has nothing about $version"; exit 1; }
 [[ -f keystore.properties || -n "${GLYPHER_KEYSTORE:-}" ]] || { echo "No signing key: create keystore.properties"; exit 1; }
 
-./gradlew --max-workers=2 test testDebugUnitTest
-./gradlew --max-workers=2 :app:assembleRelease
+nice ./gradlew --no-daemon --max-workers=1 test testDebugUnitTest
+nice ./gradlew --no-daemon --max-workers=1 :app:assembleRelease
 
 apk="build/glypher-$version.apk"
 mkdir -p build

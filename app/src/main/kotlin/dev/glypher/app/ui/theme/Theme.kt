@@ -21,6 +21,8 @@ object GlypherColors {
     val Card = Color(0xFF191919)
     val CardPressed = Color(0xFF303030)
     val Outline = Color(0xFF333333)
+    /** Buttons on a pressed or selected card. */
+    val Raised = Color(0xFF474747)
     val White = Color(0xFFFFFFFF)
     val Muted = Color(0xFFB3B3B3)
     val Faint = Color(0xFF8D8D8D)

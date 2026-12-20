@@ -82,8 +82,8 @@ Four destinations share bottom navigation. Detail pages use Back to return to th
 4. **Settings** contains toy setup, permission links, matrix output, the default transition and
    effect, vibration, updates, diagnostics, licences and who made it.
 
-The dot-matrix face is a signature, not a style: only the name on Home, plain numbers in toys, the
-update percentage and priority numbers use it.
+The dot-matrix face appears one to three times on a screen: section headings, one live name or
+count, and plain numbers in toys. Titles stay in the headline serif; text, buttons and rows never use it.
 
 **Flow** (linked from Home) shows how one glyph leads to the next:
 - **Connections**: small stories drawn as diagrams ("A phone call", "Charging up", …), glyphs joined by

@@ -1,5 +1,7 @@
 package dev.glypher.app.ui.home
 
+import dev.glypher.app.ui.theme.DotStyle
+import androidx.compose.ui.unit.sp
 import dev.glypher.app.heroMatrix
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -56,7 +58,6 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
 
     Page(
         title = "Glypher",
-        dotted = true,
         onBack = null,
         actions = {
             Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Enable Glypher" }) {
@@ -79,7 +80,8 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
         }
         item("events") {
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Events", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                Text("Events", style = MaterialTheme.typography.headlineSmall)
+                Text("${shown.size}", Modifier.padding(start = 10.dp).weight(1f), style = DotStyle, color = GlypherColors.Muted)
                 Pill("+ Rule", primary = true) { nav.go(Routes.NEW_RULE) }
             }
             SearchField("Search events or glyphs", query) { query = it }
@@ -168,7 +170,7 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
         ) }
         val p = director.presentation
         val showing = (p.sceneId ?: director.decision?.base?.sceneId)?.let { sceneById[it]?.name }
-        // State-machine readout in the dot-matrix face: MOMENT · STAGE, or the hand-over under way.
+        // State-machine readout in the dot-matrix face: EVENT · STAGE, or the hand-over under way.
         val event = when (p.key) {
             null -> null
             "idle" -> GlyphContext.CLOCK.title
@@ -183,9 +185,9 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
         val readout = listOfNotNull(event, stage, p.transition?.let { Transitions.label(it) }).joinToString("  ·  ")
         Text(
             readout.uppercase().ifBlank { " " },
-            style = MaterialTheme.typography.labelMedium,
-            color = GlypherColors.Muted,
-            modifier = Modifier.padding(top = 10.dp),
+            style = DotStyle.copy(fontSize = 19.sp),
+            color = GlypherColors.White,
+            modifier = Modifier.padding(top = 12.dp),
         )
         Text(
             when {

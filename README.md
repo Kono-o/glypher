@@ -34,6 +34,13 @@ Take any built-in glyph apart and make it yours.
 
 **Flow.** Pick the transition between any two glyphs, and see who wins when two things happen at once.
 
+<p align="center">
+  <img src="docs/media/home.png" alt="Home: the live matrix and every event" width="24%">
+  <img src="docs/media/toybox.png" alt="Toys" width="24%">
+  <img src="docs/media/studio.png" alt="Studio" width="24%">
+  <img src="docs/media/flow.png" alt="Flow" width="24%">
+</p>
+
 ## Install
 
 1. Download the APK from the [latest release](https://github.com/Kono-o/glypher/releases/latest) and open it on your phone.

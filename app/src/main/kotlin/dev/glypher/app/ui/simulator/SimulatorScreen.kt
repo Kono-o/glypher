@@ -1,5 +1,7 @@
 package dev.glypher.app.ui.simulator
 
+import dev.glypher.app.ui.theme.DotStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -176,7 +178,7 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
             MatrixView(director.frame, Modifier.size(148.dp), "Live matrix")
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
                 val p = director.presentation
-                Text((caption ?: title(p.key)).uppercase(), style = MaterialTheme.typography.labelMedium, color = if (caption != null) GlypherColors.Red else GlypherColors.Muted)
+                Text((caption ?: title(p.key)).uppercase(), style = DotStyle.copy(fontSize = 16.sp, letterSpacing = 0.5.sp), color = if (caption != null) GlypherColors.Red else GlypherColors.Muted)
                 Text(scenes[p.sceneId ?: director.decision?.base?.sceneId]?.name ?: "Dark", style = MaterialTheme.typography.titleLarge, color = GlypherColors.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     when {

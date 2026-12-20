@@ -77,12 +77,10 @@ fun Page(
     pinned: (@Composable () -> Unit)? = null,
     /** Which tab is showing: each one scrolls on its own and opens at the top. */
     section: Any? = null,
-    /** Sets the title in the dot-matrix face. Home's name only: it is a signature, not a style. */
-    dotted: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize().background(GlypherColors.Black)) {
-        PageHeader(title, onBack, dotted, actions)
+        PageHeader(title, onBack, actions)
         BoxWithConstraints(Modifier.weight(1f)) {
             val pin = maxHeight >= 540.dp
             Column {
@@ -99,7 +97,7 @@ fun Page(
 }
 
 @Composable
-fun PageHeader(title: String, onBack: (() -> Unit)?, dotted: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
+fun PageHeader(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().padding(start = if (onBack == null) 22.dp else 4.dp, end = 16.dp)
             .heightIn(min = if (onBack == null) 86.dp else 68.dp),
@@ -108,7 +106,7 @@ fun PageHeader(title: String, onBack: (() -> Unit)?, dotted: Boolean = false, ac
         if (onBack != null) IconTap("Back", onBack) { BackIcon() }
         Text(
             title, Modifier.weight(1f).padding(end = 8.dp),
-            style = if (dotted) DotStyle.copy(fontSize = 40.sp, letterSpacing = 0.sp) else if (onBack == null) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall,
+            style = if (onBack == null) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall,
             color = GlypherColors.White,
         )
         actions()
@@ -120,8 +118,8 @@ fun PageHeader(title: String, onBack: (() -> Unit)?, dotted: Boolean = false, ac
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = GlypherColors.Muted,
+        style = DotStyle.copy(fontSize = 16.sp, letterSpacing = 0.5.sp),
+        color = GlypherColors.White,
         modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp),
     )
 }

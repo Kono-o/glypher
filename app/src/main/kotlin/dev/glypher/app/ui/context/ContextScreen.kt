@@ -1,5 +1,7 @@
 package dev.glypher.app.ui.context
 
+import dev.glypher.app.ui.theme.DotStyle
+import androidx.compose.ui.unit.sp
 import dev.glypher.app.ui.ToggleRow
 import dev.glypher.app.ui.ChoiceRow
 import androidx.compose.foundation.layout.Arrangement
@@ -154,7 +156,7 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
                 }
             } else {
                 ScenePreview(showing, t, ctx, 152.dp)
-                Text(if (on) showing?.name.orEmpty() else "Off · Choose a glyph to turn on", style = MaterialTheme.typography.titleMedium)
+                Text(if (on) showing?.name.orEmpty() else "Off · Choose a glyph to turn on", Modifier.padding(top = 8.dp), style = if (on) DotStyle.copy(fontSize = 19.sp) else MaterialTheme.typography.titleMedium)
             }
         }
         Choices(tabs.map { if (it == EventTab.WHO) whoLabel else it.label }, tabs.indexOf(tab).coerceAtLeast(0)) { tab = tabs[it] }

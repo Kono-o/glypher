@@ -1,5 +1,7 @@
 package dev.glypher.app.ui.settings
 
+import dev.glypher.app.ui.theme.DotStyle
+import androidx.compose.ui.unit.sp
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -66,7 +68,7 @@ internal fun About() {
         { shape ->
             RowSurface(shape, onClick = null) {
                 Column(Modifier.padding(vertical = 4.dp)) {
-                    Text("Glypher ${BuildConfig.VERSION_NAME} for the Phone (4a) Pro", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+                    Text("GLYPHER ${BuildConfig.VERSION_NAME}", style = DotStyle.copy(fontSize = 18.sp), color = GlypherColors.White)
                     Text(
                         "Uses Nothing's Glyph Matrix SDK under Nothing's licence and the typefaces already on your phone. “Nothing” and “Glyph” are trademarks of " +
                             "Nothing Technology Limited; Glypher is not affiliated with Nothing.",

@@ -1,5 +1,7 @@
 package dev.glypher.app.ui.studio
 
+import dev.glypher.app.ui.theme.DotStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import dev.glypher.app.ui.IconTap
@@ -93,6 +95,7 @@ private fun Library(runtime: GlypherRuntime, nav: Navigator, onOpen: (Scene) -> 
         item("search") { SearchField("Search by glyph or event", query) { query = it } }
         item("filters") { Choices(listOf("All", "My glyphs", "Presets"), filter) { filter = it } }
         item("hint") {
+            if (shown.isNotEmpty()) Text("${shown.size} ${if (shown.size == 1) "GLYPH" else "GLYPHS"}", Modifier.padding(start = 22.dp, bottom = 4.dp), style = DotStyle.copy(fontSize = 18.sp), color = GlypherColors.White)
             Text(
                 when {
                     shown.isEmpty() && query.isNotBlank() -> "No matching glyphs"

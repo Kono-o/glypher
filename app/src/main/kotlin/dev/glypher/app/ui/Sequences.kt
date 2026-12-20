@@ -1,5 +1,7 @@
 package dev.glypher.app.ui
 
+import dev.glypher.app.ui.theme.DotStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -278,7 +280,7 @@ fun SequenceStrip(
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(if (live) GlypherColors.Red else GlypherColors.Black))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (slot == SequenceSlot.LOOP && !showOutro) "MAIN" else slot.label.uppercase(), style = MaterialTheme.typography.labelMedium, color = if (slot == editing) GlypherColors.White else GlypherColors.Muted)
+                    Text(if (slot == SequenceSlot.LOOP && !showOutro) "MAIN" else slot.label.uppercase(), style = DotStyle.copy(fontSize = 13.sp, letterSpacing = 0.sp), color = if (slot == editing) GlypherColors.White else GlypherColors.Muted)
                     Spacer(Modifier.width(12.dp)) // balances the dot, so the label stays centred
                 }
                 Text(

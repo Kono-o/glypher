@@ -240,23 +240,21 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
                             }
                             IconTap(if (layer.visible) "Hide ${layer.name}" else "Show ${layer.name}", { state.updateLayer(layer.id) { it.copy(visible = !it.visible) } }) { EyeIcon(layer.visible) }
                         }
-                        if (sel) CompositionLocalProvider(LocalPillFill provides GlypherColors.Outline) {
+                        if (sel) CompositionLocalProvider(LocalPillFill provides GlypherColors.Raised) {
                             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Pill("Edit", Modifier.weight(1f), primary = true) { panel = 1 }
                                     IconTap("Move up", { state.moveSelected(1) }) { ArrowIcon(up = true, enabled = layer != state.scene.layers.last()) }
                                     IconTap("Move down", { state.moveSelected(-1) }) { ArrowIcon(up = false, enabled = layer != state.scene.layers.first()) }
                                 }
-                                Tiles(
-                                    listOfNotNull(
-                                        Deed("Split into parts") { state.splitSelected() }.takeIf { remember(layer) { LayerParts.split(layer) != null } },
-                                        Deed("Turn into drawing") { state.drawSelected(compositor, ctx) }
-                                            .takeIf { layer.source !is FramesSource || layer.effects.isNotEmpty() || layer.keyframes.isNotEmpty() },
-                                        Deed("Duplicate") { state.duplicateSelected() },
-                                        Deed("Delete") { state.deleteSelected() },
-                                    ),
-                                    2,
+                                val deeds = listOfNotNull(
+                                    Deed("Split into parts") { state.splitSelected() }.takeIf { remember(layer) { LayerParts.split(layer) != null } },
+                                    Deed("Turn into drawing") { state.drawSelected(compositor, ctx) }
+                                        .takeIf { layer.source !is FramesSource || layer.effects.isNotEmpty() || layer.keyframes.isNotEmpty() },
+                                    Deed("Duplicate") { state.duplicateSelected() },
+                                    Deed("Delete") { state.deleteSelected() },
                                 )
+                                Tiles(deeds, if (deeds.size == 3) 3 else 2)
                             }
                         }
                     }
