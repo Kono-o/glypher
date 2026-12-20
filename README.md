@@ -5,7 +5,7 @@
 <h3 align="center">A studio, a toy box and a brain for the Glyph Matrix<br>of the Nothing Phone (4a) Pro</h3>
 
 <p align="center">
-  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/badge/release-v0.0.4-f63535?style=flat-square&labelColor=111" alt="Latest release v0.0.4"></a>
+  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/badge/release-v0.0.5-f63535?style=flat-square&labelColor=111" alt="Latest release v0.0.5"></a>
   <a href="https://github.com/Kono-o/glypher/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/Kono-o/glypher/android.yml?style=flat-square&labelColor=111&label=tests" alt="Tests"></a>
   <a href="https://github.com/Kono-o/glypher/releases"><img src="https://img.shields.io/github/downloads/Kono-o/glypher/total?style=flat-square&color=333&labelColor=111" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-333?style=flat-square&labelColor=111" alt="MIT licence"></a>
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#install"><b>Install v0.0.4</b></a> ·
+  <a href="#install"><b>Install v0.0.5</b></a> ·
   <a href="#events">Events</a> ·
   <a href="#people--apps">People &amp; apps</a> ·
   <a href="#animals">Animals</a> ·

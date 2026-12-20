@@ -5,6 +5,11 @@ what the app shows on its Updates page.
 
 ## Unreleased
 
+## 0.0.5 (2026-12-21)
+
+- **Updates pop up on their own**: every time you open Glypher it checks for a new release and offers it with the changelog. Say Later and that release won't ask again; the next one will
+- Profile pictures from notifications load in the background, so a big picture can't make the app stutter
+
 ## 0.0.4 (2026-12-21)
 
 - **Delete what you made**: rules you created have a bin in their header, and you can hold one on Home or in People & apps to delete it, always after asking. Connections you added in Flow can be removed
