@@ -258,59 +258,72 @@ private fun Run.tunnel(out: MutableFrame) {
 
 // ---- fireworks ------------------------------------------------------------------------------------
 
-private const val CLIMB = 0.26
+private const val CLIMB = 0.18
 
-/** Rockets out of step: each climbs, then bursts in its own style. */
+/**
+ * Rockets out of step: a quick spark goes up, then bursts in its own style. Bursts open evenly in every
+ * direction, barely sag and end in a twinkle, so they read as fireworks rather than a fountain.
+ */
 internal fun fireworks(seed: Long, params: Map<String, Double>, t: Long, out: MutableFrame) {
     val period = params["periodMs"] ?: 2000.0
-    val sparks = (params["count"] ?: 14.0).toInt()
+    val sparks = (params["count"] ?: 14.0).toInt().coerceIn(6, 32)
     val rockets = (params["rockets"] ?: 2.0).toInt().coerceIn(1, 5)
     val spread = params["spread"] ?: 1.0
-    val pull = params["gravity"] ?: 0.4
+    val sag = (params["gravity"] ?: 0.4) * 1.6
     for (rocket in 0L until rockets) {
         val time = t / period + rocket.toDouble() / rockets
         val slot = floor(time).toLong()
         val u = time - slot
-        val x = 3 + 6 * noise(seed, slot, rocket)
-        val y = 3 + 3 * noise(seed, slot, rocket + 20)
+        val x = 3.5 + 5 * noise(seed, slot, rocket)
+        val y = 3.5 + 2.5 * noise(seed, slot, rocket + 20)
         if (u < CLIMB) {
+            // Just a spark on its way up, with one faint dot behind it.
             val k = u / CLIMB
-            val ease = 1 - (1 - k) * (1 - k)
-            for (trail in 0..3) splat(out, x + 0.3 * sin(u * 60 + trail), 13 - (13 - y) * ease + trail * 0.9, 255.0 / (1 + trail))
+            val at = 13 - (13 - y) * (1 - (1 - k) * (1 - k))
+            splat(out, x, at, 255.0)
+            splat(out, x, at + 1.4, 70.0)
             continue
         }
         val k = (u - CLIMB) / (1 - CLIMB)
-        val go = 1 - (1 - k) * (1 - k)
-        if (k < 0.1) for (dx in -1..1) for (dy in -1..1) splat(out, x + dx, y + dy, if (dx == 0 && dy == 0) 420.0 else 160.0)
+        val go = 1 - (1 - k) * (1 - k) * (1 - k)
+        // The bang: a small star, not a blob.
+        if (k < 0.07) {
+            splat(out, x, y, 520.0)
+            for ((dx, dy) in listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) splat(out, x + dx * 1.2, y + dy * 1.2, 260.0)
+        }
+        val fade = (1 - k) * (1 - k * 0.4)
+        // At the end the sparks twinkle out instead of dimming together.
+        fun twinkle(i: Int) = if (k < 0.6) 1.0 else if (noise(seed, t / 70, 300L + i + rocket * 50) > 0.45) 1.0 else 0.15
         val style = (params["style"] ?: 0.0).toInt().let { if (it >= 5) (noise(seed, slot, rocket + 50) * 5).toInt() else it }
         for (i in 0 until sparks) {
             val jitter = noise(seed, slot, 100L + i)
-            val angle = 2 * PI * (i + jitter * 0.5) / sparks
+            val angle = 2 * PI * (i + 0.5 * noise(seed, slot, 200L)) / sparks
+            val drop = sag * k * k
             when (style) {
-                1 -> { // Ring: every spark the same distance out.
-                    val a = 2 * PI * i / sparks
-                    splat(out, x + 4.6 * spread * go * cos(a), y + 4.6 * spread * go * sin(a) + pull * 3 * k * k, 520 * (1 - k))
+                1 -> { // Ring: every spark the same distance out, a clean circle.
+                    val far = 4.8 * spread * go
+                    splat(out, x + far * cos(angle), y + far * sin(angle) + drop, 520 * fade * twinkle(i))
                 }
-                2 -> for (trail in 0..4) { // Willow: long golden branches hanging down.
-                    val at = (k - trail * 0.07).coerceAtLeast(0.0)
-                    val far = (2.2 + 2 * jitter) * spread * (1 - (1 - at) * (1 - at))
-                    splat(out, x + far * cos(angle), y + far * sin(angle) + (4 + pull * 6) * at * at, 300 * (1 - k) / (1 + trail * 0.6))
+                2 -> for (trail in 0..2) { // Willow: slow, soft streaks that bow a little at the end.
+                    val at = (k - trail * 0.06).coerceAtLeast(0.0)
+                    val far = (3.4 + 1.2 * jitter) * spread * (1 - (1 - at) * (1 - at))
+                    splat(out, x + far * cos(angle), y + far * sin(angle) + sag * 2.2 * at * at, 300 * fade * twinkle(i) / (1 + trail * 0.9))
                 }
-                3 -> { // Crackle: sparks that pop again.
-                    val far = (2.4 + 2.6 * jitter) * spread * go
+                3 -> { // Crackle: the sparks pop again half way.
+                    val far = (2.8 + 2.2 * jitter) * spread * go
                     val pop = if (k > 0.45) noise(seed, t / 50, 300L + i) else 1.0
-                    splat(out, x + far * cos(angle), y + far * sin(angle) + pull * 4 * k * k, (if (pop > 0.55) 560 else 60) * (1 - k))
+                    splat(out, x + far * cos(angle), y + far * sin(angle) + drop, (if (pop > 0.55) 560 else 50) * fade)
                 }
-                4 -> for (trail in 0..5) { // Palm: a few thick fronds.
-                    if (i >= 6) break
-                    val a = -PI / 2 + (i - 2.5) * 0.62
-                    val at = (k - trail * 0.05).coerceAtLeast(0.0)
-                    val far = 5.6 * spread * (1 - (1 - at) * (1 - at))
-                    splat(out, x + far * cos(a), y + far * sin(a) + (3 + pull * 8) * at * at, 360 * (1 - k) / (1 + trail * 0.5))
+                4 -> { // Chrysanthemum: straight rays all the way round, each a streak from the centre.
+                    val far = 5.0 * spread * go
+                    for (s in 0..2) {
+                        val r = far - s * 1.1
+                        if (r > 0.8) splat(out, x + r * cos(angle), y + r * sin(angle) + drop, 460 * fade * twinkle(i) / (1 + s * 1.2))
+                    }
                 }
-                else -> { // Peony: a full, ragged ball.
-                    val far = (2.6 + 2.4 * jitter) * spread * go
-                    splat(out, x + far * cos(angle), y + far * sin(angle) + pull * 5.5 * k * k, 480 * (1 - k))
+                else -> { // Peony: a full ball of single sparks.
+                    val far = (3.2 + 1.8 * jitter) * spread * go
+                    splat(out, x + far * cos(angle), y + far * sin(angle) + drop, 480 * fade * twinkle(i))
                 }
             }
         }

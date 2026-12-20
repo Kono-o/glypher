@@ -5,6 +5,7 @@ what the app shows on its Updates page.
 
 ## Unreleased
 
+- **Fireworks** burst properly now: a quick spark goes up and opens into a round, even burst that twinkles out, instead of a long streak and a drooping blob
 - **Home** is tidier: a smaller matrix, People & apps and Flow as tiles, and compact event filters. People & apps rules read as one sentence, with app icons and glyphs in the line
 - **People & apps**: a message now plays its notification animation, then turns into the person's picture with the usual transitions and goes back after a few seconds, instead of drawing the picture on top. Choose the animation and the picture separately, and turn on Linger to keep the picture until you've seen the message
 - **Music playing** only lights up for music apps such as Spotify and YouTube Music, not YouTube, Instagram or TikTok. Choose your own in the event's Apps tab
