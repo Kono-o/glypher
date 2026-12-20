@@ -1,81 +1,71 @@
 package dev.glypher.app.ui.studio
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import dev.glypher.app.ui.IconTap
+import dev.glypher.app.ui.LocalScenes
+import dev.glypher.app.ui.TrashIcon
+import dev.glypher.app.ui.rememberDeleteLook
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.glypher.app.ui.Choices
 import dev.glypher.app.ui.GlyphContext
-import dev.glypher.app.ui.MatrixView
 import dev.glypher.app.ui.Navigator
 import dev.glypher.app.ui.Page
 import dev.glypher.app.ui.Pill
+import dev.glypher.app.ui.Routes
 import dev.glypher.app.ui.ScenePreview
-import dev.glypher.app.ui.SectionHeader
-import dev.glypher.app.ui.TileGrid
+import dev.glypher.app.ui.SearchField
+import dev.glypher.app.ui.press
 import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.GlypherColors
-import dev.glypher.core.matrix.Frame
-import dev.glypher.core.model.FrameData
-import dev.glypher.core.model.FramesSource
-import dev.glypher.core.model.Layer
 import dev.glypher.core.model.Scene
 import dev.glypher.core.model.SceneCategory
 import dev.glypher.core.render.BuiltInPresets
-import dev.glypher.core.render.Compositor
-import dev.glypher.core.render.RenderContext
 import dev.glypher.engine.GlypherRuntime
-import dev.glypher.glyph.MatrixChannel
-import kotlinx.coroutines.launch
-import java.util.UUID
 
 /**
  * Studio: every look (presets and yours) playing live, filterable by moment, and a layer editor
- * with a timeline. Opening a preset edits a copy; presets themselves never change.
+ * with a timeline. Presets can only be remixed: that opens a copy, and the preset itself never changes.
  */
 @Composable
 fun StudioScreen(runtime: GlypherRuntime, nav: Navigator, openSceneId: String? = null, newCategory: SceneCategory? = null) {
     // Opened straight into the editor from a moment: closing goes back to that moment.
     val direct = openSceneId != null || newCategory != null
     var editing by remember { mutableStateOf<Pair<Scene, Boolean>?>(newCategory?.let { newScene(it) to true }) }
+    /** Name of the preset a remix started from. */
+    var remixOf by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openSceneId) {
         if (openSceneId == null) return@LaunchedEffect
-        val scene = runtime.library.scene(openSceneId) ?: BuiltInPresets.scenes.firstOrNull { it.id == openSceneId } ?: return@LaunchedEffect
+        val scene = runtime.library.scene(openSceneId) ?: BuiltInPresets.scenes.firstOrNull { it.id == openSceneId } ?: return@LaunchedEffect nav.back()
         editing = open(scene)
+        remixOf = scene.name.takeIf { BuiltInPresets.isBuiltIn(scene.id) }
     }
     val current = editing
     when {
-        current != null -> Editor(runtime, current.first, current.second, onClose = { if (direct) nav.back() else editing = null })
+        current != null -> Editor(runtime, current.first, current.second, remix = remixOf, onClose = { if (direct) nav.back() else editing = null })
         direct -> Unit // loading
-        else -> Library(runtime, nav, onOpen = { editing = open(it) }, onNew = { editing = newScene(SceneCategory.GENERAL) to true })
+        else -> Library(runtime, nav, onOpen = { nav.go(Routes.studioEdit(it.id)) }, onNew = { nav.go(Routes.studioNew(SceneCategory.GENERAL)) })
     }
 }
 
@@ -85,48 +75,57 @@ private fun open(scene: Scene): Pair<Scene, Boolean> =
 
 @Composable
 private fun Library(runtime: GlypherRuntime, nav: Navigator, onOpen: (Scene) -> Unit, onNew: () -> Unit) {
-    val scenes by runtime.library.scenes.collectAsStateWithLifecycle(emptyList())
-    val t = rememberPreviewTime()
-    val ctx = rememberPreviewContext(runtime)
-    var filter by rememberSaveable { mutableStateOf<String?>(null) }
-    val order = BuiltInPresets.scenes.map { it.id }
-    val shown = scenes
-        .filter { s -> filter == null || s.category.name == filter }
-        .sortedWith(compareBy({ BuiltInPresets.isBuiltIn(it.id) }, { order.indexOf(it.id) }, { it.name }))
+    val scenes = LocalScenes.current
+    val delete = rememberDeleteLook(runtime)
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(0) }
+    val order = remember { BuiltInPresets.scenes.map { it.id } }
+    val shown = remember(scenes, filter, query) {
+        scenes.filter { scene ->
+            val preset = BuiltInPresets.isBuiltIn(scene.id)
+            val terms = listOf(scene.name, categoryTitle(scene.category), scene.description) + scene.tags +
+                GlyphContext.entries.filter { it.category == scene.category }.map { it.title }
+            (filter == 0 || (filter == 2) == preset) && terms.any { it.contains(query.trim(), true) }
+        }.sortedWith(compareBy({ BuiltInPresets.isBuiltIn(it.id) }, { order.indexOf(it.id) }, { it.name }))
+    }
 
-    Page(title = "Studio", onBack = nav::back) {
-        item(key = "new") {
-            Row(Modifier.padding(horizontal = 16.dp)) { Pill("New look", primary = true, onClick = onNew) }
+    Page("Studio", null, actions = { Pill("+ New look", primary = true, onClick = onNew) }) {
+        item("search") { SearchField("Search by look or moment", query) { query = it } }
+        item("filters") { Choices(listOf("All", "My looks", "Presets"), filter) { filter = it } }
+        item("hint") {
+            Text(
+                when {
+                    shown.isEmpty() && query.isNotBlank() -> "No matching looks"
+                    shown.isEmpty() -> "Create your first look, or remix a preset."
+                    filter == 1 -> "Tap a look to edit it, or the bin to delete it."
+                    else -> "Tap a preset to remix it. You get your own copy, taken apart into layers; the preset stays as it is."
+                }, Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
+            )
         }
-        item(key = "filters") {
-            SectionHeader("Library")
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Pill("All", selected = filter == null) { filter = null }
-                GlyphContext.entries.forEach { c ->
-                    Pill(c.title, selected = filter == c.category.name) { filter = c.category.name }
-                }
-            }
-        }
-        item(key = "grid") {
-            Column(Modifier.padding(top = 16.dp)) {
-                TileGrid(shown.size) { i, mod ->
-                    val scene = shown[i]
+        items(shown.chunked(2), key = { it.first().id }) { pair ->
+            val t = rememberPreviewTime()
+            val ctx = rememberPreviewContext(runtime)
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { scene ->
+                    val mine = !BuiltInPresets.isBuiltIn(scene.id)
+                    Box(Modifier.weight(1f)) {
                     Column(
-                        mod.clip(RoundedCornerShape(28.dp)).background(GlypherColors.Card).clickable { onOpen(scene) }.padding(18.dp),
+                        Modifier.fillMaxWidth().press(RoundedCornerShape(24.dp), GlypherColors.Card) { onOpen(scene) }.padding(14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        ScenePreview(scene, t, ctx, 124.dp)
-                        Text(scene.name, style = MaterialTheme.typography.titleMedium, color = GlypherColors.White, modifier = Modifier.padding(top = 12.dp))
+                        ScenePreview(scene, t, ctx, 112.dp)
+                        Text(scene.name, Modifier.padding(top = 10.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            (if (BuiltInPresets.isBuiltIn(scene.id)) "Preset · " else "Yours · ") + categoryTitle(scene.category),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = GlypherColors.Muted,
+                            if (!mine) "${categoryTitle(scene.category)} · Remix" else "My look",
+                            style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted, textAlign = TextAlign.Center,
                         )
                     }
+                    // Only your own looks can be deleted; presets never show this.
+                    if (mine) Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { IconTap("Delete ${scene.name}", { delete(scene) }) { TrashIcon() } }
+                    }
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

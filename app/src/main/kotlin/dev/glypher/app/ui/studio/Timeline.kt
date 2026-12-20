@@ -85,7 +85,9 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
             val x = xOf(ms)
             val major = ms % 1000 == 0L
             drawLine(if (major) GlypherColors.Muted else GlypherColors.Outline, Offset(x, rulerPx - (if (major) 12f else 6f).dp.toPx()), Offset(x, rulerPx - 2.dp.toPx()), 1.dp.toPx())
-            if (major) drawText(measurer, "${ms / 1000}s", Offset(x + 3.dp.toPx(), 4.dp.toPx()), small)
+            if (major && x + 28.dp.toPx() < size.width) {
+                drawText(measurer, "${ms / 1000}s", Offset(x + 3.dp.toPx(), 4.dp.toPx()), small)
+            }
             ms += 250
         }
 
@@ -110,7 +112,7 @@ fun Timeline(state: EditorState, modifier: Modifier = Modifier) {
                 val total = frames.frames.sumOf { it.durationMs.toLong() }.coerceAtLeast(1)
                 var acc = layer.startMs
                 var i = 0
-                while (acc < (layer.endMs ?: length) && i < 400) {
+                while (frames.frames.isNotEmpty() && acc < (layer.endMs ?: length) && i < 400) {
                     val x = xOf(acc)
                     drawLine(if (selected) GlypherColors.Black else GlypherColors.Card, Offset(x, top + 12.dp.toPx()), Offset(x, top + rowPx - 12.dp.toPx()), 1.5.dp.toPx())
                     acc += frames.frames[i % frames.frames.size].durationMs.coerceAtLeast(1)

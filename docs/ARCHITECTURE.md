@@ -20,7 +20,7 @@ depends on.
 
 ```
               ┌──────────────────────────── :app (Compose UI, Application) ───────────────────────────┐
-              │  Home · Studio · Rules · Settings · Onboarding · Diagnostics                          │
+              │  Home · Moments · Studio · Settings · Simulator · Diagnostics                          │
               └──────────────┬───────────────────────────────────────────────┬────────────────────────┘
                              │                                               │
                     ┌────────▼─────────┐                                     │
@@ -68,6 +68,14 @@ bytecode. `gradle.properties` is tuned for 8 GB machines (3 GB heap, in-process 
 **DI decision:** a hand-written `GlypherRuntime` container instead of Hilt. Glypher is one process
 whose system-bound services (AOD toy, notification listener) and the UI must share one driver,
 hub and director; there are ~10 singletons. Revisit if the graph grows (ADR-worthy).
+
+### Compose navigation
+
+GlypherRoot owns a saveable route stack. The four tabs share Home as their Back destination.
+Each route has its own saveable state for list position, search and filters. Editors open on
+separate routes so tab changes cannot bypass the unsaved changes dialog. Page keeps the header
+visible and moves pinned previews into the list on short displays. Library and moment lists
+compose visible rows lazily. The simulator and Home observe the same director and overrides.
 
 ## 3. Runtime components
 
@@ -125,6 +133,10 @@ keys, previous `EngineState`, monotonic `now`. Output: `Decision`, new `EngineSt
 3. **Base** = highest-priority active `TAKEOVER`; else the profile's idle scene; else off.
 4. **Overlays** = active `OVERLAY` rules with higher priority than the base, at most 2, drawn
    bottom-to-top with the highest priority on top.
+   A shown rule's look is, in order: the matching `LookVariant` (PERSON before APP), the current
+   turn of its `Shuffle`, its `sceneId`. `LookPicker` deals from a shuffled deck, computed
+   from the rule id and the turn number (local time, or `EngineState.starts`), so a round never repeats a look and a new round never opens
+   with the last one. An event activation keeps the look it started with.
 5. `since` for each display is preserved across evaluations (animation continuity); `lastEndedAt`
    is set when a rule stops showing (cooldown reference).
 6. Trace statuses: SHOWING, ACTIVE_HIDDEN (with the rule hiding it), INACTIVE, CONDITIONS_FALSE,
@@ -137,6 +149,11 @@ Properties: pure, deterministic, O(rules + events), fully unit-tested (`RuleEngi
 - A scene is composited into an `IntArray(169)`; each layer renders into a scratch `MutableFrame`,
   then blends (opacity, blend mode) through an inverse transform (offset, 90° rotation, flips).
   The LED mask is applied when the final `Frame` is built.
+- A layer's source is drawn at `t × speed`, then goes through its `effects` in order
+  (`Effects.kt`), then its `enter`/`exit` transition near the ends of its window. `LayerParts`
+  splits widgets into parts, rasterizes a layer into frames and retimes a scene; every built-in
+  passes through `LayerParts.expand`, so presets are stacks of layers.
+- `{time:H…}` and the clock widgets follow `RenderContext.hour24` unless the layer fixes it.
 - Blend modes: MAX (default, "light adds as brightest"), NORMAL, ADD, SUBTRACT, MULTIPLY, MASK.
 - Time `t` = ms since the display started; frames layers loop/once/ping-pong by per-frame durations.
 - `nextChangeAt(scene, t, ctx)` returns the next time the output can change (frame boundary,
@@ -157,7 +174,9 @@ The rule engine stays derived-state (it says *what* should show); the presenter,
   played once after the rule's context ended) → whatever is next. An "off" stage renders dark.
 - Every hand-over (different rule, different look for the same rule, end of an outro, from/to
   dark) runs a `Transition` (`Transitions.mix`, a pure function of two frames and progress). The
-  incoming rule's transition wins; `AUTO` uses the setting (default Dissolve, 450 ms).
+  effect is, in order: `Profile.routes[destination][source]` (set in Flow, one direction
+  only), the outgoing rule's `exitTransition` if that moment is over, the incoming rule's transition, the setting (default Dissolve, 450 ms). `AUTO` means
+  "next in line". `Status.fromKey` names the source while a hand-over runs.
 - An outro plays only if the outgoing rule is no longer active *and* the next target is lower
   priority; an incoming call never waits. A more important target interrupts an outro; the
   context returning during an outro resumes the loop.
@@ -206,7 +225,7 @@ an "experimental" toggle; gated on spike S7.
   The JSON columns hold the canonical `.glyph` model (`GlyphJson`), so storage and export never
   drift. Decoding is lenient (unknown keys ignored); corrupt rows are skipped.
 - **DataStore** `settings`: master switch, brightness, max fps, active profile, preview-only,
-  re-assert interval, onboarding state.
+  re-assert interval, onboarding state, clock format, and whose turn it is among shuffled looks.
 - Built-ins (`builtin.*` ids) are seeded with `INSERT OR IGNORE` and are read-only; edits go to a
   duplicate.
 - Migrations: Room auto-migrations for columns; model evolution through optional JSON fields and
@@ -267,6 +286,8 @@ audio ──MediaExtractor/MediaCodec decode──▶ PCM ──MediaCodec Opus 
 - No polling. Receivers/callbacks only; the minute tick comes from `ACTION_TIME_TICK`.
 - Static scenes: zero wakes between context changes (renderer returns null).
 - Animations: wake at the next frame boundary, never faster than `maxFps`.
+- `MotionSource` reads the accelerometer only while an enabled rule needs it. It is a non-wake-up
+  sensor and there is no wake lock, so shakes and flips are missed while the phone sleeps.
 - No wake locks by default. With the screen off the CPU may suspend and animations pause; the AOD
   toy tick (≈1/min) refreshes the picture. "Animate with screen off" (P1) is opt-in with a warning.
 
@@ -274,7 +295,8 @@ audio ──MediaExtractor/MediaCodec decode──▶ PCM ──MediaCodec Opus 
 
 - No `INTERNET` permission in v1.
 - Notification listener stores package + key for events; caller name, media title/artist and
-  progress live only in memory while relevant. Nothing is logged.
+  progress live only in memory while relevant. A notification's sender name is
+  matched against "people" looks in memory and dropped; only names the user typed in are stored. Nothing is logged.
 - Integration API (P1): exported receiver protected by a custom permission; first use by an app
   requires user approval; commands are rate-limited.
 - Imported `.glyph` files are data only; the script layer (P2) runs in a QuickJS sandbox with CPU

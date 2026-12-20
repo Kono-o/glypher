@@ -80,9 +80,20 @@ class ContextHub(private val monotonicClock: () -> Long) {
         publish()
     }
 
+    private val _simulatedBattery = MutableStateFlow<Int?>(null)
+    val simulatedBattery: StateFlow<Int?> = _simulatedBattery.asStateFlow()
+
+    /** Simulator: pretend the battery is at [level]; null goes back to the real one. */
+    @Synchronized
+    fun simulateBattery(level: Int?) {
+        _simulatedBattery.value = level
+        publish()
+    }
+
     @Synchronized
     fun clearSimulation() {
         simulatedValues.clear()
+        _simulatedBattery.value = null
         simulated.value = emptyMap()
         publish()
     }
@@ -92,6 +103,10 @@ class ContextHub(private val monotonicClock: () -> Long) {
         val overrides = simulated.value
         val active = (r.active + overrides.filterValues { it }.keys) - overrides.filterValues { !it }.keys
         val values = simulatedValues.values.fold(r.values) { acc, v -> acc + v }
-        _snapshot.value = r.copy(active = active, values = values)
+        val battery = _simulatedBattery.value
+        _snapshot.value = r.copy(
+            active = active, batteryLevel = battery ?: r.batteryLevel,
+            values = if (battery == null) values else values + ("battery.level" to battery.toString()),
+        )
     }
 }

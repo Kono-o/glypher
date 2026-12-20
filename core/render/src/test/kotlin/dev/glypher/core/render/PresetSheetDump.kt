@@ -19,5 +19,14 @@ class PresetSheetDump {
             for (row in frames[0].indices) sb.append(frames.joinToString("   ") { it.getOrElse(row) { "" }.padEnd(13) }).append('\n')
         }
         File(out).writeText(sb.toString())
+        // Same looks with brightness, for turning into a contact sheet: id|name|base64 frames…
+        val times = listOf(0L, 200L, 450L, 700L, 1000L, 1400L, 1900L, 2600L)
+        val rows = BuiltInPresets.scenes.map { s -> (listOf(s.id, s.name) + times.map { c.render(s, it, ctx).toBase64() }).joinToString("|") } +
+            Transitions.CHOICES.map { k ->
+                val a = c.render(BuiltInPresets.clock, 0, ctx)
+                val b = c.render(BuiltInPresets.charging, 2000, ctx)
+                (listOf("transition", k.name) + (0..7).map { Transitions.mix(k, a, b, it / 7f).toBase64() }).joinToString("|")
+            }
+        File("$out.frames").writeText(rows.joinToString("\n"))
     }
 }

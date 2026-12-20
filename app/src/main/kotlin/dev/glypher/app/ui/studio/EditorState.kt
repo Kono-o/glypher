@@ -10,23 +10,19 @@ import dev.glypher.core.matrix.Frame
 import dev.glypher.core.matrix.MutableFrame
 import dev.glypher.core.model.FrameData
 import dev.glypher.core.model.FramesSource
-import dev.glypher.core.model.GeneratorKind
-import dev.glypher.core.model.GeneratorSource
 import dev.glypher.core.model.Keyframe
 import dev.glypher.core.model.Layer
 import dev.glypher.core.model.Scene
-import dev.glypher.core.model.TextMode
-import dev.glypher.core.model.TextSource
-import dev.glypher.core.model.WidgetKind
-import dev.glypher.core.model.WidgetSource
+import dev.glypher.core.model.Transition
+import dev.glypher.core.render.Compositor
 import dev.glypher.core.render.FramesRenderer
+import dev.glypher.core.render.LayerParts
 import dev.glypher.core.render.Motion
+import dev.glypher.core.render.RenderContext
+import dev.glypher.core.render.Transitions
 import java.util.UUID
 
 enum class Tool(val label: String) { PEN("Pen"), ERASE("Erase"), LINE("Line"), RECT("Box"), ELLIPSE("Circle"), FILL("Fill") }
-
-/** Kinds of layer the "Add" menu offers. */
-enum class NewLayer(val label: String) { DRAWING("Drawing"), TEXT("Text"), SPINNER("Spinner"), EFFECT("Effect"), CLOCK("Clock"), GAUGE("Gauge") }
 
 /**
  * Everything the Studio editor is doing: the scene being built, the selected layer and frame,
@@ -47,7 +43,16 @@ class EditorState(initial: Scene) {
     var dirty by mutableStateOf(false)
         private set
     private val history = ArrayDeque<Scene>()
-    val canUndo get() = history.isNotEmpty()
+    private val undone = ArrayDeque<Scene>()
+    /** Bumped on every change so buttons that depend on the history redraw. */
+    private var revision by mutableIntStateOf(0)
+    val canUndo: Boolean get() = revision >= 0 && history.isNotEmpty()
+    val canRedo: Boolean get() = revision >= 0 && undone.isNotEmpty()
+    /** Show only the selected layer while editing. Never saved. */
+    var solo by mutableStateOf(false)
+    /** Drawing tools change every frame of the layer, not just the current one. */
+    var everyFrame by mutableStateOf(false)
+    var copied by mutableStateOf<String?>(null)
 
     val length: Long get() = scene.cycleMs ?: DEFAULT_LENGTH
     val selected: Layer? get() = scene.layers.firstOrNull { it.id == selectedLayerId }
@@ -66,14 +71,31 @@ class EditorState(initial: Scene) {
             if (history.size > 60) history.removeFirst()
             gestureSaved = gesture
         }
+        undone.clear()
+        revision++
         scene = next
         dirty = true
     }
 
     fun undo() {
-        scene = history.removeLastOrNull() ?: return
+        val before = history.removeLastOrNull() ?: return
+        undone.addLast(scene)
+        restore(before)
+    }
+
+    fun redo() {
+        val after = undone.removeLastOrNull() ?: return
+        history.addLast(scene)
+        restore(after)
+    }
+
+    private fun restore(to: Scene) {
+        scene = to
         dirty = true
+        revision++
         if (scene.layers.none { it.id == selectedLayerId }) selectedLayerId = scene.layers.lastOrNull()?.id
+        frameIndex = frameIndex.coerceIn(0, (framesOf(selected)?.frames?.lastIndex ?: 0).coerceAtLeast(0))
+        playhead = playhead.coerceAtMost(length - 1)
     }
 
     fun updateScene(f: (Scene) -> Scene) = commit(f(scene))
@@ -85,22 +107,43 @@ class EditorState(initial: Scene) {
 
     // ---- layers -------------------------------------------------------------------------------
 
-    fun addLayer(kind: NewLayer) {
-        val id = "layer." + UUID.randomUUID().toString().take(8)
-        val count = scene.layers.size + 1
-        val layer = when (kind) {
-            NewLayer.DRAWING -> Layer(id, "Drawing $count", FramesSource(listOf(FrameData(Frame.BLANK.toBase64(), 400))))
-            NewLayer.TEXT -> Layer(id, "Text $count", TextSource("HELLO", mode = TextMode.MARQUEE, speed = 10f))
-            NewLayer.SPINNER -> Layer(id, "Spinner $count", GeneratorSource(GeneratorKind.SPIN, params = mapOf("periodMs" to 1000.0, "inner" to 4.6, "trail" to 2.4)))
-            NewLayer.EFFECT -> Layer(id, "Effect $count", GeneratorSource(GeneratorKind.RIPPLE, params = mapOf("periodMs" to 1400.0)))
-            NewLayer.CLOCK -> Layer(id, "Clock $count", WidgetSource(WidgetKind.CLOCK_STACKED, mapOf("seconds" to "blink")))
-            NewLayer.GAUGE -> Layer(id, "Gauge $count", WidgetSource(WidgetKind.PROGRESS_RING, mapOf("value" to "{battery.level}", "sweep" to "true")))
-        }
-        // Effects, text and gauges keep running across the loop point unless the user says otherwise.
-        val placed = if (kind == NewLayer.DRAWING) layer else layer.copy(freeRun = true)
-        commit(scene.copy(layers = scene.layers + placed))
+    private fun freshId() = "layer." + UUID.randomUUID().toString().take(8)
+
+    /** Puts copies of [layers] on top of the stack. */
+    fun addLayers(layers: List<Layer>) {
+        if (layers.isEmpty()) return
+        val fresh = layers.map { it.copy(id = freshId()) }
+        commit(scene.copy(layers = scene.layers + fresh))
+        select(fresh.last().id)
+    }
+
+    fun select(id: String?) {
         selectedLayerId = id
+        anchor = null
         frameIndex = 0
+        syncFrameToPlayhead()
+    }
+
+    private fun replaceSelected(with: List<Layer>) {
+        val layer = selected ?: return
+        commit(scene.copy(layers = scene.layers.flatMap { if (it.id == layer.id) with.map { p -> p.copy(id = freshId()) } else listOf(it) }))
+        select(scene.layers.firstOrNull { l -> with.any { it.name == l.name } }?.id ?: scene.layers.lastOrNull()?.id)
+    }
+
+    /** Takes the selected layer apart (a clock into hours, minutes and seconds…). */
+    fun splitSelected() { selected?.let(LayerParts::split)?.let(::replaceSelected) }
+
+    /** Turns the selected layer into a drawing, frame by frame. */
+    fun drawSelected(compositor: Compositor, ctx: RenderContext) {
+        val layer = selected ?: return
+        replaceSelected(listOf(LayerParts.rasterize(layer, length, ctx, compositor)))
+    }
+
+    /** New length: either everything stretches with it, or only the end moves. */
+    fun setLength(ms: Long, stretch: Boolean) {
+        val to = ms.coerceIn(200, 30_000)
+        commit(if (stretch) LayerParts.retime(scene, length, to) else scene.copy(cycleMs = to))
+        playhead = playhead.coerceAtMost(to - 1)
     }
 
     fun deleteSelected() {
@@ -205,6 +248,26 @@ class EditorState(initial: Scene) {
         val m = frame.toMutable()
         f(m)
         editFrames { list -> list[frameIndex] = list[frameIndex].copy(pixels = m.toFrame().toBase64()) }
+    }
+
+    /** Whole-picture changes (move, flip, clear…): this frame, or all of them with [everyFrame] on. */
+    fun reshape(f: (MutableFrame) -> Unit) {
+        if (!everyFrame) return paintCurrent(f)
+        editFrames { list -> list.indices.forEach { i -> list[i] = list[i].copy(pixels = Frame.fromBase64OrBlank(list[i].pixels).toMutable().also(f).toFrame().toBase64()) } }
+    }
+
+    /** Fills the jump to the next frame with [steps] blended ones, sharing the current frame's time. */
+    fun blendToNext(steps: Int = 3) {
+        val frames = framesOf(selected)?.frames ?: return
+        if (frames.size < 2) return
+        val from = frames[frameIndex]
+        val to = Frame.fromBase64OrBlank(frames[(frameIndex + 1) % frames.size].pixels)
+        val start = Frame.fromBase64OrBlank(from.pixels)
+        val each = (from.durationMs / (steps + 1)).coerceAtLeast(30)
+        editFrames { list ->
+            list[frameIndex] = from.copy(durationMs = each)
+            list.addAll(frameIndex + 1, (1..steps).map { FrameData(Transitions.mix(Transition.FADE, start, to, it / (steps + 1f)).toBase64(), each) })
+        }
     }
 
     companion object {

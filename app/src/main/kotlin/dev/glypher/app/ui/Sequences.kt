@@ -3,16 +3,18 @@ package dev.glypher.app.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.glypher.app.ui.theme.DotStyle
 import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.core.matrix.Frame
 import dev.glypher.core.model.Scene
@@ -45,16 +46,17 @@ private const val HOLD_MS = 900L
 
 /** Two pictures handing over to each other forever with [kind]: clock → charging → clock … */
 @Composable
-fun TransitionPreview(kind: Transition, t: Long, ctx: RenderContext, durationMs: Long, size: Dp = 64.dp) {
+fun TransitionPreview(kind: Transition, t: Long, ctx: RenderContext, durationMs: Long, size: Dp = 64.dp, from: Scene? = null, to: Scene? = null) {
     val compositor = LocalCompositor.current
-    val a = remember { BuiltInPresets.scenes.first { it.id == BuiltInPresets.clock.id } }
-    val b = remember { BuiltInPresets.scenes.firstOrNull { it.id == "builtin.charging.ring" } ?: BuiltInPresets.scenes.last() }
+    val a = from ?: BuiltInPresets.clock
+    val b = to ?: BuiltInPresets.charging
     val d = durationMs.coerceAtLeast(1)
     val period = 2 * (HOLD_MS + d)
     val lt = t % period
-    val frame = remember(kind, lt / 33, ctx.wallClockMs / 1000) {
-        val fa = compositor.render(a, t, ctx)
-        val fb = compositor.render(b, t, ctx)
+    val frame = remember(kind, a, b, lt / 33, ctx.wallClockMs / 1000) {
+        // One-offs are held at their fullest, or they would be over before the hand-over starts.
+        val fa = compositor.render(a, previewCycle(a)?.let { it * 2 / 5 } ?: t, ctx)
+        val fb = compositor.render(b, previewCycle(b)?.let { it * 2 / 5 } ?: t, ctx)
         when {
             lt < HOLD_MS -> fa
             lt < HOLD_MS + d -> Transitions.mix(kind, fa, fb, (lt - HOLD_MS).toFloat() / d)
@@ -77,14 +79,18 @@ fun TransitionPicker(
     durationMs: Long,
     includeDefault: Boolean,
     defaultKind: Transition,
+    from: Scene? = null,
+    to: Scene? = null,
+    autoLabel: String = "Default",
     onPick: (Transition) -> Unit,
 ) {
     val options = (if (includeDefault) listOf(Transition.AUTO) else emptyList()) + Transitions.CHOICES
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
+        state = rememberLazyListState(options.indexOf(selected).coerceAtLeast(0)),
     ) {
-        options.forEach { kind ->
+        items(options, key = { it.name }) { kind ->
             val isSel = kind == selected
             val border by animateColorAsState(if (isSel) GlypherColors.White else GlypherColors.Card, label = "border")
             Column(
@@ -95,9 +101,9 @@ fun TransitionPicker(
                     .padding(vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TransitionPreview(if (kind == Transition.AUTO) defaultKind else kind, t, ctx, durationMs, 68.dp)
+                TransitionPreview(if (kind == Transition.AUTO) defaultKind else kind, t, ctx, durationMs, 68.dp, from, to)
                 Text(
-                    if (kind == Transition.AUTO) "Default" else Transitions.label(kind),
+                    if (kind == Transition.AUTO) autoLabel else Transitions.label(kind),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (isSel) GlypherColors.White else GlypherColors.Muted,
                     modifier = Modifier.padding(top = 10.dp),
@@ -128,13 +134,14 @@ fun SequencePreview(
     t: Long,
     ctx: RenderContext,
     size: Dp,
+    leave: Transition = Transition.AUTO,
     onPhase: ((Presenter.Phase?) -> Unit)? = null,
 ) {
-    val presenter = remember(intro?.id, loop?.id, outro?.id, transition, durationMs) { Presenter(LocalCompositorHolder.compositor) }
+    val presenter = remember(intro?.id, loop?.id, outro?.id, transition, leave, durationMs) { Presenter(LocalCompositorHolder.compositor) }
     val introLen = intro?.let { SceneTiming.onceLength(it) } ?: 0
     val outroLen = outro?.let { SceneTiming.onceLength(it) } ?: 0
     val loopLen = (loop?.let { SceneTiming.cycleOf(it) } ?: 2_500L).coerceIn(2_000L, 4_000L)
-    val period = durationMs + introLen + loopLen + outroLen + durationMs + 700
+    val period = durationMs + introLen + loopLen + outroLen + durationMs + 300
     val lt = t % period
     val scenes = remember(intro, loop, outro) { listOfNotNull(intro, loop, outro).associateBy { it.id } }
     val lastLt = remember(presenter) { LongArray(1) }
@@ -145,7 +152,7 @@ fun SequencePreview(
         lastLt[0] = lt
         val active = lt < durationMs + introLen + loopLen
         val target = if (active) {
-            Presenter.Target("moment", loop.id, 0, intro?.id, outro?.id, transition, priority = 1)
+            Presenter.Target("moment", loop.id, 0, intro?.id, outro?.id, transition, priority = 1, leave = leave)
         } else null
         val out = presenter.step(target, emptyList(), if (active) setOf("moment") else emptySet(), scenes::get, lt, ctx, transition.takeIf { it != Transition.AUTO } ?: Transition.FADE, durationMs)
         out.frame to out.status.phase
@@ -191,17 +198,18 @@ fun SequenceStrip(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
-                    Modifier.size(76.dp).clip(CircleShape)
+                    Modifier.size(56.dp).clip(CircleShape)
                         .border(if (slot == editing) 2.dp else 1.dp, if (slot == editing) GlypherColors.White else GlypherColors.Outline, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (scene != null) ScenePreview(scene, t, ctx, 68.dp)
+                    if (scene != null) ScenePreview(scene, t, ctx, 48.dp)
                     else Text("+", style = MaterialTheme.typography.headlineSmall, color = GlypherColors.Faint)
                 }
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(if (live) GlypherColors.Red else GlypherColors.Black))
                     Spacer(Modifier.width(6.dp))
-                    Text(slot.label.uppercase(), style = DotStyle, color = if (slot == editing) GlypherColors.White else GlypherColors.Muted)
+                    Text(if (slot == SequenceSlot.LOOP && !showOutro) "MAIN" else slot.label.uppercase(), style = MaterialTheme.typography.labelMedium, color = if (slot == editing) GlypherColors.White else GlypherColors.Muted)
+                    Spacer(Modifier.width(12.dp)) // balances the dot, so the label stays centred
                 }
                 Text(
                     scene?.name ?: "None",

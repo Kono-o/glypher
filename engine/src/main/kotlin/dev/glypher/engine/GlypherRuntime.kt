@@ -13,7 +13,9 @@ import dev.glypher.engine.context.CallSource
 import dev.glypher.engine.context.CameraSource
 import dev.glypher.engine.context.ContextSource
 import dev.glypher.engine.context.DeviceStateSource
+import dev.glypher.engine.context.MotionSource
 import dev.glypher.engine.context.ScreenAndTimeSource
+import dev.glypher.engine.context.needsMotion
 import dev.glypher.glyph.MatrixDriver
 import dev.glypher.glyph.MatrixDrivers
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +24,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 
@@ -59,7 +64,12 @@ class GlypherRuntime private constructor(context: Context) {
         toyActive = _toyBound,
         monotonicClock = SystemClock::elapsedRealtime,
         wallClock = System::currentTimeMillis,
+        systemHour24 = { android.text.format.DateFormat.is24HourFormat(appContext) },
+        loadTurns = settings::lookTurns,
+        saveTurns = settings::setLookTurns,
     )
+
+    private val motion = MotionSource()
 
     val sources: List<ContextSource> = listOf(
         BatterySource(),
@@ -70,6 +80,7 @@ class GlypherRuntime private constructor(context: Context) {
         BluetoothSource(),
         WifiSource(),
         AudioAndModesSource(),
+        motion,
     )
 
     private var sourcesStarted = false
@@ -86,6 +97,13 @@ class GlypherRuntime private constructor(context: Context) {
     }
 
     init {
+        // The motion sensor is only listened to while a rule that is switched on needs it.
+        scope.launch {
+            combine(library.profiles, settings.settings) { profiles, s -> (profiles.firstOrNull { it.id == s.activeProfileId } ?: profiles.firstOrNull())?.rules.orEmpty() }
+                .map { rules -> rules.any { it.enabled && it.needsMotion() } }
+                .distinctUntilChanged()
+                .collect(motion::setNeeded)
+        }
         scope.launch {
             safely("seed built-ins") {
                 settings.setSeededBuiltInRules(library.seedBuiltIns(settings.seededBuiltInRules()))

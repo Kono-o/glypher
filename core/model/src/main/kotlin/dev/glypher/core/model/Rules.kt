@@ -14,7 +14,27 @@ data class Profile(
     /** Shown when no takeover rule is active. Null = matrix off when idle. */
     val idleSceneId: String?,
     val rules: List<Rule> = emptyList(),
-)
+    /**
+     * Hand-overs the user set for one particular pair of moments: destination key → source key →
+     * transition. Keys are rule ids, or [IDLE_KEY] for the idle scene. These beat the destination
+     * rule's own transition, which beats the app-wide setting.
+     */
+    val routes: Map<String, Map<String, Transition>> = emptyMap(),
+    /** Looks taking turns as the idle scene. */
+    val idleShuffle: Shuffle? = null,
+) {
+    fun route(from: String, to: String): Transition? = routes[to]?.get(from)
+
+    /** Sets the hand-over [from] → [to]; null or AUTO goes back to the default. */
+    fun withRoute(from: String, to: String, kind: Transition?): Profile {
+        val into = routes[to].orEmpty().let { if (kind == null || kind == Transition.AUTO) it - from else it + (from to kind) }
+        return copy(routes = if (into.isEmpty()) routes - to else routes + (to to into))
+    }
+
+    companion object {
+        const val IDLE_KEY = "idle"
+    }
+}
 
 /**
  * "When [trigger] (and [conditions]) show [action].sceneId."
@@ -115,6 +135,11 @@ enum class EventKey {
     AIRPLANE_OFF,
     /** A progress notification (download, delivery) reached the end. */
     PROGRESS_DONE,
+    /** Gestures, from the accelerometer (only listened to while a rule uses one). */
+    SHAKE_SIDEWAYS,
+    SHAKE_UP_DOWN,
+    FLIPPED_FACE_DOWN,
+    FLIPPED_FACE_UP,
 }
 
 @Serializable
@@ -181,7 +206,60 @@ data class RuleAction(
      * appears. Skipped when something more important interrupts.
      */
     val exitSceneId: String? = null,
-)
+    /** How the look leaves once its moment is over. AUTO = however the next look arrives. */
+    val exitTransition: Transition = Transition.AUTO,
+    /** Several looks taking turns instead of just [sceneId]. */
+    val shuffle: Shuffle? = null,
+    /** Other looks for particular apps or people; the first match wins over [sceneId]. */
+    val variants: List<LookVariant> = emptyList(),
+) {
+    /** Every look this action can show, main look first. */
+    val sceneIds: List<String> get() = (listOf(sceneId) + shuffle?.sceneIds.orEmpty() + variants.mapNotNull { it.sceneId } + listOfNotNull(enterSceneId, exitSceneId)).distinct()
+
+    /**
+     * Swaps scene ids; [swap] returns null for a look that is gone. Returns null when no main look is
+     * left. Optional parts that lose their look are dropped.
+     */
+    fun mapScenes(swap: (String) -> String?): RuleAction? {
+        val pool = shuffle?.let { s -> s.copy(sceneIds = s.sceneIds.mapNotNull(swap)) }?.takeIf { it.sceneIds.size > 1 }
+        return copy(
+            sceneId = swap(sceneId) ?: pool?.sceneIds?.first() ?: return null,
+            enterSceneId = enterSceneId?.let(swap), exitSceneId = exitSceneId?.let(swap), shuffle = pool,
+            variants = variants.mapNotNull { v -> if (v.sceneId == null) v else swap(v.sceneId)?.let { v.copy(sceneId = it) } },
+        )
+    }
+}
+
+/**
+ * Looks that take turns. Order is shuffled, but every look gets its turn before any repeats, and
+ * the same one never comes up twice in a row (see `LookPicker`).
+ */
+@Serializable
+data class Shuffle(
+    val sceneIds: List<String>,
+    /** How long one look stays, in minutes of local time. 0 = a new one each time the moment starts. */
+    val everyMinutes: Int = DAILY,
+) {
+    companion object {
+        const val EVERY_TIME = 0
+        const val HOURLY = 60
+        const val DAILY = 1_440
+        const val WEEKLY = 10_080
+    }
+}
+
+/** "For WhatsApp, show Envelope." [sceneId] null = show nothing for this app or person. */
+@Serializable
+data class LookVariant(
+    val match: Match,
+    /** Package name, or the person's name as the phone shows it. */
+    val value: String,
+    val label: String,
+    val sceneId: String?,
+) {
+    @Serializable
+    enum class Match { APP, PERSON }
+}
 
 @Serializable
 enum class DisplayMode {
@@ -236,4 +314,46 @@ enum class Transition {
     IRIS,
     /** The old look slides up and away as the new one rises in. */
     PUSH_UP,
+    /** Every lit LED flies outwards while the new picture's LEDs fly in. */
+    STARDUST,
+    /** The new look spirals out of the centre. */
+    VORTEX,
+    /** Opens from the middle row to the top and bottom. */
+    SHUTTER,
+    /** A ragged, glowing front burns outwards. */
+    PLASMA,
+    /** The old look streams off the top as the new one rises in, LED by LED. */
+    RECHARGE,
+    /** Odd and even rows slide in from opposite sides. */
+    SPLIT,
+    /** Opens from the middle column to both sides. */
+    CURTAIN,
+    /** Rows jitter sideways and swap over one at a time. */
+    GLITCH,
+    /** A lightning bolt strikes, the matrix flashes, and the new look is left glowing. */
+    ZAP,
+    /** Corner to corner. */
+    DIAGONAL,
+    /** Four slats open together. */
+    BLINDS,
+    CHECKER,
+    /** A wave runs outwards with echoes behind it. */
+    RIPPLE,
+    /** Spokes shoot out and fill in. */
+    STARBURST,
+    PUSH_DOWN, PUSH_LEFT, PUSH_RIGHT,
+    /** The old look rushes past; the new one grows out of the centre. */
+    ZOOM,
+    /** Turns over like a coin. */
+    FLIP,
+    /** The old look drips away. */
+    MELT,
+    /** The new look falls in, drop by drop. */
+    RAINFALL,
+    /** Opens along a jumping waveform. */
+    WAVEFORM,
+    PIXELATE,
+    /** The new look drops in and bounces. */
+    BOUNCE,
+    FLASH,
 }

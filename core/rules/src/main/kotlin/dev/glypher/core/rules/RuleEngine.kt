@@ -5,6 +5,9 @@ import dev.glypher.core.model.Always
 import dev.glypher.core.model.AnyOf
 import dev.glypher.core.model.AttributeEquals
 import dev.glypher.core.model.BatteryBetween
+import dev.glypher.core.model.ContextKey
+import dev.glypher.core.model.LookVariant
+import dev.glypher.core.model.Shuffle
 import dev.glypher.core.model.Condition
 import dev.glypher.core.model.ContextIs
 import dev.glypher.core.model.DaysOfWeek
@@ -42,6 +45,8 @@ data class Activation(
     val expiresAt: Long?,
     val dismissKey: String?,
     val event: ContextEvent?,
+    /** The look chosen when it started; it doesn't change half way. */
+    val sceneId: String? = null,
 )
 
 /** Everything the engine remembers between evaluations. Immutable; each evaluation returns a new one. */
@@ -52,6 +57,10 @@ data class EngineState(
     /** Rules currently displayed and since when; drives minDisplay and animation continuity. */
     val shownSince: Map<String, Long> = emptyMap(),
     val idleSince: Long? = null,
+    /** Rules (and the idle scene) that were active last time; tells a new start from one that goes on. */
+    val active: Set<String> = emptySet(),
+    /** How often each has started; picks the next look for "a new one every time". */
+    val starts: Map<String, Long> = emptyMap(),
 )
 
 enum class RuleStatus { SHOWING, ACTIVE_HIDDEN, INACTIVE, CONDITIONS_FALSE, COOLDOWN, DISABLED }
@@ -86,10 +95,14 @@ class RuleEngine(
         dismissedKeys: Set<String>,
         previous: EngineState,
         now: Long,
+        /** Local time in minutes since 1970, for looks that change by the hour or day. */
+        localMinute: Long = 0,
     ): Evaluation {
         val activations = previous.activations.toMutableMap()
         val lastEndedAt = previous.lastEndedAt.toMutableMap()
         val trace = ArrayList<RuleTrace>(profile.rules.size)
+        val starts = previous.starts.toMutableMap()
+        fun started(key: String) { if (key !in previous.active) starts[key] = (starts[key] ?: -1) + 1 }
 
         // 1. Expire or dismiss existing activations.
         activations.values.toList().forEach { a ->
@@ -102,7 +115,7 @@ class RuleEngine(
         activations.keys.retainAll(ruleIds)
 
         // 2. Determine which rules are active, in priority order.
-        data class Candidate(val rule: Rule, val since: Long)
+        data class Candidate(val rule: Rule, val since: Long, val sceneId: String)
         val candidates = ArrayList<Candidate>()
 
         for (rule in profile.rules) {
@@ -116,31 +129,39 @@ class RuleEngine(
                     val conditionsOk = conditionsHold(rule.conditions, snapshot, event = null)
                     val shownAt = previous.shownSince[rule.id]
                     val held = shownAt != null && now < shownAt + rule.action.minDisplayMs
+                    val choice = if (contextOk && conditionsOk || held) variantFor(rule, snapshot, null) else null
+                    val look = { started(rule.id); choice?.sceneId ?: lookOf(rule, starts, localMinute) }
                     when {
-                        contextOk && conditionsOk -> candidates += Candidate(rule, shownAt ?: now)
-                        held -> candidates += Candidate(rule, shownAt)
+                        choice != null && choice.sceneId == null -> trace += RuleTrace(rule.id, RuleStatus.CONDITIONS_FALSE, "Set to show nothing for ${choice.label}")
+                        contextOk && conditionsOk -> candidates += Candidate(rule, shownAt ?: now, look())
+                        held -> candidates += Candidate(rule, shownAt, look())
                         !contextOk -> trace += RuleTrace(rule.id, RuleStatus.INACTIVE, "${trigger.context} is not active")
                         else -> trace += RuleTrace(rule.id, RuleStatus.CONDITIONS_FALSE, "Conditions not met")
                     }
                 }
                 is OnEvent -> {
-                    val matching = newEvents.filter { it.key == trigger.event && conditionsHold(rule.conditions, snapshot, it) }
+                    val matching = newEvents.filter { e ->
+                        e.key == trigger.event && conditionsHold(rule.conditions, snapshot, e) && variantFor(rule, snapshot, e).let { it == null || it.sceneId != null }
+                    }
                     val existing = activations[rule.id]
                     val coolingUntil = lastEndedAt[rule.id]?.plus(rule.action.cooldownMs)
                     val coolingDown = existing == null && coolingUntil != null && now < coolingUntil
                     if (matching.isNotEmpty() && !coolingDown) {
                         val event = matching.last()
+                        started(rule.id)
+                        val look = variantFor(rule, snapshot, event)?.sceneId ?: lookOf(rule, starts, localMinute)
                         activations[rule.id] = Activation(
                             ruleId = rule.id,
                             startedAt = existing?.startedAt ?: now,
-                            expiresAt = expiryFor(rule, now),
+                            expiresAt = expiryFor(rule, look, now),
                             dismissKey = event.dismissKey,
                             event = event,
+                            sceneId = look,
                         )
                     }
                     val activation = activations[rule.id]
                     when {
-                        activation != null -> candidates += Candidate(rule, activation.startedAt)
+                        activation != null -> candidates += Candidate(rule, activation.startedAt, activation.sceneId ?: rule.action.sceneId)
                         coolingDown -> trace += RuleTrace(rule.id, RuleStatus.COOLDOWN, "Cooling down until $coolingUntil")
                         else -> trace += RuleTrace(rule.id, RuleStatus.INACTIVE, "No ${trigger.event} event")
                     }
@@ -155,15 +176,16 @@ class RuleEngine(
             .filter { it.rule.action.mode == DisplayMode.OVERLAY }
         val shownOverlays = overlaysAboveBase.take(maxOverlays)
 
-        val idleSceneId = profile.idleSceneId
+        if (baseCandidate == null && profile.idleSceneId != null) started(Profile.IDLE_KEY)
+        val idleSceneId = profile.idleSceneId?.let { id -> pick(Profile.IDLE_KEY, profile.idleShuffle, starts, localMinute) ?: id }
         val idleSince = if (baseCandidate == null && idleSceneId != null) previous.idleSince ?: now else null
         val base = when {
-            baseCandidate != null -> Display(baseCandidate.rule.action.sceneId, baseCandidate.rule.id, baseCandidate.since)
+            baseCandidate != null -> Display(baseCandidate.sceneId, baseCandidate.rule.id, baseCandidate.since)
             idleSceneId != null && idleSince != null -> Display(idleSceneId, null, idleSince)
             else -> null
         }
         // Overlays are drawn bottom-to-top, so the highest priority goes last.
-        val overlays = shownOverlays.reversed().map { Display(it.rule.action.sceneId, it.rule.id, it.since) }
+        val overlays = shownOverlays.reversed().map { Display(it.sceneId, it.rule.id, it.since) }
 
         // 4. Bookkeeping: what is shown now, what stopped showing.
         val shownIds = buildSet {
@@ -191,16 +213,42 @@ class RuleEngine(
 
         return Evaluation(
             decision = Decision(base, overlays),
-            state = EngineState(activations, lastEndedAt, shownSince, idleSince),
+            state = EngineState(
+                activations, lastEndedAt, shownSince, idleSince,
+                // Idle "starts" when it comes back on screen; rules when their moment begins, shown or not.
+                active = candidates.mapTo(HashSet()) { it.rule.id }.also { if (idleSince != null) it += Profile.IDLE_KEY },
+                starts = starts.filterKeys { it in ruleIds || it == Profile.IDLE_KEY },
+            ),
             trace = trace,
         )
     }
 
-    private fun expiryFor(rule: Rule, now: Long): Long? = when (val d = rule.action.duration) {
+    private fun lookOf(rule: Rule, starts: Map<String, Long>, localMinute: Long) = pick(rule.id, rule.action.shuffle, starts, localMinute) ?: rule.action.sceneId
+
+    private fun pick(key: String, shuffle: Shuffle?, starts: Map<String, Long>, localMinute: Long): String? = shuffle?.let {
+        LookPicker.pick(key, it.sceneIds, if (it.everyMinutes <= 0) starts[key] ?: 0 else LookPicker.slotAt(localMinute, it.everyMinutes))
+    }
+
+    /** The app or person look that applies right now, if any. */
+    private fun variantFor(rule: Rule, snapshot: ContextSnapshot, event: ContextEvent?): LookVariant? {
+        if (rule.action.variants.isEmpty()) return null
+        val context = (rule.trigger as? WhileContext)?.context
+        val person = event?.attributes?.get(ContextEvent.PERSON) ?: snapshot.values["call.name"].takeIf { context == ContextKey.CALL_RINGING || context == ContextKey.CALL_ACTIVE }
+        val app = event?.sourcePackage ?: when (context) {
+            ContextKey.MEDIA_PLAYING -> snapshot.values["media.app"]
+            ContextKey.LIVE_PROGRESS -> snapshot.values["progress.app"]
+            else -> null
+        }
+        // People first: "Sam" is more specific than "WhatsApp".
+        return rule.action.variants.firstOrNull { it.match == LookVariant.Match.PERSON && person != null && it.value.trim().equals(person.trim(), ignoreCase = true) }
+            ?: rule.action.variants.firstOrNull { it.match == LookVariant.Match.APP && it.value == app }
+    }
+
+    private fun expiryFor(rule: Rule, sceneId: String, now: Long): Long? = when (val d = rule.action.duration) {
         DurationPolicy.WhileActive -> now + maxOf(defaultEventDurationMs, rule.action.minDisplayMs)
         is DurationPolicy.ForMillis -> now + maxOf(d.millis, rule.action.minDisplayMs)
         // An intro plays before the loops start, so the activation lasts that much longer.
-        is DurationPolicy.Loops -> now + (sceneCycleMs(rule.action.sceneId) ?: defaultEventDurationMs) * d.count.coerceIn(1, 1_000) +
+        is DurationPolicy.Loops -> now + (sceneCycleMs(sceneId) ?: defaultEventDurationMs) * d.count.coerceIn(1, 1_000) +
             (rule.action.enterSceneId?.let(sceneCycleMs) ?: 0L)
         DurationPolicy.UntilDismissed -> null
     }

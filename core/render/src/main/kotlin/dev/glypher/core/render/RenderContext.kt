@@ -15,6 +15,8 @@ data class RenderContext(
     val values: Map<String, String> = emptyMap(),
     val wallClockMs: Long = 0,
     val zone: ZoneId = ZoneId.systemDefault(),
+    /** 24-hour clocks; off turns every `H` in a time pattern into its 12-hour `h`. */
+    val hour24: Boolean = true,
 ) {
     val dateTime: ZonedDateTime get() = Instant.ofEpochMilli(wallClockMs).atZone(zone)
 }
@@ -48,7 +50,7 @@ object Templates {
 
     private fun formatTime(ctx: RenderContext, pattern: String): String =
         try {
-            ctx.dateTime.format(DateTimeFormatter.ofPattern(pattern))
+            ctx.dateTime.format(DateTimeFormatter.ofPattern(if (ctx.hour24) pattern else pattern.replace('H', 'h')))
         } catch (e: IllegalArgumentException) {
             ""
         }

@@ -208,7 +208,8 @@ class CallSource : ContextSource {
                 hub.setActive(ContextKey.CALL_ACTIVE, state == TelephonyManager.CALL_STATE_OFFHOOK)
                 if (state == TelephonyManager.CALL_STATE_OFFHOOK) answered = true
                 if (state == TelephonyManager.CALL_STATE_IDLE && last != TelephonyManager.CALL_STATE_IDLE) {
-                    hub.emitNow { ContextEvent(if (answered) EventKey.CALL_ENDED else EventKey.CALL_MISSED, it) }
+                    val who = hub.snapshot.value.values["call.name"]?.let { mapOf(ContextEvent.PERSON to it) }.orEmpty()
+                    hub.emitNow { ContextEvent(if (answered) EventKey.CALL_ENDED else EventKey.CALL_MISSED, it, attributes = who) }
                     hub.setValues(mapOf("call.name" to null))
                     answered = false
                 }

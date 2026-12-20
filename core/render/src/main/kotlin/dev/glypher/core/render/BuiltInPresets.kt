@@ -12,6 +12,7 @@ import dev.glypher.core.model.FrameData
 import dev.glypher.core.model.FramesSource
 import dev.glypher.core.model.GeneratorKind
 import dev.glypher.core.model.GeneratorSource
+import dev.glypher.core.model.Keyframe
 import dev.glypher.core.model.Layer
 import dev.glypher.core.model.OnEvent
 import dev.glypher.core.model.Profile
@@ -89,7 +90,7 @@ object BuiltInPresets {
         id = "builtin.charging", name = "Charging ring", category = SceneCategory.CHARGING,
         description = "The ring sweeps up to your level; the tip breathes",
         layers = listOf(
-            Layer("ring", "Ring", widget(WidgetKind.PROGRESS_RING, "value" to "{battery.level}", "dim" to "18", "sweep" to "true", "pulse" to "true")),
+            Layer("ring", "Ring", widget(WidgetKind.PROGRESS_RING, "value" to "{battery.level}", "dim" to "18", "sweep" to "true", "pulse" to "true"), opacity = 0.6f),
             Layer("pct", "Percent", widget(WidgetKind.BIG_VALUE, "value" to "{battery.level}")),
         ),
     )
@@ -103,11 +104,13 @@ object BuiltInPresets {
     )
     val chargingBolt = Scene(
         id = "builtin.charging.bolt", name = "Bolt", category = SceneCategory.CHARGING,
-        description = "A breathing lightning bolt inside a faint level ring",
+        description = "A lightning bolt that keeps turning into your battery level",
         layers = listOf(
             Layer("ring", "Ring", widget(WidgetKind.PROGRESS_RING, "value" to "{battery.level}", "dim" to "0", "sweep" to "true"), opacity = 0.35f),
-            Layer("bolt", "Bolt", FramesSource(breathing(BOLT, periodMs = 1800, min = 0.25))),
+            Layer("bolt", "Bolt", FramesSource(breathing(BOLT, periodMs = 1800, min = 0.0)), endMs = 1800),
+            Layer("pct", "Percent", widget(WidgetKind.BIG_VALUE, "value" to "{battery.level}"), startMs = 1800, keyframes = listOf(Keyframe(0, opacity = 0f), Keyframe(250, opacity = 1f), Keyframe(2100, opacity = 1f), Keyframe(2400, opacity = 0f))),
         ),
+        cycleMs = 4_200,
     )
     val chargingBubbles = Scene(
         id = "builtin.charging.bubbles", name = "Bubbles", category = SceneCategory.CHARGING,
@@ -115,12 +118,12 @@ object BuiltInPresets {
         layers = listOf(
             Layer("fill", "Level", widget(WidgetKind.LEVEL_FILL, "value" to "{battery.level}", "wave" to "true"), opacity = 0.22f),
             Layer("bubbles", "Bubbles", GeneratorSource(GeneratorKind.RISE, seed = 3, params = mapOf("count" to 8.0, "speed" to 3.5))),
-        ),
+        ) + CreativePresets.number("{battery.level}"),
     )
     val chargingDots = Scene(
         id = "builtin.charging.dots", name = "Dots", category = SceneCategory.CHARGING,
-        description = "One LED per percent, filling from the bottom",
-        layers = listOf(Layer("dots", "Dots", widget(WidgetKind.DOT_FILL, "value" to "{battery.level}"))),
+        description = "LEDs fill from the bottom behind the level",
+        layers = listOf(Layer("dots", "Dots", widget(WidgetKind.DOT_FILL, "value" to "{battery.level}"), opacity = 0.6f)) + CreativePresets.number("{battery.level}"),
     )
 
     // ---- incoming call ------------------------------------------------------------------------
@@ -270,7 +273,7 @@ object BuiltInPresets {
         id = "builtin.progress.ring", name = "Ring", category = SceneCategory.PROGRESS,
         description = "A ring around a big number",
         layers = listOf(
-            Layer("ring", "Ring", widget(WidgetKind.PROGRESS_RING, "value" to "{progress.percent}", "dim" to "18", "sweep" to "true", "pulse" to "true")),
+            Layer("ring", "Ring", widget(WidgetKind.PROGRESS_RING, "value" to "{progress.percent}", "dim" to "18", "sweep" to "true", "pulse" to "true"), opacity = 0.6f),
             Layer("pct", "Percent", widget(WidgetKind.BIG_VALUE, "value" to "{progress.percent}")),
         ),
     )
@@ -322,7 +325,7 @@ object BuiltInPresets {
         music, musicEq, musicVinyl, musicPulse, musicNote,
         progress, progressRing, progressBar, progressDots,
         notification, notificationFlash, notificationBell, notificationBurst, notificationChase,
-    ) + MorePresets.scenes
+    ).plus(MorePresets.scenes).plus(CreativePresets.scenes).plus(LayeredPresets.scenes).map(LayerParts::expand)
 
     val defaultProfile = Profile(
         id = "builtin.profile.default",
@@ -335,6 +338,7 @@ object BuiltInPresets {
             Rule("builtin.rule.camera", "Camera in use", WhileContext(ContextKey.CAMERA_IN_USE), RuleAction(camera.id, minDisplayMs = 1_000)),
             // One-shots: play once, take over briefly, then whatever was showing comes back.
             oneShot("missed", "Missed call", EventKey.CALL_MISSED, MorePresets.missedCall.id),
+            oneShot("call.ended", "Call ended", EventKey.CALL_ENDED, "builtin.ended.hangup", enabled = false),
             oneShot("bt.paired", "Bluetooth paired", EventKey.BLUETOOTH_PAIRED, MorePresets.btPaired.id),
             oneShot("bt.failed", "Bluetooth pairing failed", EventKey.BLUETOOTH_PAIR_FAILED, MorePresets.btFailed.id),
             oneShot("bt.connected", "Bluetooth connected", EventKey.BLUETOOTH_CONNECTED, MorePresets.btConnected.id, cooldownMs = 10_000),
@@ -346,12 +350,15 @@ object BuiltInPresets {
             oneShot("charger.out", "Charger disconnected", EventKey.CHARGER_DISCONNECTED, MorePresets.unplug.id),
             oneShot("battery.full", "Battery full", EventKey.BATTERY_FULL, MorePresets.batteryFull.id),
             oneShot("battery.low", "Battery low", EventKey.BATTERY_LOW, MorePresets.batteryLow.id),
-            oneShot("headphones.in", "Headphones connected", EventKey.HEADPHONES_CONNECTED, MorePresets.headphonesIn.id),
-            oneShot("headphones.out", "Headphones disconnected", EventKey.HEADPHONES_DISCONNECTED, MorePresets.headphonesOut.id),
+            oneShot("headphones.in", "Earphones connected", EventKey.HEADPHONES_CONNECTED, "builtin.earphones.in"),
+            oneShot("headphones.out", "Earphones disconnected", EventKey.HEADPHONES_DISCONNECTED, "builtin.earphones.out"),
             oneShot("download.done", "Download finished", EventKey.PROGRESS_DONE, MorePresets.downloadDone.id),
             oneShot("silent", "Silent mode on", EventKey.SILENT_ON, MorePresets.silent.id),
             oneShot("dnd", "Do Not Disturb on", EventKey.DND_ON, MorePresets.dnd.id),
             oneShot("airplane", "Airplane mode on", EventKey.AIRPLANE_ON, MorePresets.airplane.id),
+            oneShot("silent.off", "Ringer back on", EventKey.SILENT_OFF, "builtin.sound.on", enabled = false),
+            oneShot("dnd.off", "Do Not Disturb off", EventKey.DND_OFF, "builtin.dnd.off", enabled = false),
+            oneShot("airplane.off", "Airplane mode off", EventKey.AIRPLANE_OFF, "builtin.airplane.back", enabled = false),
             oneShot("unlocked", "Unlocked", EventKey.UNLOCKED, MorePresets.unlocked.id, enabled = false),
             Rule(
                 "builtin.rule.notification", "Notification ping", OnEvent(EventKey.NOTIFICATION),

@@ -162,4 +162,18 @@ class PresenterTest {
         r.step(idle, 6500, emptySet(), kind = Transition.CUT)
         assertEquals(Phase.ENTER, r.step(charging(7000), 7000, setOf("rule.charging"), kind = Transition.CUT).status.phase)
     }
+
+    @Test
+    fun `a hand-over chosen for one pair beats the rule and the default, in that direction only`() {
+        val r = run()
+        val toCall = call(1000).copy(transition = Transition.IRIS, arrivals = mapOf("idle" to Transition.ZAP))
+        r.step(idle, 0, kind = Transition.CUT)
+        val there = r.step(toCall, 1000, setOf("rule.call"), kind = Transition.FADE)
+        assertEquals(Transition.ZAP, there.status.transition)
+        assertEquals("idle", there.status.fromKey)
+        assertEquals("rule.call", there.status.key)
+        r.step(toCall, 2000, setOf("rule.call"), kind = Transition.FADE)
+        assertNull(r.step(toCall, 2001, setOf("rule.call"), kind = Transition.FADE).status.fromKey)
+        assertEquals(Transition.FADE, r.step(idle, 3000, kind = Transition.FADE).status.transition)
+    }
 }

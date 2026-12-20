@@ -5,17 +5,14 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,7 +21,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +37,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +49,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,7 +60,7 @@ import androidx.compose.ui.unit.dp
 import dev.glypher.app.ui.theme.GlypherColors
 
 // ---------------------------------------------------------------------------------------------
-// Page scaffold: back arrow top-left, actions top-right, big NType82 title, then content.
+// Persistent title and actions with an optional preview above the scrolling controls.
 // Mirrors Nothing's Glyph app and toy picker screens.
 // ---------------------------------------------------------------------------------------------
 
@@ -69,29 +70,42 @@ fun Page(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
+    pinned: (@Composable () -> Unit)? = null,
+    /** Which tab is showing: each one scrolls on its own and opens at the top. */
+    section: Any? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    LazyColumn(
-        modifier.fillMaxSize().background(GlypherColors.Black),
-        contentPadding = PaddingValues(bottom = 40.dp),
-    ) {
-        item(key = "page-header") {
-            Row(
-                Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onBack != null) IconTap("Back", onBack) { BackIcon() }
-                Spacer(Modifier.weight(1f))
-                actions()
+    Column(modifier.fillMaxSize().background(GlypherColors.Black)) {
+        PageHeader(title, onBack, actions)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val pin = maxHeight >= 540.dp
+            Column {
+                if (pin) pinned?.invoke()
+                key(section) {
+                    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 36.dp)) {
+                        if (!pin && pinned != null) item("compact-preview") { pinned() }
+                        content()
+                    }
+                }
             }
-            Text(
-                title,
-                style = MaterialTheme.typography.displaySmall,
-                color = GlypherColors.White,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 28.dp),
-            )
         }
-        content()
+    }
+}
+
+@Composable
+fun PageHeader(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = if (onBack == null) 22.dp else 4.dp, end = 16.dp)
+            .heightIn(min = if (onBack == null) 86.dp else 68.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) IconTap("Back", onBack) { BackIcon() }
+        Text(
+            title, Modifier.weight(1f).padding(end = 8.dp),
+            style = if (onBack == null) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall,
+            color = GlypherColors.White,
+        )
+        actions()
     }
 }
 
@@ -99,16 +113,12 @@ fun Page(
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
+        text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
         color = GlypherColors.Muted,
-        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp),
+        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp),
     )
 }
-
-/** Kept for screens not yet moved to [SectionHeader]. */
-@Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier) = SectionHeader(text, modifier)
 
 // ---------------------------------------------------------------------------------------------
 // Grouped lists: items share one rounded block with hairline gaps (big outer corners, small inner).
@@ -183,7 +193,7 @@ fun RowSurface(
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.press(shape, GlypherColors.Card, onClick = onClick) else Modifier.clip(shape).background(GlypherColors.Card))
             .heightIn(min = minHeight)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -226,8 +236,8 @@ fun NavRow(shape: Shape, title: String, subtitle: String? = null, trailing: Stri
 
 /** Toy-picker style row: round preview, name and description, radio on the right. */
 @Composable
-fun RadioRow(shape: Shape, title: String, subtitle: String?, selected: Boolean, leading: @Composable () -> Unit, onClick: () -> Unit) {
-    RowSurface(shape, onClick = onClick, minHeight = 112.dp, modifier = Modifier.semantics { contentDescription = title }) {
+fun RadioRow(shape: Shape, title: String, subtitle: String?, selected: Boolean, leading: @Composable () -> Unit, onDelete: (() -> Unit)? = null, multi: Boolean = false, onClick: () -> Unit) {
+    RowSurface(shape, onClick = onClick, minHeight = 90.dp, modifier = Modifier.semantics { contentDescription = title }) {
         leading()
         Spacer(Modifier.width(20.dp))
         Column(Modifier.weight(1f)) {
@@ -237,7 +247,11 @@ fun RadioRow(shape: Shape, title: String, subtitle: String?, selected: Boolean, 
             }
         }
         Spacer(Modifier.width(12.dp))
-        RadioButton(
+        if (onDelete != null) IconTap("Delete $title", onDelete) { TrashIcon() }
+        if (multi) androidx.compose.material3.Checkbox(
+            selected, { onClick() },
+            colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = GlypherColors.White, checkmarkColor = GlypherColors.Black, uncheckedColor = GlypherColors.Muted),
+        ) else RadioButton(
             selected = selected,
             onClick = onClick,
             colors = RadioButtonDefaults.colors(selectedColor = GlypherColors.White, unselectedColor = GlypherColors.Muted),
@@ -257,49 +271,6 @@ fun MomentRow(shape: Shape, title: String, subtitle: String, checked: Boolean, o
         }
         Spacer(Modifier.width(12.dp))
         NothingSwitch(checked, onCheckedChange)
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Tiles: the 2-column cards on the Glyph app's main page.
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-fun Tile(
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-    checked: Boolean? = null,
-    onCheckedChange: ((Boolean) -> Unit)? = null,
-    icon: @Composable () -> Unit,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier
-            .press(RoundedCornerShape(OUTER), GlypherColors.Card, onClick = onClick)
-            .heightIn(min = 168.dp)
-            .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 20.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Box(Modifier.weight(1f)) { icon() }
-            if (checked != null && onCheckedChange != null) NothingSwitch(checked, onCheckedChange)
-        }
-        Spacer(Modifier.weight(1f).heightIn(min = 18.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, color = GlypherColors.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** Lays out tiles two per row. */
-@Composable
-fun TileGrid(count: Int, tile: @Composable (index: Int, modifier: Modifier) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        (0 until count).chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { i -> tile(i, Modifier.weight(1f)) }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
     }
 }
 
@@ -331,11 +302,11 @@ fun NothingSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolea
 
 /** Pill button. Primary is white on black text; secondary is a charcoal pill. */
 @Composable
-fun Pill(text: String, modifier: Modifier = Modifier, primary: Boolean = false, selected: Boolean = primary, onClick: () -> Unit) {
+fun Pill(text: String, modifier: Modifier = Modifier, primary: Boolean = false, selected: Boolean = primary, fill: Color = GlypherColors.Card, onClick: () -> Unit) {
     Box(
         modifier
-            .press(CircleShape, if (selected) GlypherColors.White else GlypherColors.Card, if (selected) Color(0xFFDADADA) else GlypherColors.CardPressed, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+            .press(CircleShape, if (selected) GlypherColors.White else fill, if (selected) Color(0xFFDADADA) else GlypherColors.CardPressed, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = if (selected) GlypherColors.Black else GlypherColors.White)
@@ -385,32 +356,25 @@ fun BackIcon() = LineIcon { s ->
 }
 
 @Composable
+fun TrashIcon(color: Color = GlypherColors.Muted) = LineIcon(20.dp) { s ->
+    val w = size.width
+    fun seg(x: Float, y: Float, a: Float, b: Float) = drawLine(color, Offset(w * x, w * y), Offset(w * a, w * b), s.width, StrokeCap.Round)
+    seg(0.14f, 0.25f, 0.86f, 0.25f); seg(0.4f, 0.1f, 0.6f, 0.1f)
+    seg(0.24f, 0.25f, 0.3f, 0.9f); seg(0.76f, 0.25f, 0.7f, 0.9f); seg(0.3f, 0.9f, 0.7f, 0.9f)
+    seg(0.42f, 0.42f, 0.43f, 0.72f); seg(0.58f, 0.42f, 0.57f, 0.72f)
+}
+
+/** Six dots: hold and drag. */
+@Composable
+fun GripIcon(color: Color = GlypherColors.Muted) = LineIcon(22.dp) { s ->
+    for (x in listOf(0.36f, 0.64f)) for (y in listOf(0.22f, 0.5f, 0.78f)) drawCircle(color, s.width * 0.9f, Offset(size.width * x, size.width * y))
+}
+
+@Composable
 fun ChevronIcon(color: Color = GlypherColors.Muted) = LineIcon(20.dp) { s ->
     val w = size.width
     drawLine(color, Offset(w * 0.35f, w * 0.18f), Offset(w * 0.68f, w * 0.5f), s.width, StrokeCap.Round)
     drawLine(color, Offset(w * 0.68f, w * 0.5f), Offset(w * 0.35f, w * 0.82f), s.width, StrokeCap.Round)
-}
-
-@Composable
-fun GearIcon() = LineIcon(28.dp) { s ->
-    val c = Offset(size.width / 2, size.height / 2)
-    val r = size.width * 0.3f
-    drawCircle(GlypherColors.White, r, c, style = s)
-    drawCircle(GlypherColors.White, size.width * 0.1f, c, style = s)
-    for (k in 0 until 8) {
-        val a = Math.PI * k / 4
-        val from = Offset(c.x + (r * kotlin.math.cos(a)).toFloat(), c.y + (r * kotlin.math.sin(a)).toFloat())
-        val to = Offset(c.x + (r * 1.42f * kotlin.math.cos(a)).toFloat(), c.y + (r * 1.42f * kotlin.math.sin(a)).toFloat())
-        drawLine(GlypherColors.White, from, to, s.width * 1.3f, StrokeCap.Round)
-    }
-}
-
-@Composable
-fun InfoIcon() = LineIcon(28.dp, GlypherColors.Muted) { s ->
-    val c = Offset(size.width / 2, size.height / 2)
-    drawCircle(GlypherColors.Muted, size.width * 0.42f, c, style = s)
-    drawLine(GlypherColors.Muted, Offset(c.x, c.y - size.width * 0.02f), Offset(c.x, c.y + size.width * 0.2f), s.width, StrokeCap.Round)
-    drawCircle(GlypherColors.Muted, s.width * 0.7f, Offset(c.x, c.y - size.width * 0.17f))
 }
 
 @Composable
@@ -421,4 +385,32 @@ fun ArrowIcon(up: Boolean, enabled: Boolean) = LineIcon(20.dp) { s ->
     val baseY = if (up) w * 0.6f else w * 0.4f
     drawLine(col, Offset(w * 0.2f, baseY), Offset(w * 0.5f, tipY), s.width, StrokeCap.Round)
     drawLine(col, Offset(w * 0.8f, baseY), Offset(w * 0.5f, tipY), s.width, StrokeCap.Round)
+}
+
+/** A curved arrow back or forward. */
+@Composable
+fun UndoIcon(enabled: Boolean, back: Boolean) = LineIcon(22.dp) { s ->
+    val w = size.width
+    val col = if (enabled) GlypherColors.White else Color(0xFF4A4A4A)
+    fun x(v: Float) = if (back) w * v else w * (1 - v)
+    drawLine(col, Offset(x(0.12f), w * 0.36f), Offset(x(0.62f), w * 0.36f), s.width, StrokeCap.Round)
+    drawLine(col, Offset(x(0.12f), w * 0.36f), Offset(x(0.34f), w * 0.15f), s.width, StrokeCap.Round)
+    drawLine(col, Offset(x(0.12f), w * 0.36f), Offset(x(0.34f), w * 0.57f), s.width, StrokeCap.Round)
+    val box = androidx.compose.ui.geometry.Rect(Offset(x(0.62f), w * 0.6f), w * 0.24f)
+    drawArc(col, -90f, if (back) 180f else -180f, false, box.topLeft, box.size, style = s)
+    drawLine(col, Offset(x(0.62f), w * 0.84f), Offset(x(0.36f), w * 0.84f), s.width, StrokeCap.Round)
+}
+
+@Composable
+fun EyeIcon(open: Boolean) = LineIcon(22.dp) { s ->
+    val w = size.width
+    val col = if (open) GlypherColors.White else GlypherColors.Faint
+    val path = androidx.compose.ui.graphics.Path().apply {
+        moveTo(w * 0.06f, w * 0.5f)
+        quadraticTo(w * 0.5f, w * 0.05f, w * 0.94f, w * 0.5f)
+        quadraticTo(w * 0.5f, w * 0.95f, w * 0.06f, w * 0.5f)
+    }
+    drawPath(path, col, style = s)
+    drawCircle(col, w * 0.13f)
+    if (!open) drawLine(col, Offset(w * 0.15f, w * 0.88f), Offset(w * 0.85f, w * 0.12f), s.width, StrokeCap.Round)
 }

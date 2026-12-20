@@ -84,19 +84,54 @@ class TextRenderer {
             return
         }
         val period = width + source.gap.coerceAtLeast(1)
-        val shift = floor(t * source.speed.coerceAtLeast(0.1f) / 1000.0).toLong()
-        val x0 = MatrixSpec.SIZE - Math.floorMod(shift, period.toLong()).toInt()
-        font.draw(out, text, x0, source.y, value)
-        font.draw(out, text, x0 - period, source.y, value)
-        font.draw(out, text, x0 + period, source.y, value)
+        val pos = scrolled(source, t, period)
+        val shift = floor(pos).toInt()
+        val part = pos - shift
+        if (!source.smooth || part < 0.04) {
+            at(out, font, text, MatrixSpec.SIZE - shift, period, source.y, value)
+            return
+        }
+        // Between two LEDs: share the light between both positions.
+        val near = MutableFrame()
+        val far = MutableFrame()
+        at(near, font, text, MatrixSpec.SIZE - shift, period, source.y, value)
+        at(far, font, text, MatrixSpec.SIZE - shift - 1, period, source.y, value)
+        for (y in 0 until MatrixSpec.SIZE) for (x in 0 until MatrixSpec.SIZE) {
+            val v = near[x, y] * (1 - part) + far[x, y] * part
+            if (v > 0) out[x, y] = v.roundToInt()
+        }
+    }
+
+    private fun at(out: MutableFrame, font: PixelFont, text: String, x0: Int, period: Int, y: Int, v: Int) {
+        for (k in -1..1) font.draw(out, text, x0 + k * period, y, v)
+    }
+
+    /** Pixels scrolled into the current round, including the pause at the left edge. */
+    private fun scrolled(source: TextSource, t: Long, period: Int): Double {
+        val speed = source.speed.let { if (it.isNaN()) 10f else it }.coerceIn(0.1f, 1_000f) / 1000.0
+        val hold = source.holdMs.coerceIn(0, 60_000)
+        if (hold == 0) return Math.floorMod(floor(t * speed).toLong(), period.toLong()) + (t * speed).let { it - floor(it) }
+        val align = minOf(MatrixSpec.SIZE, period - 1)
+        val before = align / speed
+        val round = period / speed + hold
+        val at = (t.toDouble() % round + round) % round
+        return when {
+            at < before -> at * speed
+            at < before + hold -> align.toDouble()
+            else -> ((at - hold) * speed).coerceAtMost(period - 0.001)
+        }
     }
 
     fun nextChangeAt(source: TextSource, t: Long, ctx: RenderContext): Long? {
         val font = PixelFont.byId(source.font)
         val width = font.measure(Templates.resolve(source.template, ctx))
         val marquee = source.mode == TextMode.MARQUEE || (source.mode == TextMode.AUTO && width > MatrixSpec.SIZE)
-        val step = (1000.0 / source.speed.coerceAtLeast(0.1f)).toLong().coerceAtLeast(1)
-        val scroll = if (marquee) (t / step + 1) * step else null
+        val step = (1000.0 / source.speed.let { if (it.isNaN()) 10f else it }.coerceAtLeast(0.1f)).toLong().coerceAtLeast(1)
+        val scroll = when {
+            !marquee -> null
+            source.smooth || source.holdMs > 0 -> t + WidgetRenderer.FRAME_MS
+            else -> (Math.floorDiv(t, step) + 1) * step
+        }
         val clock = if (Templates.usesTime(source.template)) t + msToNextSecond(ctx.wallClockMs) else null
         return listOfNotNull(scroll, clock).minOrNull()
     }
@@ -109,7 +144,11 @@ class WidgetRenderer {
             WidgetKind.CLOCK_STACKED -> stackedClock(p, ctx, out)
             WidgetKind.CLOCK_ANALOG -> analogClock(p, ctx, out)
             WidgetKind.CLOCK_HOUR_RING -> hourRingClock(p, ctx, out)
-            WidgetKind.TIMER -> timer(t, out)
+            WidgetKind.TIMER -> timer(p, t, out)
+            WidgetKind.ROLLING -> rolling(p, ctx, out)
+            WidgetKind.CLOCK_ARCS -> arcs(p, ctx, out)
+            WidgetKind.CLOCK_ORBIT -> orbits(p, ctx, out)
+            WidgetKind.CLOCK_BINARY -> binary(ctx, out)
             WidgetKind.PROGRESS_RING -> progressRing(p, t, ctx, out)
             WidgetKind.LEVEL_FILL -> levelFill(p, t, ctx, out)
             WidgetKind.BIG_VALUE -> bigValue(p, ctx, out)
@@ -151,7 +190,22 @@ class WidgetRenderer {
                 listOfNotNull(minute, extra).min()
             }
             WidgetKind.CLOCK_ANALOG ->
-                if (p["seconds"] == "false") t + (MINUTE_MS - msIntoMinute(wall)) else t + msToNextSecond(wall)
+                when (p["seconds"]) {
+                    "false" -> t + (MINUTE_MS - msIntoMinute(wall))
+                    "sweep" -> t + 2 * FRAME_MS
+                    else -> t + msToNextSecond(wall)
+                }
+            WidgetKind.CLOCK_ARCS, WidgetKind.CLOCK_ORBIT, WidgetKind.CLOCK_BINARY -> t + msToNextSecond(wall)
+            WidgetKind.ROLLING -> {
+                val spin = spinEvery(p)
+                val template = p["value"].orEmpty()
+                val busy = Templates.usesTime(template) && Math.floorMod(wall, 1000L) < ROLL_MS
+                when {
+                    busy || (spin != null && Math.floorMod(wall, spin) < SPIN_MS) -> t + FRAME_MS
+                    Templates.usesTime(template) || spin != null -> t + msToNextSecond(wall)
+                    else -> null
+                }
+            }
             WidgetKind.CLOCK_HOUR_RING -> t + msToNextHalfSecond(wall)
             WidgetKind.TIMER -> if (t % 1000 < ROLL_MS) t + FRAME_MS else (t / 1000 + 1) * 1000
             WidgetKind.PROGRESS_RING -> when {
@@ -169,7 +223,9 @@ class WidgetRenderer {
 
     private fun stackedClock(p: Map<String, String>, ctx: RenderContext, out: MutableFrame) {
         val dt = ctx.dateTime
-        val h24 = p["format24"]?.toBooleanStrictOrNull() ?: true
+        val h24 = p["format24"]?.toBooleanStrictOrNull() ?: ctx.hour24
+        val part = p["part"]
+        val style = p["transition"]
         val v = p["brightness"]?.toIntOrNull() ?: 255
         val inMinute = msIntoMinute(ctx.wallClockMs)
         val rolling = p["transition"] != "none" && inMinute < ROLL_MS
@@ -177,8 +233,9 @@ class WidgetRenderer {
         val progress = if (rolling) ease(inMinute / ROLL_MS.toDouble()) else null
         val font = PixelFont.byId(p["font"] ?: "4x5")
         val x = (MatrixSpec.SIZE - font.measure("00")) / 2
-        drawDigits(out, hourText(before.hour, h24), hourText(dt.hour, h24), x, 1, progress, v, font)
-        drawDigits(out, "%02d".format(before.minute), "%02d".format(dt.minute), x, 7, progress, v, font)
+        if (part == null || part == "hours") drawDigits(out, hourText(before.hour, h24), hourText(dt.hour, h24), x, 1, progress, v, font, style)
+        if (part == null || part == "minutes") drawDigits(out, "%02d".format(before.minute), "%02d".format(dt.minute), x, 7, progress, v, font, style)
+        if (part != null && part != "seconds") return
         when (p["seconds"]) {
             "blink" -> if (Math.floorMod(ctx.wallClockMs, 1000L) < 500) out[6, 6] = v
             "ring" -> {
@@ -194,28 +251,145 @@ class WidgetRenderer {
 
     private fun analogClock(p: Map<String, String>, ctx: RenderContext, out: MutableFrame) {
         val dt = ctx.dateTime
+        val part = p["part"]
+        fun shows(name: String) = part == null || part == name
         // Hour ticks: dim marks on the ring, 12/3/6/9 a little brighter.
-        for (h in 0 until 12) {
-            val (x, y) = ringCellAt(h / 12.0)
-            out.plotMax(x, y, if (h % 3 == 0) 90 else 40)
+        if (shows("ticks")) when (p["ticks"]) {
+            "none" -> Unit
+            "60" -> for (i in MatrixSpec.ringIndices) out[i % MatrixSpec.SIZE, i / MatrixSpec.SIZE] = 45
+            else -> for (h in 0 until 12) {
+                if (p["ticks"] == "4" && h % 3 != 0) continue
+                val (x, y) = ringCellAt(h / 12.0)
+                out.plotMax(x, y, if (h % 3 == 0) 90 else 40)
+            }
         }
         val minutes = dt.minute + dt.second / 60.0
         val hours = (dt.hour % 12) + minutes / 60.0
-        hand(out, hours / 12.0, 3.4, 170)
-        hand(out, minutes / 60.0, 5.6, 255)
-        if (p["seconds"] != "false") {
-            val (x, y) = ringCellAt(dt.second / 60.0)
-            out[x, y] = 255
+        when (p["hands"]) {
+            "dots" -> {
+                if (shows("hour")) blob(out, hours / 12.0, 3.0, 190)
+                if (shows("minute")) blob(out, minutes / 60.0, 5.0, 255)
+            }
+            "sector" -> for (i in MatrixSpec.ledIndices) {
+                val x = i % MatrixSpec.SIZE
+                val y = i / MatrixSpec.SIZE
+                val r = kotlin.math.hypot(x - 6.0, y - 6.0)
+                val turn = MatrixSpec.clockwiseAngle(x, y) / (2 * PI)
+                if (shows("minute") && r in 3.4..5.5 && turn < minutes / 60.0) out.plotMax(x, y, 110)
+                if (shows("hour") && r < 3.4 && turn < hours / 12.0) out.plotMax(x, y, 255)
+            }
+            else -> {
+                if (shows("hour")) hand(out, hours / 12.0, 3.4, 170)
+                if (shows("minute")) hand(out, minutes / 60.0, 5.6, 255)
+            }
         }
-        out[6, 6] = 255
+        if (shows("seconds")) when (p["seconds"]) {
+            "false" -> Unit
+            "hand" -> hand(out, dt.second / 60.0, 5.9, 90)
+            "sweep" -> hand(out, (dt.second + dt.nano / 1e9) / 60.0, 5.9, 90)
+            else -> ringCellAt(dt.second / 60.0).let { (x, y) -> out[x, y] = 255 }
+        }
+        if (shows("hub") && p["hands"] != "sector") out[6, 6] = 255
+    }
+
+    /** A 2-LED-wide soft dot on an orbit. */
+    private fun blob(out: MutableFrame, turn: Double, radius: Double, v: Int) {
+        val cx = 6 + sin(2 * PI * turn) * radius
+        val cy = 6 - cos(2 * PI * turn) * radius
+        for (i in MatrixSpec.ledIndices) {
+            val d = kotlin.math.hypot(i % MatrixSpec.SIZE - cx, i / MatrixSpec.SIZE - cy)
+            if (d < 1.75) out.plotMax(i % MatrixSpec.SIZE, i / MatrixSpec.SIZE, (v * (1.75 - d).coerceAtMost(1.0)).toInt())
+        }
+    }
+
+    /** Minutes as the outer arc, hours as a thick inner one, seconds as a dot between them. */
+    private fun arcs(p: Map<String, String>, ctx: RenderContext, out: MutableFrame) {
+        val dt = ctx.dateTime
+        val part = p["part"]
+        val minutes = (dt.minute + dt.second / 60.0) / 60
+        val hours = ((dt.hour % 12) + minutes) / 12
+        for (i in MatrixSpec.ledIndices) {
+            val x = i % MatrixSpec.SIZE
+            val y = i / MatrixSpec.SIZE
+            val r = kotlin.math.hypot(x - 6.0, y - 6.0)
+            val turn = MatrixSpec.clockwiseAngle(x, y) / (2 * PI)
+            if ((part == null || part == "minute") && r > 5.5) out.plotMax(x, y, if (turn <= minutes) 255 else 22)
+            if ((part == null || part == "hour") && r in 2.4..4.1) out.plotMax(x, y, if (turn <= hours) 200 else 16)
+        }
+        if (p["seconds"] != "false" && (part == null || part == "seconds") && dt.second % 2 == 0) out[6, 6] = 255
+    }
+
+    private fun orbits(p: Map<String, String>, ctx: RenderContext, out: MutableFrame) {
+        val dt = ctx.dateTime
+        val part = p["part"]
+        val minutes = (dt.minute + dt.second / 60.0) / 60
+        if (part == null || part == "paths") for (i in MatrixSpec.ledIndices) {
+            val r = kotlin.math.hypot(i % MatrixSpec.SIZE - 6.0, i / MatrixSpec.SIZE - 6.0)
+            if (abs(r - 2.9) < 0.5 || abs(r - 5.1) < 0.5) out.plotMax(i % MatrixSpec.SIZE, i / MatrixSpec.SIZE, 20)
+        }
+        if (part == null || part == "sun") for ((x, y) in listOf(6 to 6, 5 to 6, 7 to 6, 6 to 5, 6 to 7)) out.plotMax(x, y, if (x == 6 && y == 6) 255 else 110)
+        if (part == null || part == "hour") blob(out, ((dt.hour % 12) + minutes) / 12, 2.9, 230)
+        if (part == null || part == "minute") blob(out, minutes, 5.1, 255)
+        if (p["seconds"] != "false" && (part == null || part == "seconds")) ringCellAt(dt.second / 60.0).let { (x, y) -> out.plotMax(x, y, 150) }
+    }
+
+    /** One column per digit of HHMM, least significant bit at the bottom. */
+    private fun binary(ctx: RenderContext, out: MutableFrame) {
+        val dt = ctx.dateTime
+        val hour = if (ctx.hour24) dt.hour else (dt.hour % 12).let { if (it == 0) 12 else it }
+        listOf(hour / 10, hour % 10, dt.minute / 10, dt.minute % 10).forEachIndexed { c, digit ->
+            val x = 1 + c * 3
+            for (bit in 0..3) {
+                val y = 9 - bit * 2
+                val v = if (digit shr bit and 1 == 1) 255 else 28
+                out[x, y] = v
+                out[x + 1, y] = v
+            }
+        }
+    }
+
+    private fun spinEvery(p: Map<String, String>): Long? = p["spin"]?.toLongOrNull()?.takeIf { it > 0 }?.coerceIn(2_000L, 3_600_000L)
+
+    private fun rolling(p: Map<String, String>, ctx: RenderContext, out: MutableFrame) {
+        val template = p["value"] ?: "{time:HH}"
+        val font = PixelFont.byId(p["font"] ?: "4x5")
+        val text = Templates.resolve(template, ctx).trim().take(12)
+        if (text.isEmpty()) return
+        val into = Math.floorMod(ctx.wallClockMs, 1000L)
+        val before = if (into < ROLL_MS && Templates.usesTime(template)) {
+            Templates.resolve(template, ctx.copy(wallClockMs = ctx.wallClockMs - into - 1)).trim().take(12)
+        } else text
+        val x = p["x"]?.toIntOrNull()?.coerceIn(-40, 40) ?: ((MatrixSpec.SIZE - font.measure(text)) / 2)
+        val y = p["y"]?.toIntOrNull()?.coerceIn(-12, 24) ?: 4
+        val v = p["brightness"]?.toIntOrNull()?.coerceIn(0, 255) ?: 255
+        val spinAt = spinEvery(p)?.let { Math.floorMod(ctx.wallClockMs, it) }
+        if (spinAt != null && spinAt < SPIN_MS) {
+            // Slot machine: digits race past and land one after another.
+            var cx = x
+            text.forEachIndexed { i, ch ->
+                val stop = SPIN_MS * (i + 2) / (text.length + 1)
+                if (ch.isDigit() && spinAt < stop) {
+                    val left = (stop - spinAt) / 70.0
+                    val step = floor(left).toInt()
+                    fun digit(k: Int) = Math.floorMod(ch - '0' - k, 10).toString()
+                    drawDigits(out, digit(step + 1), digit(step), cx, y, 1 - (left - step), v, font)
+                } else font.draw(out, ch.toString(), cx, y, v)
+                cx += font.width(ch) + font.letterSpacing
+            }
+            return
+        }
+        val progress = if (before != text) ease(into / ROLL_MS.toDouble()) else null
+        drawDigits(out, before, text, x, y, progress, v, font, p["style"])
     }
 
     private fun hourRingClock(p: Map<String, String>, ctx: RenderContext, out: MutableFrame) {
         val dt = ctx.dateTime
-        val h24 = p["format24"]?.toBooleanStrictOrNull() ?: true
+        val h24 = p["format24"]?.toBooleanStrictOrNull() ?: ctx.hour24
+        val part = p["part"]
         val hour = (if (h24) dt.hour else (dt.hour % 12).let { if (it == 0) 12 else it }).toString()
         val font = PixelFont.DOT_5X7
-        font.draw(out, hour, (MatrixSpec.SIZE - font.measure(hour)) / 2, 3, 255)
+        if (part != "ring") font.draw(out, hour, (MatrixSpec.SIZE - font.measure(hour)) / 2, 3, 255)
+        if (part == "hour") return
         val ring = MatrixSpec.ringIndices
         val lit = ring.size * dt.minute / 60
         val blinkOn = Math.floorMod(ctx.wallClockMs, 1000L) < 500
@@ -229,7 +403,7 @@ class WidgetRenderer {
         }
     }
 
-    private fun timer(t: Long, out: MutableFrame) {
+    private fun timer(p: Map<String, String>, t: Long, out: MutableFrame) {
         val inSecond = t % 1000
         val progress = if (t >= 1000 && inSecond < ROLL_MS) ease(inSecond / ROLL_MS.toDouble()) else null
         fun parts(ms: Long): Pair<String, String> {
@@ -240,8 +414,10 @@ class WidgetRenderer {
         }
         val (topNew, bottomNew) = parts(t)
         val (topOld, bottomOld) = parts((t - 1000).coerceAtLeast(0))
-        drawDigits(out, topOld, topNew, 2, 1, progress, 255, PixelFont.BOLD_4X5)
-        drawDigits(out, bottomOld, bottomNew, 2, 7, progress, 255, PixelFont.BOLD_4X5)
+        val font = PixelFont.byId(p["font"] ?: "4x5")
+        val x = (MatrixSpec.SIZE - font.measure("00")) / 2
+        if (p["part"] != "bottom") drawDigits(out, topOld, topNew, x, 1, progress, 255, font, p["style"])
+        if (p["part"] != "top") drawDigits(out, bottomOld, bottomNew, x, 7, progress, 255, font, p["style"])
     }
 
     // ---- values -------------------------------------------------------------------------------
@@ -255,6 +431,7 @@ class WidgetRenderer {
         val pulse = p["pulse"] == "true"
         ring.forEachIndexed { i, idx ->
             val v = when {
+                p["part"] == "track" && i < lit || p["part"] == "fill" && i >= lit -> 0
                 pulse && i == lit - 1 -> (70 + 185 * (0.5 + 0.5 * cos(2 * PI * t / 1400.0))).toInt()
                 i < lit -> 255
                 else -> dim
@@ -280,16 +457,19 @@ class WidgetRenderer {
 
     private fun bigValue(p: Map<String, String>, ctx: RenderContext, out: MutableFrame) {
         val text = p["value"]?.let { Templates.resolve(it, ctx).trim() }?.toDoubleOrNull()?.toInt()?.coerceIn(0, 999)?.toString() ?: return
-        val font = if (text.length <= 2) PixelFont.DOT_5X7 else PixelFont.TINY_3X5
+        val font = if (text.length <= 2 && p["font"] != "3x5") PixelFont.DOT_5X7 else PixelFont.TINY_3X5
+        val x = (MatrixSpec.SIZE - font.measure(text)) / 2
         val y = if (font == PixelFont.DOT_5X7) 3 else 4
-        font.draw(out, text, (MatrixSpec.SIZE - font.measure(text)) / 2, y, 255)
+        val grow = if (p["grow"] == "1") 1 else 0
+        for (dy in -grow..grow) for (dx in -grow..grow) font.draw(out, text, x + dx, y + dy, 255)
     }
 
     private fun bar(p: Map<String, String>, ctx: RenderContext, out: MutableFrame) {
         val pct = percent(p["value"], ctx)
         val font = PixelFont.TINY_3X5
         val text = pct.toString()
-        font.draw(out, text, (MatrixSpec.SIZE - font.measure(text)) / 2, 2, 255)
+        if (p["part"] != "bar") font.draw(out, text, (MatrixSpec.SIZE - font.measure(text)) / 2, 2, 255)
+        if (p["part"] == "number") return
         val cols = 1..11
         val lit = (cols.count() * pct + 50) / 100
         cols.forEachIndexed { i, x ->
@@ -322,7 +502,7 @@ class WidgetRenderer {
      */
     private fun drawDigits(
         out: MutableFrame, old: String, new: String, x: Int, y: Int, progress: Double?, v: Int,
-        font: PixelFont = PixelFont.TINY_3X5,
+        font: PixelFont = PixelFont.TINY_3X5, style: String? = null,
     ) {
         var cx = x
         new.forEachIndexed { i, ch ->
@@ -331,11 +511,48 @@ class WidgetRenderer {
             if (progress == null || o == null || o == ch) {
                 font.draw(out, ch.toString(), cx, y, v)
             } else {
-                val shift = (progress * (font.height + 1)).roundToInt()
+                val h = font.height
                 val scratch = MutableFrame()
-                font.draw(scratch, o.toString(), cx, y - shift, v)
-                font.draw(scratch, ch.toString(), cx, y + font.height + 1 - shift, v)
-                for (yy in y until y + font.height) for (xx in cx until cx + w) out.plotMax(xx, yy, scratch[xx, yy])
+                val other = MutableFrame()
+                when (style) {
+                    "drop" -> {
+                        val shift = (progress * (h + 1)).roundToInt()
+                        font.draw(scratch, o.toString(), cx, y + shift, v)
+                        font.draw(scratch, ch.toString(), cx, y - h - 1 + shift, v)
+                    }
+                    "slide" -> {
+                        val shift = (progress * (w + 1)).roundToInt()
+                        font.draw(scratch, o.toString(), cx - shift, y, v)
+                        font.draw(scratch, ch.toString(), cx + w + 1 - shift, y, v)
+                    }
+                    "fade" -> {
+                        font.draw(scratch, o.toString(), cx, y, (v * (1 - progress)).toInt())
+                        font.draw(scratch, ch.toString(), cx, y, (v * progress).toInt())
+                    }
+                    "dissolve" -> {
+                        font.draw(scratch, o.toString(), cx, y, v)
+                        font.draw(other, ch.toString(), cx, y, v)
+                        for (yy in y until y + h) for (xx in cx until cx + w) {
+                            if (Math.floorMod(xx * 7 + yy * 13 + xx * yy * 5, 17) / 17.0 < progress) scratch[xx, yy] = other[xx, yy]
+                        }
+                    }
+                    "flip" -> {
+                        // Folds shut on its middle row, then opens as the new digit.
+                        font.draw(other, (if (progress < 0.5) o else ch).toString(), cx, y, v)
+                        val open = abs(1 - 2 * progress).coerceAtLeast(0.08)
+                        val mid = y + h / 2
+                        for (yy in y until y + h) {
+                            val src = mid + ((yy - mid) / open).roundToInt()
+                            if (src in y until y + h) for (xx in cx until cx + w) scratch[xx, yy] = other[xx, src]
+                        }
+                    }
+                    else -> {
+                        val shift = (progress * (h + 1)).roundToInt()
+                        font.draw(scratch, o.toString(), cx, y - shift, v)
+                        font.draw(scratch, ch.toString(), cx, y + h + 1 - shift, v)
+                    }
+                }
+                for (yy in y until y + h) for (xx in cx until cx + w) out.plotMax(xx, yy, scratch[xx, yy])
             }
             cx += w + font.letterSpacing
         }
@@ -363,6 +580,7 @@ class WidgetRenderer {
         const val FRAME_MS = 33L
         const val ROLL_MS = 420L
         const val SWEEP_MS = 900L
+        const val SPIN_MS = 1_100L
         private const val MINUTE_MS = 60_000L
 
         /** LED indices bottom row first, left to right within a row. */
@@ -415,6 +633,19 @@ class GeneratorRenderer {
     fun render(source: GeneratorSource, t: Long, out: MutableFrame) {
         val p = sanitize(source.params)
         when (source.kind) {
+            GeneratorKind.GRAVITY, GeneratorKind.FOUNTAIN, GeneratorKind.HELIX,
+            GeneratorKind.METEORS, GeneratorKind.AURORA, GeneratorKind.PULSAR,
+            GeneratorKind.WARP, GeneratorKind.RAIN ->
+                particles(source.kind, source.seed, p, t, out)
+            GeneratorKind.FIREWORKS -> fireworks(source.seed, p, t, out)
+            GeneratorKind.LIGHTNING -> lightning(source.seed, p, t, out)
+            GeneratorKind.FLAME -> flame(source.seed, p, t, out)
+            GeneratorKind.WAVEFORM -> waveform(source.seed, p, t, out)
+            GeneratorKind.SPIRAL -> spiral(p, t, out)
+            GeneratorKind.PLASMA -> plasma(source.seed, p, t, out)
+            GeneratorKind.SNAKE -> snake(source.seed, p, t, out)
+            GeneratorKind.CONFETTI -> confetti(source.seed, p, t, out)
+            GeneratorKind.ATOM -> atom(p, t, out)
             GeneratorKind.BREATHE -> {
                 val period = p["periodMs"] ?: 3000.0
                 val min = p["min"] ?: 0.0

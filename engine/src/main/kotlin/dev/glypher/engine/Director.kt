@@ -3,6 +3,7 @@ package dev.glypher.engine
 import dev.glypher.core.matrix.Frame
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.Scene
+import dev.glypher.core.model.Shuffle
 import dev.glypher.core.model.Transition
 import dev.glypher.core.render.Compositor
 import dev.glypher.core.render.Presenter
@@ -11,9 +12,11 @@ import dev.glypher.core.render.RenderContext
 import dev.glypher.core.rules.ContextEvent
 import dev.glypher.core.rules.Decision
 import dev.glypher.core.rules.EngineState
+import dev.glypher.core.rules.LookPicker
 import dev.glypher.core.rules.RuleEngine
 import dev.glypher.core.rules.RuleStatus
 import dev.glypher.core.rules.RuleTrace
+import dev.glypher.data.ClockFormat
 import dev.glypher.data.GlypherSettings
 import dev.glypher.glyph.MatrixChannel
 import dev.glypher.glyph.MatrixDriver
@@ -66,6 +69,10 @@ class Director(
     private val monotonicClock: () -> Long,
     private val wallClock: () -> Long,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val systemHour24: () -> Boolean = { true },
+    /** Remembers whose turn it is for shuffled looks. */
+    private val loadTurns: suspend () -> Map<String, Long> = { emptyMap() },
+    private val saveTurns: suspend (Map<String, Long>) -> Unit = {},
     private val compositor: Compositor = Compositor(),
 ) {
     private val _state = MutableStateFlow(DirectorState())
@@ -107,6 +114,7 @@ class Director(
             launch { toyActive.collect { toyBound = it; poke() } }
             launch { hub.events.collect { pendingEvents += it; poke() } }
             launch { hub.dismissals.collect { pendingDismissals += it; poke() } }
+            engineState = engineState.copy(starts = loadTurns() + engineState.starts)
             _state.value = _state.value.copy(running = true)
             loop()
         }
@@ -170,27 +178,45 @@ class Director(
         }
 
         val snapshot = hub.snapshot.value
-        val evaluation = ruleEngine.evaluate(profile, snapshot, pendingEvents.toList(), pendingDismissals.toSet(), engineState, now)
+        val wall = wallClock()
+        val localMinute = (wall + zone().rules.getOffset(java.time.Instant.ofEpochMilli(wall)).totalSeconds * 1_000L).floorDiv(60_000L)
+        val evaluation = ruleEngine.evaluate(profile, snapshot, pendingEvents.toList(), pendingDismissals.toSet(), engineState, now, localMinute)
+        val everyTime = profile.rules.filter { it.action.shuffle?.everyMinutes == Shuffle.EVERY_TIME }.map { it.id } +
+            listOfNotNull(Profile.IDLE_KEY.takeIf { profile.idleShuffle?.everyMinutes == Shuffle.EVERY_TIME })
+        if (everyTime.any { evaluation.state.starts[it] != engineState.starts[it] }) {
+            val turns = evaluation.state.starts.filterKeys { it in everyTime }
+            scope.launch { safely("save look turns") { saveTurns(turns) } }
+        }
         pendingEvents.clear()
         pendingDismissals.clear()
         engineState = evaluation.state
         val decision = evaluation.decision
 
-        val ctx = RenderContext(values = snapshot.values, wallClockMs = wallClock(), zone = zone())
+        val ctx = RenderContext(values = snapshot.values, wallClockMs = wall, zone = zone(),
+            hour24 = when (s.clockFormat) { ClockFormat.H12 -> false; ClockFormat.H24 -> true; ClockFormat.SYSTEM -> systemHour24() },
+        )
         val ruleIndex = profile.rules.withIndex().associate { it.value.id to it.index }
         val target = decision.base?.let { d ->
             val action = d.ruleId?.let { id -> profile.rules.firstOrNull { it.id == id }?.action }
             Presenter.Target(
                 key = d.ruleId ?: IDLE_KEY,
+                arrivals = profile.routes[d.ruleId ?: IDLE_KEY].orEmpty(),
                 sceneId = d.sceneId,
                 since = d.since,
                 enterSceneId = action?.enterSceneId,
                 exitSceneId = action?.exitSceneId,
                 transition = action?.transition ?: Transition.AUTO,
+                leave = action?.exitTransition ?: Transition.AUTO,
                 priority = d.ruleId?.let { ruleIndex[it] } ?: Int.MAX_VALUE,
             )
         }
-        val overlays = decision.overlays.mapNotNull { d -> sceneMap[d.sceneId]?.let { it to (now - d.since).coerceAtLeast(0) } }
+        val overlays = decision.overlays.mapNotNull { d ->
+            val action = profile.rules.firstOrNull { it.id == d.ruleId }?.action
+            val endsIn = engineState.activations[d.ruleId]?.expiresAt?.let { it - now }
+            sceneMap[d.sceneId]?.let {
+                Presenter.Overlay(it, (now - d.since).coerceAtLeast(0), endsIn, action?.transition ?: Transition.AUTO, action?.exitTransition ?: Transition.AUTO)
+            }
+        }
         val stillActive = evaluation.trace
             .filter { it.status == RuleStatus.SHOWING || it.status == RuleStatus.ACTIVE_HIDDEN }
             .mapTo(HashSet()) { it.ruleId }
@@ -222,7 +248,12 @@ class Director(
             engineState.shownSince[r.id]?.plus(r.action.minDisplayMs)?.takeIf { it > now }
         }.minOrNull()
         val reassertWake = if (showing && s.reassertMs > 0) lastReassertAt + s.reassertMs else null
-        return listOfNotNull(renderWake, expiryWake, holdWake, reassertWake).minOrNull()
+        // Looks that change by the hour or day: be awake when their turn is over.
+        val turnWake = listOfNotNull(decision.base).plus(decision.overlays).mapNotNull { d ->
+            val shuffle = if (d.ruleId == null) profile.idleShuffle else profile.rules.firstOrNull { it.id == d.ruleId }?.action?.shuffle
+            shuffle?.everyMinutes?.takeIf { it > 0 }?.let { now + LookPicker.minutesLeft(localMinute, it) * 60_000 - wall.mod(60_000L) }
+        }.minOrNull()
+        return listOfNotNull(renderWake, expiryWake, holdWake, reassertWake, turnWake).minOrNull()
     }
 
     /** Frames reach the hardware only while Glypher is the active Always-on Glyph Toy. */
@@ -230,6 +261,6 @@ class Director(
 
     private companion object {
         const val ERROR_RETRY_MS = 5_000L
-        const val IDLE_KEY = "idle"
+        const val IDLE_KEY = Profile.IDLE_KEY
     }
 }

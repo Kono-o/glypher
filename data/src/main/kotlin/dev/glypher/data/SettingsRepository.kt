@@ -34,7 +34,10 @@ data class GlypherSettings(
     val transition: Transition = Transition.DISSOLVE,
     /** Length of a hand-over in ms. */
     val transitionMs: Int = 450,
+    val clockFormat: ClockFormat = ClockFormat.SYSTEM,
 )
+
+enum class ClockFormat { SYSTEM, H12, H24 }
 
 class SettingsRepository(private val context: Context) {
     private object Keys {
@@ -47,6 +50,8 @@ class SettingsRepository(private val context: Context) {
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val transition = stringPreferencesKey("transition")
         val transitionMs = intPreferencesKey("transition_ms")
+        val clockFormat = stringPreferencesKey("clock_format")
+        val lookTurns = stringPreferencesKey("look_turns")
     }
 
     private val seededRulesKey = stringSetPreferencesKey("seeded_builtin_rules")
@@ -56,6 +61,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSeededBuiltInRules(ids: Set<String>) {
         context.dataStore.edit { it[seededRulesKey] = ids }
+    }
+
+    /** How often each moment has started, so "a new look every time" carries on after a restart. */
+    suspend fun lookTurns(): Map<String, Long> = context.dataStore.data.first()[Keys.lookTurns].orEmpty().split('\n')
+        .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 }?.let { (k, v) -> v.toLongOrNull()?.let { k to it } } }.toMap()
+
+    suspend fun setLookTurns(turns: Map<String, Long>) {
+        context.dataStore.edit { p -> p[Keys.lookTurns] = turns.entries.joinToString("\n") { "${it.key}\t${it.value}" } }
     }
 
     // A failed read (I/O error) falls back to defaults instead of killing every collector.
@@ -75,6 +88,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.onboardingDone] = next.onboardingDone
             p[Keys.transition] = next.transition.takeIf { it != Transition.AUTO }?.name ?: Transition.DISSOLVE.name
             p[Keys.transitionMs] = next.transitionMs.coerceIn(0, 3_000)
+            p[Keys.clockFormat] = next.clockFormat.name
         }
     }
 
@@ -91,6 +105,7 @@ class SettingsRepository(private val context: Context) {
             transition = this[Keys.transition]?.let { name -> Transition.entries.firstOrNull { it.name == name } }
                 ?.takeIf { it != Transition.AUTO } ?: d.transition,
             transitionMs = (this[Keys.transitionMs] ?: d.transitionMs).coerceIn(0, 3_000),
+            clockFormat = this[Keys.clockFormat]?.let { name -> ClockFormat.entries.firstOrNull { it.name == name } } ?: d.clockFormat,
         )
     }
 

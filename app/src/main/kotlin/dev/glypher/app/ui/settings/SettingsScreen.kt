@@ -27,6 +27,7 @@ import dev.glypher.app.ui.Page
 import dev.glypher.app.ui.RowSurface
 import dev.glypher.app.ui.SectionHeader
 import dev.glypher.app.ui.theme.GlypherColors
+import dev.glypher.data.ClockFormat
 import dev.glypher.data.GlypherSettings
 import dev.glypher.engine.GlypherRuntime
 import kotlinx.coroutines.launch
@@ -40,7 +41,8 @@ fun SettingsScreen(runtime: GlypherRuntime, nav: Navigator) {
     val toyBound by runtime.toyBound.collectAsStateWithLifecycle()
     fun update(f: (GlypherSettings) -> GlypherSettings) = scope.launch { runtime.settings.update(f) }
 
-    Page(title = "Settings", onBack = nav::back) {
+    Page(title = "Settings", onBack = null) {
+        item("setup") { dev.glypher.app.ui.setup.SetupSection(runtime) }
         item(key = "output") {
             SectionHeader("Matrix")
             Group(
@@ -53,12 +55,18 @@ fun SettingsScreen(runtime: GlypherRuntime, nav: Navigator) {
                     },
                     { shape: Shape ->
                         SliderRow(
-                            shape, "Re-assert", if (s.reassertMs == 0) "off" else "every ${s.reassertMs / 1000.0}s", s.reassertMs.toFloat(), 0f..10_000f,
+                            shape, "Refresh interval", if (s.reassertMs == 0) "off" else "every ${s.reassertMs / 1000.0}s", s.reassertMs.toFloat(), 0f..10_000f,
                             hint = "Re-sends the picture after Nothing's own lights may have covered it",
                         ) { v -> update { it.copy(reassertMs = (v / 500).toInt() * 500) } }
                     },
                 ),
             )
+        }
+        item(key = "clock") {
+            SectionHeader("Clock")
+            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp)) {
+                dev.glypher.app.ui.studio.PillRow(listOf("12-hour" to ClockFormat.H12, "24-hour" to ClockFormat.H24, "Like the phone" to ClockFormat.SYSTEM), s.clockFormat) { f -> update { it.copy(clockFormat = f) } }
+            }
         }
         item(key = "transitions") {
             val t = rememberPreviewTime()
@@ -76,7 +84,7 @@ fun SettingsScreen(runtime: GlypherRuntime, nav: Navigator) {
             Spacer(Modifier.height(10.dp))
             Group(
                 listOf { shape: Shape ->
-                    SliderRow(shape, "Speed", "%.2fs".format(s.transitionMs / 1000f), s.transitionMs.toFloat(), 150f..1_500f) { v ->
+                    SliderRow(shape, "Duration", "%.2fs".format(s.transitionMs / 1000f), s.transitionMs.toFloat(), 150f..1_500f) { v ->
                         update { it.copy(transitionMs = (v / 50).toInt() * 50) }
                     }
                 },

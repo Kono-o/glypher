@@ -18,13 +18,13 @@ import java.io.File
 object GlypherColors {
     val Black = Color(0xFF000000)
     /** Grouped-list and tile background. */
-    val Card = Color(0xFF1C1C1C)
-    val CardPressed = Color(0xFF262626)
+    val Card = Color(0xFF191919)
+    val CardPressed = Color(0xFF303030)
     val Outline = Color(0xFF333333)
     val White = Color(0xFFFFFFFF)
-    val Muted = Color(0xFF9E9E9E)
-    val Faint = Color(0xFF5C5C5C)
-    val Red = Color(0xFFD71921)
+    val Muted = Color(0xFFB3B3B3)
+    val Faint = Color(0xFF8D8D8D)
+    val Red = Color(0xFFF63535)
 
     /** Unlit LED in previews, as in Nothing's own toy thumbnails. */
     val LedOff = Color(0xFF1F1F1F)
@@ -78,14 +78,14 @@ private val typography = Typography(
     displaySmall = TextStyle(fontFamily = NothingFonts.headline, fontSize = 42.sp, lineHeight = 48.sp, letterSpacing = (-0.5).sp),
     headlineSmall = TextStyle(fontFamily = NothingFonts.headline, fontSize = 26.sp, lineHeight = 32.sp),
     // List and tile titles.
-    titleLarge = TextStyle(fontFamily = NothingFonts.body, fontSize = 21.sp, lineHeight = 26.sp),
-    titleMedium = TextStyle(fontFamily = NothingFonts.body, fontSize = 18.sp, lineHeight = 23.sp),
+    titleLarge = TextStyle(fontFamily = NothingFonts.body, fontSize = 18.sp, lineHeight = 24.sp),
+    titleMedium = TextStyle(fontFamily = NothingFonts.body, fontSize = 17.sp, lineHeight = 22.sp),
     // Secondary lines under titles.
-    bodyLarge = TextStyle(fontFamily = NothingFonts.body, fontSize = 16.sp, lineHeight = 21.sp),
-    bodyMedium = TextStyle(fontFamily = NothingFonts.body, fontSize = 15.sp, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontFamily = NothingFonts.body, fontSize = 15.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontFamily = NothingFonts.body, fontSize = 14.sp, lineHeight = 19.sp),
     bodySmall = TextStyle(fontFamily = NothingFonts.body, fontSize = 13.sp, lineHeight = 18.sp),
     // Section headers: "System", "Tools", "Triggers".
-    labelLarge = TextStyle(fontFamily = NothingFonts.body, fontSize = 15.sp, lineHeight = 20.sp),
+    labelLarge = TextStyle(fontFamily = NothingFonts.body, fontSize = 14.sp, lineHeight = 19.sp),
     labelMedium = TextStyle(fontFamily = NothingFonts.mono, fontSize = 12.sp, letterSpacing = 0.4.sp),
     labelSmall = TextStyle(fontFamily = NothingFonts.mono, fontSize = 11.sp, letterSpacing = 0.6.sp),
 )

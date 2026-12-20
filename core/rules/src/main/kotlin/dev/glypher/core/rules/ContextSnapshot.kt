@@ -31,4 +31,9 @@ data class ContextEvent(
     /** Identifies the thing that can later be dismissed, e.g. a notification key. */
     val dismissKey: String? = null,
     val attributes: Map<String, String> = emptyMap(),
-)
+) {
+    companion object {
+        /** Attribute naming who it is from. Held in memory only while the moment lasts; never stored or logged. */
+        const val PERSON = "person"
+    }
+}

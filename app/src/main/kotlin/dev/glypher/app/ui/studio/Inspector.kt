@@ -147,11 +147,10 @@ fun LayerInspector(state: EditorState, layer: Layer) {
         is WidgetSource -> WidgetInspector(state, layer, src)
         else -> Unit
     }
-    MotionInspector(state, layer)
 }
 
 @Composable
-private fun MotionInspector(state: EditorState, layer: Layer) {
+internal fun MotionInspector(state: EditorState, layer: Layer) {
     val pose = state.poseOf(layer)
     val keyed = layer.keyframes.isNotEmpty()
     InspectorSection("Position & motion") {
@@ -213,6 +212,7 @@ private fun MotionInspector(state: EditorState, layer: Layer) {
 
 @Composable
 private fun FramesInspector(state: EditorState, layer: Layer, src: FramesSource) {
+    ToolBar(state)
     InspectorSection("Frames") {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(src.frames) { i, f ->
@@ -234,12 +234,19 @@ private fun FramesInspector(state: EditorState, layer: Layer, src: FramesSource)
             Pill("Duplicate") { state.editFrames { it.add(state.frameIndex + 1, it[state.frameIndex]) }; state.selectFrame(state.frameIndex + 1) }
             Pill("◀") { val i = state.frameIndex; if (i > 0) { state.editFrames { l -> l.add(i - 1, l.removeAt(i)) }; state.selectFrame(i - 1) } }
             Pill("▶") { val i = state.frameIndex; if (i < src.frames.lastIndex) { state.editFrames { l -> l.add(i + 1, l.removeAt(i)) }; state.selectFrame(i + 1) } }
-            Pill("Delete") { state.editFrames { if (it.size > 1) it.removeAt(state.frameIndex) } }
+            Pill("Copy") { state.copied = src.frames.getOrNull(state.frameIndex)?.pixels }
+            state.copied?.let { px -> Pill("Paste") { state.editFrames { it[state.frameIndex] = it[state.frameIndex].copy(pixels = px) } } }
+            if (src.frames.size > 1) {
+                Pill("Blend to next") { state.blendToNext() }
+                Pill("Reverse all") { state.editFrames { it.reverse() } }
+                Pill("Delete") { state.editFrames { if (it.size > 1) it.removeAt(state.frameIndex) } }
+            }
         }
         src.frames.getOrNull(state.frameIndex)?.let { f ->
             CommitSlider("Frame length", f.durationMs.toFloat(), 30f..2000f, { "${it.roundToInt()}ms" }) { v ->
                 state.editFrames { it[state.frameIndex] = it[state.frameIndex].copy(durationMs = v.roundToInt()) }
             }
+            if (src.frames.size > 1) Pill("Use this length for every frame", fill = GlypherColors.Outline) { state.editFrames { l -> l.indices.forEach { i -> l[i] = l[i].copy(durationMs = f.durationMs) } } }
         }
         Text("Playback", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
         PillRow(listOf("Loop" to LoopMode.LOOP, "Once" to LoopMode.ONCE, "Bounce" to LoopMode.PING_PONG), src.loop) { m ->
@@ -247,7 +254,6 @@ private fun FramesInspector(state: EditorState, layer: Layer, src: FramesSource)
         }
     }
     InspectorSection("Draw") {
-        PillRow(Tool.entries.map { it.label to it }, state.tool) { state.tool = it; state.anchor = null }
         if (state.tool in setOf(Tool.LINE, Tool.RECT, Tool.ELLIPSE)) {
             Text(
                 if (state.anchor == null) "Tap the first corner on the matrix" else "Now tap the second corner",
@@ -256,27 +262,44 @@ private fun FramesInspector(state: EditorState, layer: Layer, src: FramesSource)
         }
         CommitSlider("Brightness", state.brush, 16f..255f, { "${(it * 100 / 255).roundToInt()}%" }) { state.brush = it }
         ToggleLine("Onion skin", "Show the previous frame faintly", state.onion) { state.onion = it }
+        if (src.frames.size > 1) ToggleLine("Change every frame", "Moves, flips, stamps and clears apply to the whole animation", state.everyFrame) { state.everyFrame = it }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("←") { state.paintCurrent { m -> shift(m, -1, 0) } }
-            Pill("↑") { state.paintCurrent { m -> shift(m, 0, -1) } }
-            Pill("↓") { state.paintCurrent { m -> shift(m, 0, 1) } }
-            Pill("→") { state.paintCurrent { m -> shift(m, 1, 0) } }
-            Pill("Mirror") { state.paintCurrent { m -> val c = m.toFrame(); for (y in 0 until 13) for (x in 0 until 13) m[x, y] = c[12 - x, y] } }
-            Pill("Invert") { state.paintCurrent { it.invert() } }
-            Pill("Clear") { state.paintCurrent { it.clear() } }
+            Pill("←") { state.reshape { m -> shift(m, -1, 0) } }
+            Pill("↑") { state.reshape { m -> shift(m, 0, -1) } }
+            Pill("↓") { state.reshape { m -> shift(m, 0, 1) } }
+            Pill("→") { state.reshape { m -> shift(m, 1, 0) } }
+            Pill("Flip ↔") { state.reshape { m -> remap(m) { x, y -> 12 - x to y } } }
+            Pill("Flip ↕") { state.reshape { m -> remap(m) { x, y -> x to 12 - y } } }
+            Pill("Turn 90°") { state.reshape { m -> remap(m) { x, y -> y to 12 - x } } }
+            Pill("Dim") { state.reshape { m -> val c = m.toFrame(); for (y in 0 until 13) for (x in 0 until 13) m[x, y] = c[x, y] * 2 / 3 } }
+            Pill("Invert") { state.reshape { it.invert() } }
+            Pill("Clear") { state.reshape { it.clear() } }
         }
         Text("Stamp an icon", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White, modifier = Modifier.padding(top = 8.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-            itemsIndexed(StampIcons.all) { _, (name, icon) ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
-                    state.paintCurrent { m -> for (i in 0 until MatrixSpec.CELLS) if (icon[i] > 0) m[i % 13, i / 13] = maxOf(m[i % 13, i / 13], icon[i] * state.brush.toInt() / 255) }
-                }) {
-                    MatrixView(icon, Modifier.size(48.dp), name)
-                    Text(name, style = MaterialTheme.typography.labelSmall, color = GlypherColors.Muted)
-                }
+        IconShelves { icon ->
+            state.reshape { m -> for (i in 0 until MatrixSpec.CELLS) if (icon.frame[i] > 0) m[i % 13, i / 13] = maxOf(m[i % 13, i / 13], icon.frame[i] * state.brush.toInt() / 255) }
+        }
+    }
+}
+
+/** The icon library, one shelf at a time. */
+@Composable
+internal fun IconShelves(onPick: (StampIcons.Icon) -> Unit) {
+    var shelf by remember { mutableStateOf(StampIcons.shelves.first()) }
+    PillRow(StampIcons.shelves.map { it to it }, shelf) { shelf = it }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+        itemsIndexed(StampIcons.icons.filter { it.shelf == shelf }) { _, icon ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onPick(icon) }) {
+                MatrixView(icon.frame, Modifier.size(56.dp), icon.name)
+                Text(icon.name, style = MaterialTheme.typography.labelSmall, color = GlypherColors.Muted)
             }
         }
     }
+}
+
+private fun remap(m: MutableFrame, from: (Int, Int) -> Pair<Int, Int>) {
+    val c = m.toFrame()
+    for (y in 0 until 13) for (x in 0 until 13) { val (a, b) = from(x, y); m[x, y] = c[a, b] }
 }
 
 private fun shift(m: MutableFrame, dx: Int, dy: Int) {
@@ -328,6 +351,8 @@ private fun TextInspector(state: EditorState, layer: Layer, src: TextSource) {
         PillRow(listOf("Still" to TextMode.STATIC, "Scroll" to TextMode.MARQUEE, "Scroll if long" to TextMode.AUTO), src.mode) { m -> set { it.copy(mode = m) } }
         if (src.mode != TextMode.STATIC) {
             CommitSlider("Speed", src.speed, 2f..30f, { "${it.roundToInt()} px/s" }) { v -> set { it.copy(speed = v) } }
+            ToggleLine("Smooth", "Glide between LEDs instead of stepping", src.smooth) { v -> set { it.copy(smooth = v) } }
+            CommitSlider("Pause when lined up", src.holdMs.toFloat(), 0f..5_000f, { if (it < 50f) "no pause" else ms(it) }) { v -> set { it.copy(holdMs = (v / 100).roundToInt() * 100) } }
             CommitSlider("Gap between repeats", src.gap.toFloat(), 1f..13f, { "${it.roundToInt()} px" }) { v -> set { it.copy(gap = v.roundToInt()) } }
         } else {
             PillRow(listOf("Left" to TextAlign.START, "Centre" to TextAlign.CENTER, "Right" to TextAlign.END), src.align) { a -> set { it.copy(align = a) } }
@@ -341,12 +366,28 @@ private fun TextInspector(state: EditorState, layer: Layer, src: TextSource) {
 // Spinners and effects
 // ---------------------------------------------------------------------------------------------
 
-private data class ParamSpec(val key: String, val label: String, val range: ClosedFloatingPointRange<Float>, val default: Float, val whole: Boolean = true)
+internal data class ParamSpec(val key: String, val label: String, val range: ClosedFloatingPointRange<Float>, val default: Float, val whole: Boolean = true)
 
 private fun p(key: String, label: String, from: Float, to: Float, default: Float, whole: Boolean = true) = ParamSpec(key, label, from..to, default, whole)
 
-private val GENERATORS: List<Triple<String, GeneratorKind, List<ParamSpec>>> = listOf(
+internal val GENERATORS: List<Triple<String, GeneratorKind, List<ParamSpec>>> = listOf(
     Triple("Spinner", GeneratorKind.SPIN, listOf(p("periodMs", "Turn time", 200f, 6000f, 1600f), p("arms", "Arms", 1f, 8f, 1f), p("inner", "Hole", 0f, 6f, 0f, false), p("radius", "Reach", 1f, 6.6f, 6.6f, false), p("trail", "Trail", 0.2f, 4f, 1.6f, false))),
+    *listOf(
+        "Gravity" to GeneratorKind.GRAVITY, "Fountain" to GeneratorKind.FOUNTAIN,
+        "Helix" to GeneratorKind.HELIX, "Meteors" to GeneratorKind.METEORS,
+        "Aurora" to GeneratorKind.AURORA, "Pulsar" to GeneratorKind.PULSAR,
+        "Warp" to GeneratorKind.WARP, "Rain" to GeneratorKind.RAIN, "Fireworks" to GeneratorKind.FIREWORKS,
+    ).map { (name, kind) ->
+        Triple(name, kind, listOf(p("periodMs", "Cycle", 400f, 6000f, 2000f), p("count", "Particles", 3f, 36f, 14f)))
+    }.toTypedArray(),
+    Triple("Waveform", GeneratorKind.WAVEFORM, listOf(p("speed", "Speed", 1f, 20f, 7f, false), p("amp", "Height", 0.1f, 1.2f, 1f, false), p("gap", "Gap between bars", 0f, 2f, 0f))),
+    Triple("Spiral", GeneratorKind.SPIRAL, listOf(p("periodMs", "Turn time", 400f, 8000f, 2400f), p("arms", "Arms", 1f, 6f, 2f))),
+    Triple("Plasma", GeneratorKind.PLASMA, listOf(p("periodMs", "Drift time", 1000f, 15000f, 6000f))),
+    Triple("Snake", GeneratorKind.SNAKE, listOf(p("periodMs", "Lap time", 1500f, 15000f, 5000f), p("tail", "Length", 1f, 30f, 9f))),
+    Triple("Confetti", GeneratorKind.CONFETTI, listOf(p("periodMs", "Fall time", 600f, 6000f, 2400f), p("count", "Pieces", 3f, 40f, 16f))),
+    Triple("Atom", GeneratorKind.ATOM, listOf(p("periodMs", "Lap time", 500f, 6000f, 1800f), p("count", "Orbits", 1f, 4f, 3f))),
+    Triple("Lightning", GeneratorKind.LIGHTNING, listOf(p("periodMs", "Between strikes", 400f, 6000f, 1200f), p("count", "Bolts", 1f, 4f, 1f))),
+    Triple("Flame", GeneratorKind.FLAME, listOf(p("periodMs", "Climb time", 50f, 400f, 130f), p("amp", "Height", 0f, 1f, 0.6f, whole = false))),
     Triple("Comet", GeneratorKind.ORBIT, listOf(p("periodMs", "Lap time", 200f, 8000f, 1200f), p("tail", "Tail", 1f, 30f, 8f))),
     Triple("Chase", GeneratorKind.CHASE, listOf(p("periodMs", "Lap time", 200f, 6000f, 1200f), p("segments", "Segments", 1f, 12f, 4f), p("duty", "Lit part", 0.05f, 0.95f, 0.5f, false), p("dim", "Unlit glow", 0f, 120f, 20f))),
     Triple("Ripple", GeneratorKind.RIPPLE, listOf(p("periodMs", "Speed", 300f, 4000f, 1500f), p("width", "Width", 0.5f, 3f, 1.2f, false), p("rings", "Rings", 1f, 4f, 1f))),
@@ -381,8 +422,9 @@ private fun GeneratorInspector(state: EditorState, layer: Layer, src: GeneratorS
 // Widgets
 // ---------------------------------------------------------------------------------------------
 
-private val WIDGETS = listOf(
-    "Clock" to WidgetKind.CLOCK_STACKED, "Analog" to WidgetKind.CLOCK_ANALOG, "Hour ring" to WidgetKind.CLOCK_HOUR_RING, "Timer" to WidgetKind.TIMER,
+internal val WIDGETS = listOf(
+    "Clock" to WidgetKind.CLOCK_STACKED, "Rolling digits" to WidgetKind.ROLLING, "Analog" to WidgetKind.CLOCK_ANALOG, "Arcs" to WidgetKind.CLOCK_ARCS, "Planets" to WidgetKind.CLOCK_ORBIT,
+    "Binary" to WidgetKind.CLOCK_BINARY, "Hour ring" to WidgetKind.CLOCK_HOUR_RING, "Timer" to WidgetKind.TIMER,
     "Ring" to WidgetKind.PROGRESS_RING, "Fill" to WidgetKind.LEVEL_FILL, "Big number" to WidgetKind.BIG_VALUE, "Bar" to WidgetKind.BAR, "Dots" to WidgetKind.DOT_FILL,
 )
 
@@ -395,18 +437,45 @@ private fun WidgetInspector(state: EditorState, layer: Layer, src: WidgetSource)
     InspectorSection("Widget") {
         PillRow(WIDGETS, src.kind) { k ->
             val keep = p["value"]?.let { mapOf("value" to it) } ?: mapOf("value" to "{battery.level}")
-            state.updateLayer(layer.id) { it.copy(source = WidgetSource(k, keep)) }
+            state.updateLayer(layer.id) { it.copy(source = WidgetSource(k, if (k == WidgetKind.ROLLING) mapOf("value" to "{time:HH}") else keep)) }
+        }
+        p["part"]?.let { part ->
+            Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Draws only: $part", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted, modifier = Modifier.weight(1f))
+                Pill("Draw all of it", fill = GlypherColors.Outline) { set("part", null) }
+            }
         }
         when (src.kind) {
             WidgetKind.CLOCK_STACKED -> {
                 PillRow(listOf("Bold" to "4x5", "Compact" to "3x5"), p["font"] ?: "4x5") { set("font", it) }
                 PillRow(listOf("No seconds" to "none", "Blinking dot" to "blink", "Orbiting seconds" to "ring"), p["seconds"] ?: "none") { set("seconds", it) }
-                ToggleLine("Rolling digits", checked = p["transition"] != "none") { set("transition", if (it) null else "none") }
-                ToggleLine("24-hour", checked = p["format24"] != "false") { set("format24", if (it) null else "false") }
+                Text("Digits change by", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+                PillRow(DIGIT_STYLES + ("Cut" to "none"), p["transition"] ?: "roll") { set("transition", it) }
+                HourFormat(p["format24"]) { set("format24", it) }
             }
-            WidgetKind.CLOCK_ANALOG -> ToggleLine("Seconds dot", checked = p["seconds"] != "false") { set("seconds", if (it) null else "false") }
-            WidgetKind.CLOCK_HOUR_RING -> ToggleLine("24-hour", checked = p["format24"] != "false") { set("format24", if (it) null else "false") }
+            WidgetKind.ROLLING -> {
+                Text("Shows", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+                PillRow(listOf("Hours" to "{time:HH}", "Minutes" to "{time:mm}", "Seconds" to "{time:ss}", "Day" to "{time:dd}", "Month" to "{time:MM}", "Battery" to "{battery.level}", "Progress" to "{progress.percent}"), p["value"]) { set("value", it) }
+                PillRow(listOf("Small" to "3x5", "Bold" to "4x5", "Large" to "5x7"), p["font"] ?: "4x5") { set("font", it) }
+                Text("Digits change by", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+                PillRow(DIGIT_STYLES, p["style"] ?: "roll") { set("style", it) }
+                CommitSlider("Row", p["y"]?.toFloatOrNull() ?: 4f, 0f..12f, { "${it.roundToInt()}" }) { set("y", it.roundToInt().toString()) }
+                ToggleLine("Slot machine", "Spin all digits now and then", p["spin"] != null) { set("spin", if (it) "15000" else null) }
+                p["spin"]?.toFloatOrNull()?.let { every -> CommitSlider("Spin every", every, 3_000f..60_000f, { "${(it / 1000).roundToInt()} s" }) { set("spin", ((it / 1000).roundToInt() * 1000).toString()) } }
+            }
+            WidgetKind.CLOCK_ANALOG -> {
+                Text("Hands", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+                PillRow(listOf("Lines" to "line", "Dots" to "dots", "Slices" to "sector"), p["hands"] ?: "line") { set("hands", it) }
+                Text("Seconds", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+                PillRow(listOf("Dot" to "true", "Ticking hand" to "hand", "Sweeping hand" to "sweep", "None" to "false"), p["seconds"] ?: "true") { set("seconds", it) }
+                Text("Marks", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+                PillRow(listOf("Twelve" to "12", "Four" to "4", "Full ring" to "60", "None" to "none"), p["ticks"] ?: "12") { set("ticks", it) }
+            }
+            WidgetKind.CLOCK_ARCS, WidgetKind.CLOCK_ORBIT -> ToggleLine("Seconds", checked = p["seconds"] != "false") { set("seconds", if (it) null else "false") }
+            WidgetKind.CLOCK_BINARY -> Text("Hours and minutes, one column per digit. Follows the 12/24-hour setting.", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+            WidgetKind.CLOCK_HOUR_RING -> HourFormat(p["format24"]) { set("format24", it) }
             WidgetKind.TIMER -> Text("Counts up from when the look starts showing, e.g. how long a call has lasted.", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+                .also { PillRow(DIGIT_STYLES, p["style"] ?: "roll") { set("style", it) } }
             else -> {
                 Text("Shows", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
                 PillRow(listOf("Battery" to "{battery.level}", "Progress" to "{progress.percent}", "Fixed 50" to "50"), p["value"]) { set("value", it) }
@@ -419,4 +488,12 @@ private fun WidgetInspector(state: EditorState, layer: Layer, src: WidgetSource)
             }
         }
     }
+}
+
+private val DIGIT_STYLES = listOf("Roll" to "roll", "Drop" to "drop", "Slide" to "slide", "Flip" to "flip", "Fade" to "fade", "Dust" to "dissolve")
+
+@Composable
+private fun HourFormat(value: String?, set: (String?) -> Unit) {
+    Text("Hours", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+    PillRow(listOf("Follow setting" to null, "24-hour" to "true", "12-hour" to "false"), value, set)
 }

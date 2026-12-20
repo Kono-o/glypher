@@ -37,7 +37,14 @@ fun rememberPreviewTime(): Long {
 fun rememberPreviewContext(runtime: GlypherRuntime): RenderContext {
     val snapshot by runtime.hub.snapshot.collectAsStateWithLifecycle()
     val values = SAMPLE_VALUES + snapshot.values.filterValues { it.isNotBlank() }
-    return RenderContext(values = values, wallClockMs = System.currentTimeMillis())
+    val settings by runtime.settings.settings.collectAsStateWithLifecycle(dev.glypher.data.GlypherSettings())
+    val phone24 = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
+    val hour24 = when (settings.clockFormat) {
+        dev.glypher.data.ClockFormat.H12 -> false
+        dev.glypher.data.ClockFormat.H24 -> true
+        dev.glypher.data.ClockFormat.SYSTEM -> phone24
+    }
+    return RenderContext(values = values, wallClockMs = System.currentTimeMillis(), hour24 = hour24)
 }
 
 private val SAMPLE_VALUES = mapOf(

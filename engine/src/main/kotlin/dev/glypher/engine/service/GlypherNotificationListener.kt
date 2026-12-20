@@ -137,8 +137,15 @@ class GlypherNotificationListener : NotificationListenerService() {
         val isSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
         val onlyAlertOnce = n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0
         if (posted && !ongoing && !isSummary && !(onlyAlertOnce && sbn.isOngoing)) {
+            // Who a message is from, so a person can have their own look. In memory only.
+            val sender = runCatching { Notification.MessagingStyle.Message.getMessagesFromBundleArray(extras.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java)) }.getOrNull()
+                ?.lastOrNull()?.senderPerson?.name?.toString()
+                ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { n.category == Notification.CATEGORY_MESSAGE }
             hub.emitNow { now ->
-                ContextEvent(EventKey.NOTIFICATION, now, sourcePackage = sbn.packageName, dismissKey = sbn.key)
+                ContextEvent(
+                    EventKey.NOTIFICATION, now, sourcePackage = sbn.packageName, dismissKey = sbn.key,
+                    attributes = sender?.let { mapOf(ContextEvent.PERSON to it) }.orEmpty(),
+                )
             }
         }
     }

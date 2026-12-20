@@ -54,7 +54,7 @@ class RobustnessTest {
             )
             else -> WidgetSource(
                 WidgetKind.entries.random(r),
-                listOf("value", "font", "seconds", "transition", "format24", "dim", "sweep", "pulse", "wave", "max", "min")
+                listOf("value", "font", "seconds", "transition", "format24", "dim", "sweep", "pulse", "wave", "max", "min", "part", "spin", "x", "y", "style", "hands", "ticks", "brightness")
                     .filter { r.nextBoolean() }.associateWith { nastyStr.random(r) },
             )
         }
@@ -66,6 +66,10 @@ class RobustnessTest {
             startMs = nastyLong.random(r).coerceAtLeast(-1000),
             endMs = if (r.nextBoolean()) null else nastyLong.random(r),
             loop = r.nextBoolean(), freeRun = r.nextBoolean(),
+            effects = List(r.nextInt(0, 3)) { dev.glypher.core.model.LayerEffect(dev.glypher.core.model.EffectKind.entries.random(r), listOf(0f, 1f, -3f, Float.NaN, 7f).random(r), listOf(0, -9, 1, 900, Int.MAX_VALUE).random(r)) },
+            enter = if (r.nextBoolean()) null else dev.glypher.core.model.LayerTransition(dev.glypher.core.model.Transition.entries.random(r), listOf(0, -5, 300, Int.MAX_VALUE).random(r)),
+            exit = if (r.nextBoolean()) null else dev.glypher.core.model.LayerTransition(dev.glypher.core.model.Transition.entries.random(r), listOf(0, -5, 300, Int.MAX_VALUE).random(r)),
+            speed = listOf(1f, 0f, -2f, Float.NaN, 1e9f, 2.5f).random(r),
             keyframes = List(r.nextInt(0, 4)) {
                 Keyframe(nastyLong.random(r), r.nextInt(-50, 50), r.nextInt(-50, 50), listOf(0f, 1f, -2f, Float.NaN, 9f).random(r), Ease.entries.random(r))
             },

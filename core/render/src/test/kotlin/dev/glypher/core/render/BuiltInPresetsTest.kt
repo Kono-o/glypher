@@ -128,4 +128,37 @@ class BuiltInPresetsTest {
             assertTrue("${rule.id} -> ${scene.id}", length != null && length in 300..6_000)
         }
     }
+
+    @Test
+    fun `every charging look shows the battery level`() {
+        val c = Compositor()
+        val low = ctx.copy(values = ctx.values + ("battery.level" to "11"))
+        BuiltInPresets.scenes.filter { it.category == SceneCategory.CHARGING }.forEach { scene ->
+            val usesLevel = scene.layers.any { l ->
+                when (val s = l.source) {
+                    is dev.glypher.core.model.WidgetSource -> s.kind == dev.glypher.core.model.WidgetKind.BIG_VALUE && "{battery.level}" in s.params["value"].orEmpty()
+                    is dev.glypher.core.model.TextSource -> "{battery.level}" in s.template
+                    else -> false
+                }
+            }
+            assertTrue("${scene.id} has no number", usesLevel)
+            assertTrue(scene.id, c.render(scene, 2_600, low) != c.render(scene, 2_600, ctx))
+        }
+    }
+
+    @Test
+    fun `looks for one-off moments and notifications end by themselves`() {
+        val oneOff = setOf(
+            SceneCategory.SUCCESS, SceneCategory.FAILURE, SceneCategory.CONNECTED, SceneCategory.DISCONNECTED,
+            SceneCategory.ALERT, SceneCategory.NOTIFICATION,
+        )
+        BuiltInPresets.scenes.filter { it.category in oneOff }.forEach { scene ->
+            assertTrue("${scene.id}: ${SceneTiming.onceLength(scene, -1)}", SceneTiming.onceLength(scene, -1) in 300..6_000)
+        }
+    }
+
+    @Test
+    fun `layer ids are unique within a look`() {
+        BuiltInPresets.scenes.forEach { s -> assertEquals(s.id, s.layers.size, s.layers.map { it.id }.toSet().size) }
+    }
 }

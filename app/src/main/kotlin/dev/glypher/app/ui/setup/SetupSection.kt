@@ -66,7 +66,7 @@ fun SetupSection(runtime: GlypherRuntime) {
             NavRow(
                 shape,
                 title = "Always-on Glyph Toy",
-                subtitle = if (toyBound) "Glypher is your toy and is lighting the matrix" else "Pick Glypher in Nothing's toy list. Glypher only lights up while it's the toy",
+                subtitle = if (toyBound) "Glypher is selected" else "Select Glypher to light up the matrix",
                 trailing = if (toyBound) "Active" else null,
                 onClick = openToys,
             )

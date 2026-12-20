@@ -67,7 +67,36 @@ data class Layer(
     val freeRun: Boolean = false,
     /** Animated position and opacity, relative to [transform]/[opacity]. Times are from [startMs]. */
     val keyframes: List<Keyframe> = emptyList(),
+    /** Applied in order to the layer's finished picture, before it is blended with the ones below. */
+    val effects: List<LayerEffect> = emptyList(),
+    /** How the layer arrives when its window opens, and leaves before it closes. */
+    val enter: LayerTransition? = null,
+    val exit: LayerTransition? = null,
+    /** Playback speed of the layer's own animation (1 = as made). */
+    val speed: Float = 1f,
 )
+
+/** Any hand-over effect, used between "nothing" and the layer. */
+@Serializable
+data class LayerTransition(val kind: Transition = Transition.FADE, val ms: Int = 300)
+
+/** A live effect on a layer. [amount] is 0..1, [periodMs] is how long one round takes. */
+@Serializable
+data class LayerEffect(val kind: EffectKind, val amount: Float = 0.5f, val periodMs: Int = 1_200)
+
+@Serializable
+enum class EffectKind {
+    /** Brightness over time. */
+    PULSE, BLINK, STROBE, TWINKLE, SHIMMER, RADIATE,
+    /** Movement. */
+    SHAKE, WOBBLE, BOB, WAVE, SWING, SPIN, ZOOM, SCROLL_X, SCROLL_Y, GLITCH,
+    /** Repeats of earlier moments, like a light trail. */
+    ECHO,
+    /** Reveal and hide. */
+    TYPE_ON, SPOTLIGHT, EVAPORATE,
+    /** Shape and tone; these don't move by themselves. */
+    GLOW, OUTLINE, INVERT, MIRROR, KALEIDOSCOPE, VIGNETTE, SCANLINES, DITHER,
+}
 
 @Serializable
 data class Keyframe(
@@ -148,6 +177,10 @@ data class TextSource(
     /** Top row of the text. 4 centres a 5 px font vertically. */
     val y: Int = 4,
     val align: TextAlign = TextAlign.CENTER,
+    /** Scroll between pixels instead of jumping a whole LED at a time. */
+    val smooth: Boolean = false,
+    /** Marquee pauses this long each time the text lines up with the left edge. */
+    val holdMs: Int = 0,
     /** Blank pixels between marquee repetitions. */
     val gap: Int = 6,
     val brightness: Int = 255,
@@ -174,6 +207,10 @@ data class WidgetSource(
     val params: Map<String, String> = emptyMap(),
 ) : LayerSource
 
+/**
+ * Every widget made of several pieces takes a `part` param that draws just one of them, so a look
+ * can keep each piece on its own layer (see `LayerParts` in :core:render).
+ */
 @Serializable
 enum class WidgetKind {
     /**
@@ -188,16 +225,35 @@ enum class WidgetKind {
     LEVEL_FILL,
     /** Vertical bars, e.g. a fake or real equalizer. params: bars, value0..n (templates) or "source=audio". */
     BARS,
-    /** Hands, tick marks and a seconds dot on the ring. params: seconds ("true" default). */
+    /**
+     * Hands, tick marks and seconds. params: seconds ("true" dot on the ring, "hand", "sweep",
+     * "false"), hands ("line", "dots", "sector"), ticks ("12", "4", "60", "none").
+     */
     CLOCK_ANALOG,
     /** Big 5x7 hour in the middle, minutes as a ring that fills over the hour. params: format24. */
     CLOCK_HOUR_RING,
     /** Time since the scene started (e.g. call length), minutes above seconds, rolling digits. */
     TIMER,
-    /** A 0..999 value in big 5x7 digits (3 digits fall back to 3x5). params: value (template). */
+    /**
+     * A 0..999 value in big 5x7 digits (3 digits fall back to 3x5). params: value (template),
+     * font ("5x7" default, "3x5"), grow ("1": digits fattened by one LED; on a SUBTRACT layer this
+     * cuts a dark halo so a number stays readable over busy effects).
+     */
     BIG_VALUE,
     /** Horizontal progress bar with the number above it. params: value (template). */
     BAR,
+    /**
+     * Any template in rolling digits: each character animates when it changes, like the call timer.
+     * params: value (template), font, y, x (blank = centred), style ("roll", "drop", "slide",
+     * "flip", "fade", "dissolve"), spin (ms between slot-machine spins, blank = never).
+     */
+    ROLLING,
+    /** Two or three arcs: hours inside, minutes outside, seconds as a dot. params: seconds. */
+    CLOCK_ARCS,
+    /** Hour and minute as planets on their own orbits. params: seconds. */
+    CLOCK_ORBIT,
+    /** Hours and minutes as columns of bits. */
+    CLOCK_BINARY,
     /** LEDs light one by one from the bottom; the newest one shimmers. params: value (template). */
     DOT_FILL,
 }
@@ -235,6 +291,40 @@ enum class GeneratorKind {
     HEARTBEAT,
     /** Spokes shooting out from the centre. params: periodMs, spokes. */
     BURST,
+    /** Particles spiralling into the centre. params (all particle effects): periodMs, count. */
+    GRAVITY,
+    /** Particles thrown up from the bottom edge and falling back. */
+    FOUNTAIN,
+    /** Two strands winding round each other. */
+    HELIX,
+    /** Diagonal streaks falling across the matrix. */
+    METEORS,
+    /** Slow ribbons of light. */
+    AURORA,
+    /** A ring of particles breathing in and out of shape. */
+    PULSAR,
+    /** Stars streaking out of the centre, accelerating. */
+    WARP,
+    /** Drops running down the columns. */
+    RAIN,
+    /** Rockets that climb and burst. */
+    FIREWORKS,
+    /** Jagged bolts that strike, flicker and fade. params: periodMs, count (bolts per strike). */
+    LIGHTNING,
+    /** A voice-like waveform running right to left. params: speed, amp, gap. */
+    WAVEFORM,
+    /** Arms of light winding out of the centre. params: periodMs, arms. */
+    SPIRAL,
+    /** Slow interference blobs. params: periodMs. */
+    PLASMA,
+    /** A snake wandering over the matrix. params: periodMs (per lap), tail. */
+    SNAKE,
+    /** Scraps tumbling down, swaying. params: periodMs, count. */
+    CONFETTI,
+    /** Electrons on tilted orbits. params: periodMs, count. */
+    ATOM,
+    /** Fire licking up from the bottom edge. params: periodMs (per row climbed), amp (height, 0..1). */
+    FLAME,
 }
 
 /** Reserved for the scripting milestone (sandboxed QuickJS). Renders blank until implemented. */

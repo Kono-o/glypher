@@ -57,7 +57,14 @@ class Presenter(
         val transition: Transition = Transition.AUTO,
         /** Rule order, 0 = most important. Idle is [Int.MAX_VALUE]. */
         val priority: Int = Int.MAX_VALUE,
+        /** Hand-overs chosen for one particular source: source key → transition. Beats [transition]. */
+        val arrivals: Map<String, Transition> = emptyMap(),
+        /** How this target leaves once its moment is over. AUTO = however the next one arrives. */
+        val leave: Transition = Transition.AUTO,
     )
+
+    /** A scene on top of the base. [time] is its own clock; [endsIn] is known for timed ones. */
+    data class Overlay(val scene: Scene, val time: Long, val endsIn: Long? = null, val enter: Transition = Transition.AUTO, val leave: Transition = Transition.AUTO)
 
     enum class Phase { ENTER, MAIN, EXIT }
 
@@ -68,6 +75,8 @@ class Presenter(
         val phase: Phase?,
         val transition: Transition?,
         val transitionProgress: Float = 1f,
+        /** What was showing before [key], while a hand-over is running. */
+        val fromKey: String? = null,
     )
 
     data class Output(val frame: Frame, val nextWakeAt: Long?, val status: Status)
@@ -79,6 +88,7 @@ class Presenter(
         val exitSceneId: String?,
         val priority: Int,
         val transition: Transition,
+        val leave: Transition,
         var phase: Phase,
         var phaseStart: Long,
         var mainStart: Long,
@@ -108,6 +118,8 @@ class Presenter(
      * after an interruption (a call while charging) resumes the loop without replaying the intro.
      */
     private val introduced = HashSet<String>()
+    private var cameFrom: String? = null
+    private var stillActive: Set<String> = emptySet()
 
     /** Forget everything (master switch off, profile change): the next target appears from dark. */
     fun reset() {
@@ -127,7 +139,7 @@ class Presenter(
      */
     fun step(
         target: Target?,
-        overlays: List<Pair<Scene, Long>>,
+        overlays: List<Overlay>,
         stillActive: Set<String>,
         scenes: (String) -> Scene?,
         now: Long,
@@ -138,6 +150,7 @@ class Presenter(
         val desired = target?.takeIf { scenes(it.sceneId) != null }
         val cur = current
         introduced.retainAll(stillActive)
+        this.stillActive = stillActive
 
         // ---- 1. React to what the rules want ------------------------------------------------
         when {
@@ -185,7 +198,7 @@ class Presenter(
                 }
             }
         }
-        handover?.let { if (now - it.start >= it.duration) handover = null }
+        handover?.let { if (now - it.start >= it.duration) { handover = null; cameFrom = null } }
 
         // ---- 3. Render -----------------------------------------------------------------------
         val stage = current
@@ -200,8 +213,12 @@ class Presenter(
             Transitions.mix(h.kind, from, base, progress)
         }
         val frame = if (overlays.isEmpty()) mixed else {
-            val top = safely(overlays.first().first.id) { compositor.renderStack(overlays, ctx) } ?: Frame.BLANK
-            Frame.of(IntArray(mixed.toIntArray().size) { i -> maxOf(mixed[i], top[i]) })
+            val px = mixed.toIntArray()
+            overlays.forEach { o ->
+                val top = overlay(o, ctx, transitionMs)
+                for (i in px.indices) px[i] = maxOf(px[i], top[i])
+            }
+            Frame.of(px)
         }
         lastFrame = mixed
 
@@ -217,8 +234,11 @@ class Presenter(
             }
         }
         (h?.from as? From.Live)?.let { stageWake(it.stage, scenes, now, ctx)?.let(wakes::add) }
-        for ((scene, t) in overlays) {
-            safely(scene.id) { compositor.nextChangeAt(scene, t, ctx) }?.let { wakes += now + (it - t) }
+        for (o in overlays) {
+            safely(o.scene.id) { compositor.nextChangeAt(o.scene, o.time, ctx) }?.let { wakes += now + (it - o.time) }
+            val ms = overlayMs(o, transitionMs)
+            if (o.enter.moves() && o.time < ms) wakes += now + FRAME_MS
+            if (o.leave.moves() && o.endsIn != null) wakes += now + (o.endsIn - ms).coerceAtLeast(FRAME_MS)
         }
 
         val status = Status(
@@ -227,8 +247,22 @@ class Presenter(
             phase = stage?.phase?.takeIf { stage.key != OFF },
             transition = h?.kind,
             transitionProgress = progress,
+            fromKey = cameFrom?.takeIf { h != null && stage?.phase != Phase.EXIT && it != OFF && it != stage?.key },
         )
         return Output(frame, wakes.filter { it > now }.minOrNull() ?: wakes.minOrNull()?.let { now + 1 }, status)
+    }
+
+    private fun Transition.moves() = this != Transition.AUTO && this != Transition.CUT
+    private fun overlayMs(o: Overlay, transitionMs: Long) = transitionMs.coerceIn(1, MAX_MS).let { ms -> o.endsIn?.let { minOf(ms, (o.time + it) / 2) } ?: ms }.coerceAtLeast(1)
+
+    private fun overlay(o: Overlay, ctx: RenderContext, transitionMs: Long): Frame {
+        val frame = safely(o.scene.id) { compositor.render(o.scene, o.time, ctx) } ?: return Frame.BLANK
+        val ms = overlayMs(o, transitionMs)
+        return when {
+            o.enter.moves() && o.time < ms -> Transitions.mix(o.enter, Frame.BLANK, frame, o.time.toFloat() / ms, glow = false)
+            o.leave.moves() && o.endsIn != null && o.endsIn < ms -> Transitions.mix(o.leave, frame, Frame.BLANK, 1 - o.endsIn.coerceAtLeast(0).toFloat() / ms, glow = false)
+            else -> frame
+        }
     }
 
     // ---- internals ------------------------------------------------------------------------------
@@ -262,13 +296,17 @@ class Presenter(
             exitSceneId = target.exitSceneId,
             priority = target.priority,
             transition = target.transition,
+            leave = target.leave,
             phase = if (hasIntro) Phase.ENTER else Phase.MAIN,
             phaseStart = now,
             // Keep the rule's own clock (one-shots are timed from it) unless an intro delays the loop.
             mainStart = if (hasIntro) now else minOf(target.since, now),
         )
-        val kind = target.transition.takeIf { it != Transition.AUTO } ?: defaultTransition
+        val kind = current?.let { target.arrivals[it.key] }?.takeUnless { it == Transition.AUTO }
+            ?: current?.takeIf { it.key != target.key && it.key !in stillActive }?.leave?.takeUnless { it == Transition.AUTO }
+            ?: target.transition.takeIf { it != Transition.AUTO } ?: defaultTransition
         val previous = current
+        cameFrom = previous?.key
         val origin = from ?: when {
             handover != null -> From.Still(lastFrame)
             previous == null -> From.Still(Frame.BLANK)

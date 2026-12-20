@@ -66,13 +66,32 @@ notifications). One install replaces a drawer of single-purpose glyph toys.
 
 ## 5. Information architecture
 
-Bottom navigation, four tabs:
+Four destinations share bottom navigation. Detail pages use Back to return to the previous list.
 
-1. **Home**: live matrix mirror, master switch, active profile picker, "what's showing and why",
-   quick test buttons, setup checklist until complete.
-2. **Studio**: scene library (grid of live thumbnails) → scene editor.
-3. **Rules**: active profile's rule list (drag to reorder), rule editor, profiles, simulator.
-4. **Settings**: brightness, frame-rate cap, permissions, takeover guide, diagnostics, about/licences.
+1. **Home** shows the master switch, live matrix, output status and current look. It links to setup,
+   the simulator and eight everyday moments. Simulation overrides remain active until cleared.
+2. **Moments** searches triggers and looks, filters ongoing, one-time, custom and disabled moments,
+   and makes **new rules** from any trigger ("+ Rule"). A moment has up to five tabs: Looks, My looks,
+   Apps & people, Start & end, and Rule (conditions, duration, cooldown). Choosing a main look
+   enables the moment.
+3. **Studio** searches the library, filters personal looks and presets, and opens a full-screen
+   editor: Layers, Draw (or Settings), Effects, Motion and Look share one canvas, timeline and
+   playback controls. Presets can't be edited or deleted: opening one starts a **remix**, a copy
+   taken apart into layers. Leaving with unsaved changes offers Save, Discard and Cancel. Personal
+   looks can be deleted after a confirmation that names the moments using them.
+4. **Settings** contains toy setup, permission links, matrix output, transition defaults,
+   diagnostics and licences.
+
+**Flow** (linked from Home) shows how one look leads to the next:
+- **Connections**: small stories drawn as diagrams ("A phone call", "Charging up", …), looks joined by
+  arrows. The little matrix beside an arrow plays the effect between the two; tap it to change that
+  effect. Tap a look to change, test or connect it. Red is happening now. Moments outside the
+  stories, including custom rules, and any extra connections the user made are listed below.
+- **Priority**: every rule in order, reordered by dragging its grip (or accessibility actions).
+
+**Simulator** plays short films (a call, charging, earphones, a delivery), switches ongoing moments
+on, fires one-off ones, and fakes battery and progress values. The header names what is on the
+matrix and what is waiting under it.
 
 ## 6. Features
 
@@ -85,6 +104,13 @@ Priorities: **P0** = MVP (v0.1), **P1** = v0.2-0.3, **P2** = later.
 - **Tools**: pencil, eraser, line, rectangle, ellipse (outline/filled), flood fill, eyedropper,
   move/shift (wraps optional), mirror painting (H, V, quad), rotate 90°, flip, invert, clear.
 - **Brightness**: 16-step palette (0..255) plus custom; "full" default.
+- **Add a layer**: a gallery of icons, motion, clocks, text and gauges, searchable.
+- **Layer effects**: any number per layer, in order, each with strength and round time (pulse,
+  twinkle, wave, glow, outline, kaleidoscope, dither, evaporate…). A layer can come in and go out
+  with any transition, and runs at 0.1× to 4× speed.
+- **Take apart**: split a widget into its parts (hour, minutes, ring…), or turn any layer into
+  frames to draw on. Copy and paste between frames, blend to the next frame, draw on every frame.
+- **Length**: change how long a look lasts; "Stretch everything" retimes all layers to fit.
 - **Frames timeline** (P0): thumbnails strip, add/duplicate/delete/reorder, per-frame duration,
   loop mode (loop / once / ping-pong), onion skin (previous frame at 25%), play/pause.
 - **Layers** (P0): add/remove/reorder/hide, opacity, blend (max, normal, add, subtract, multiply,
@@ -118,6 +144,9 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
 |---|---|---|---|
 | Idle (no rule active) | state | P0 | profile idle scene |
 | Charging / fast charging / full / low battery | state | P0 | battery broadcast |
+| Earphones, Bluetooth and Wi-Fi connected / disconnected / failed | event | P0 | system callbacks |
+| Silent, Do Not Disturb, airplane mode switched on / off | state/event | P0 | broadcasts |
+| Shaken side to side / up and down, turned face down / up | event | P0 | accelerometer, phone awake only |
 | Charger connected / disconnected | event | P0 | battery broadcast |
 | Call ringing / in call | state | P0 | TelephonyCallback |
 | Missed call / call ended | event | P0 | TelephonyCallback |
@@ -141,9 +170,17 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
   equals, nested any/all/not).
 - **Action**: scene, takeover/overlay, duration (while active / N seconds / N loops / until the
   notification is dismissed), min display time (anti-flicker), cooldown, transition (Default =
-  the app-wide setting, or cut, fade, dip to dark, dissolve, wipe down/up, sweep, iris, push up),
+  the app-wide setting, or one of 34 effects) for the start and, separately, for the end,
   optional **intro** (played once when the rule takes over) and **outro** (played once after a
   lasting moment ends, skipped when something more important interrupts).
+- **Taking turns**: a moment (or the clock) can hold several looks and change every time, every few
+  minutes, hour, day or week. Looks come from a shuffled deck: all get a turn before any repeats,
+  and the same one never shows twice in a row. Turns survive a restart.
+- **Apps & people**: notifications and calls can show a different look for an app or a person.
+  People win over apps; everyone else gets the usual look.
+- **Custom rules**: any trigger can have rules of the user's own, which they can rename and delete.
+- **Hand-overs per pair**: the profile can name an effect for one source → destination (e.g. Clock →
+  Charging = Zap, and something else on the way back). It beats the rule's own transition.
 - **Priority** = order in the list; drag to reorder. Highest active takeover wins; up to 2 overlays
   above it.
 - **"Why is this showing?"** (P0): per-rule status (showing / active but hidden by X / inactive /
@@ -166,7 +203,8 @@ and asks the user to confirm the selection (there is no API to check it).
 ### 6.7 Library and sharing
 
 - Built-in presets (P0): stacked clock, charging ring, incoming call, camera dot, now playing,
-  notification ping. Read-only; "Duplicate to edit".
+  notification ping. About 345
+  now, all stacks of layers. Read-only; remixing makes a copy.
 - `.glyph` import/export through the Android share sheet and file picker (P0).
 - Packs (`.glyphpack` zip of `.glyph` + previews) (P1). QR code for small scenes (P2).
 - Community gallery (P2, needs a backend and moderation; out of scope for v1).
@@ -200,7 +238,7 @@ them afterwards. Unverified on 4a Pro (spike S7).
 
 ### 6.11 Settings (P0)
 
-Master switch; global brightness; max fps (default 30); re-assert interval (default 3 s; 0 = off);
+Master switch; global brightness; clock format (12-hour, 24-hour, like the phone); max fps (default 30); re-assert interval (default 3 s; 0 = off);
 preview-only mode; keep animating with screen off (P1, warns about battery); quiet hours (P1;
 optionally follow Nothing's Glyph bedtime); diagnostics (link status, frames sent, last error,
 rule trace, event log; export as text).

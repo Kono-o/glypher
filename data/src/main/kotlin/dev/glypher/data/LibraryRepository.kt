@@ -28,7 +28,9 @@ class LibraryRepository(
      */
     suspend fun seedBuiltIns(seededRuleIds: Set<String>): Set<String> {
         val now = clock()
-        BuiltInPresets.scenes.forEach { db.scenes().upsert(toEntity(it, builtIn = true, now)) }
+        // Only what changed since the last start: usually nothing.
+        val stored = db.scenes().getAll().associate { it.id to it.json }
+        BuiltInPresets.scenes.forEach { if (stored[it.id] != GlyphJson.encodeScene(it)) db.scenes().upsert(toEntity(it, builtIn = true, now)) }
         val preset = BuiltInPresets.defaultProfile
         db.profiles().insertIfMissing(listOf(toEntity(preset, position = 0, builtIn = true, now)))
 
@@ -84,19 +86,11 @@ class LibraryRepository(
             val profile = decodeProfile(entity.json) ?: return@forEach
             val repaired = profile.copy(
                 idleSceneId = profile.idleSceneId?.let { if (it == id) preset.idleSceneId else it },
+                idleShuffle = profile.idleShuffle?.let { s -> s.copy(sceneIds = s.sceneIds - id) }?.takeIf { it.sceneIds.size > 1 },
+                // A custom rule whose only look is gone has nothing to show: drop it.
                 rules = profile.rules.mapNotNull { rule ->
-                    val a = rule.action
-                    if (a.sceneId != id && a.enterSceneId != id && a.exitSceneId != id) return@mapNotNull rule
-                    val main = if (a.sceneId == id) fallbackFor[rule.id] else a.sceneId
-                    // A custom rule whose only look is gone has nothing to show: drop it.
-                    main ?: return@mapNotNull null
-                    rule.copy(
-                        action = a.copy(
-                            sceneId = main,
-                            enterSceneId = a.enterSceneId.takeIf { it != id },
-                            exitSceneId = a.exitSceneId.takeIf { it != id },
-                        ),
-                    )
+                    val main = if (rule.action.sceneId == id) rule.action.shuffle?.sceneIds?.firstOrNull { it != id } ?: fallbackFor[rule.id] else rule.action.sceneId
+                    main?.let { rule.action.copy(sceneId = it).mapScenes { s -> s.takeIf { s != id } } }?.let { rule.copy(action = it) }
                 },
             )
             if (repaired != profile) db.profiles().upsert(toEntity(repaired, entity.position, entity.builtIn, clock()))
@@ -112,16 +106,8 @@ class LibraryRepository(
             val remapped = p.copy(
                 id = if (BuiltInPresets.isBuiltIn(p.id)) newId() else p.id,
                 idleSceneId = p.idleSceneId?.let { idMap[it] ?: it },
-                rules = p.rules.map { r ->
-                    val a = r.action
-                    r.copy(
-                        action = a.copy(
-                            sceneId = idMap[a.sceneId] ?: a.sceneId,
-                            enterSceneId = a.enterSceneId?.let { idMap[it] ?: it },
-                            exitSceneId = a.exitSceneId?.let { idMap[it] ?: it },
-                        ),
-                    )
-                },
+                idleShuffle = p.idleShuffle?.let { s -> s.copy(sceneIds = s.sceneIds.map { idMap[it] ?: it }) },
+                rules = p.rules.map { r -> r.copy(action = r.action.mapScenes { idMap[it] ?: it } ?: r.action) },
             )
             saveProfile(remapped, position = 100 + i)
         }
