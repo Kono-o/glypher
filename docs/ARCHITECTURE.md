@@ -312,8 +312,9 @@ audio ──MediaExtractor/MediaCodec decode──▶ PCM ──MediaCodec Opus 
 - Notification listener stores package + key for events; caller name, media title/artist and
   progress live only in memory while relevant. A notification's sender, chat and title are
   matched against "people" glyphs in memory and dropped; its text is read only while some People &
-  apps rule looks for words, and is dropped once the rules are checked. `ContextHub.senders` keeps the
-  last 40 sender names in memory (not on disk) to offer when choosing people. Only names and words the
+  apps rule looks for words, and is dropped once the rules are checked. `Faces` keeps a 96 px picture for each name in a People & apps rule (from the contact picker or the
+  sender's notification icon) in `filesDir/faces`, and deletes those no rule names. `ContextHub.senders` keeps the
+  last 40 sender names (and their pictures) in memory (not on disk) to offer when choosing people. Only names and words the
   user typed in or picked are stored. Nothing is logged.
 - Calls: `CallDesk` (`:core:rules`) joins telephony (`CallSource`) and app call notifications into
   `CALL_RINGING`/`CALL_ACTIVE`, `call.name`, `call.app`, and `CALL_ENDED`/`CALL_MISSED` events.

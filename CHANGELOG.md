@@ -7,6 +7,11 @@ what the app shows on its Updates page.
 
 ## 0.0.3 (2026-12-21)
 
+- **Aliases**: give a person every name they go by and tie each one to its app, so "lonely mc" only counts on Discord and "Mayank" on WhatsApp. Names picked from recent messages are tied to their app for you
+- **Transitions inside an event**: tap the line between intro and main glyph (or main and outro) to choose how one hands over to the next
+- **Fireworks** have bright sparks again, with a sharp bang that slows down naturally
+- **People & apps** shows profile pictures: from your contacts, and from the pictures WhatsApp, Telegram, Instagram and other apps put on their notifications
+- **Home** fits more: a more compact top, search tucked behind an icon, so events show as soon as you open the app
 - **Fireworks** burst properly now: a quick spark goes up and opens into a round, even burst that twinkles out, instead of a long streak and a drooping blob
 - **Home** is tidier: a smaller matrix, People & apps and Flow as tiles, and compact event filters. People & apps rules read as one sentence, with app icons and glyphs in the line
 - **People & apps**: a message now plays its notification animation, then turns into the person's picture with the usual transitions and goes back after a few seconds, instead of drawing the picture on top. Choose the animation and the picture separately, and turn on Linger to keep the picture until you've seen the message

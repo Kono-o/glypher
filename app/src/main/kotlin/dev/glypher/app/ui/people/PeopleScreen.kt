@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -131,9 +134,10 @@ fun PeopleScreen(runtime: GlypherRuntime, nav: Navigator) {
 @Composable
 private fun Faces(rule: WhoRule) = Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
     val shown = 5
-    rule.apps.take(3).forEach { AppIcon(it, 34) }
-    rule.names.take(shown - rule.apps.take(3).size).forEach { Initial(it, 34) }
-    val more = rule.apps.size + rule.names.size - minOf(3, rule.apps.size) - minOf(rule.names.size, shown - minOf(3, rule.apps.size))
+    val apps = rule.allApps
+    apps.take(3).forEach { AppIcon(it, 34) }
+    rule.names.take(shown - apps.take(3).size).forEach { Avatar(it, 34) }
+    val more = apps.size + rule.names.size - minOf(3, apps.size) - minOf(rule.names.size, shown - minOf(3, apps.size))
     if (more > 0) Text("+$more", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
 }
 
@@ -147,4 +151,24 @@ internal fun AppIcon(id: String, size: Int) {
 internal fun Initial(name: String, size: Int) = Box(Modifier.size(size.dp).background(GlypherColors.Outline, CircleShape), contentAlignment = Alignment.Center) {
     val first = name.trim().ifEmpty { " " }.let { String(Character.toChars(it.codePointAt(0))) }
     Text(first.uppercase(), style = MaterialTheme.typography.titleMedium, color = GlypherColors.White)
+}
+
+/** Bumped whenever a picture is saved, so faces on screen look again. */
+internal var faceTick by androidx.compose.runtime.mutableIntStateOf(0)
+
+/** Their picture: the one kept for them, else [photo] (e.g. from a notification), else their initial. */
+@Composable
+internal fun Avatar(name: String, size: Int, photo: android.graphics.Bitmap? = null) {
+    val context = LocalContext.current
+    val kept = produceState<ImageBitmap?>(null, name, faceTick) {
+        value = withContext(Dispatchers.IO) { dev.glypher.engine.Faces.load(context, name)?.asImageBitmap() }
+    }.value
+    val picture = kept ?: photo?.asImageBitmap()
+    if (picture != null) Image(picture, name, Modifier.size(size.dp).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    else Initial(name, size)
+}
+
+/** Keeps a picture for [name] and refreshes the faces on screen. */
+internal fun keepFace(context: Context, name: String, photo: android.graphics.Bitmap) {
+    runCatching { dev.glypher.engine.Faces.save(context, name, photo) }.onSuccess { faceTick++ }
 }

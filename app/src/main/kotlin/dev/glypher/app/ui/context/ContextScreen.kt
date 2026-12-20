@@ -100,6 +100,8 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
 
     var slot by rememberSaveable { mutableStateOf(SequenceSlot.LOOP) }
     var tab by rememberSaveable { mutableStateOf(EventTab.GLYPHS) }
+    /** The hand-over being chosen: 0 = intro → main, 1 = main → outro. */
+    var linking by remember { mutableStateOf<Int?>(null) }
     /** Multi-select is on, even while fewer than two glyphs are ticked. */
     var taking by rememberSaveable(shuffle != null) { mutableStateOf(shuffle != null) }
     var livePhase by remember { mutableStateOf<Presenter.Phase?>(null) }
@@ -153,8 +155,9 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
                 SequencePreview(
                     intro, showing, outro, action.transition.takeIf { it != Transition.AUTO } ?: settings.transition,
                     settings.transitionMs.toLong(), t, ctx, 144.dp, leave = action.exitTransition,
+                    introHandover = action.introHandover, outroHandover = action.outroHandover,
                 ) { livePhase = it }
-                SequenceStrip(intro, showing, outro, event.canHaveOutro, slot, livePhase, t, ctx) {
+                SequenceStrip(intro, showing, outro, event.canHaveOutro, slot, livePhase, t, ctx, listOf(action.introHandover, action.outroHandover), { linking = it }) {
                     slot = it
                     if (tab.ordinal > EventTab.MINE.ordinal) tab = EventTab.GLYPHS
                 }
@@ -262,6 +265,24 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
                             onDelete = if (BuiltInPresets.isBuiltIn(scene.id)) null else ({ delete(scene) }), multi = taking && slot == SequenceSlot.LOOP,
                         ) { pick(scene.id) }
                     }
+                }
+            }
+        }
+    }
+    linking?.let { which ->
+        val act = action
+        FullDialog({ linking = null }) {
+            Page(if (which == 0) "Intro to main" else "Main to outro", { linking = null }) {
+                item("pick") {
+                    Text(
+                        if (which == 0) "How the intro hands over to the main glyph. Default goes straight on." else "How the main glyph hands over to the outro. Default is a quick fade.",
+                        Modifier.padding(horizontal = 24.dp).padding(bottom = 14.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
+                    )
+                    TransitionPicker(
+                        (if (which == 0) act?.introHandover else act?.outroHandover) ?: Transition.AUTO, t, ctx, settings.transitionMs.toLong(),
+                        includeDefault = true, defaultKind = if (which == 0) Transition.CUT else Transition.FADE,
+                        from = if (which == 0) intro else selected, to = if (which == 0) selected else outro,
+                    ) { kind -> save { p -> event.updateAction(p) { if (which == 0) it.copy(introHandover = kind) else it.copy(outroHandover = kind) } } }
                 }
             }
         }

@@ -200,6 +200,13 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
   glyph, otherwise it does nothing. Rules run just above the general notification and ringing rules,
   in list order, so they beat those but not an alarm; a message a rule claims doesn't also start the
   general notification rule. "Try a message" and "Try a call" play the rule. The simulator lists them.
+- **Aliases**: a rule's names are one person's names (or several people). Each name can be tied to
+  apps (`WhoRule.nameApps`): it then counts only in those apps, whatever the rule's app list says;
+  untied names count in the rule's apps. Picking someone from "Wrote or called lately" ties the name to
+  the app they wrote in. Profile pictures come from the contact picker or the sender's notification.
+- **Hand-overs inside an event**: an event with an intro (or outro) can choose the transition from intro
+  to main glyph (`introHandover`, default straight on) and from main glyph to outro (`outroHandover`,
+  default a quick fade), by tapping the line between the stages.
 - **Calls from apps**: WhatsApp, Discord, Instagram, Telegram and any app that posts a call
   notification (`CATEGORY_CALL`) ring and hold calls like phone calls: ringing for incoming call
   notifications (call type, or a full-screen intent without a running timer), in a call for the

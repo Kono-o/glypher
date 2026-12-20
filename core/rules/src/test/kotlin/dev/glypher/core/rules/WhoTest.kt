@@ -54,6 +54,17 @@ class WhoTest {
     }
 
     @Test
+    fun `an alias tied to an app only counts there`() {
+        val who = FromWho(apps = setOf("whatsapp"), names = listOf("Mayank", "lonely mc"), only = mapOf("lonely mc" to setOf("discord")))
+        assertTrue(WhoMatcher.matches(who, "whatsapp", "Mayank"))
+        assertTrue(WhoMatcher.matches(who, "discord", "lonely mc"))
+        assertFalse(WhoMatcher.matches(who, "whatsapp", "lonely mc"))
+        assertFalse(WhoMatcher.matches(who, "discord", "Mayank"))
+        val rule = WhoRule("3", apps = listOf("whatsapp"), names = listOf("Mayank", "lonely mc"), nameApps = mapOf("lonely mc" to listOf("discord"), "gone" to listOf("x")), messageSceneId = "cat")
+        assertEquals(listOf("whatsapp", "discord"), rule.allApps)
+    }
+
+    @Test
     fun `words are looked for in the text and an empty list means any`() {
         assertTrue(WhoMatcher.matches(FromWho(words = listOf("urgent", "now")), "a", "Sam", text = "Come NOW!"))
         assertFalse(WhoMatcher.matches(FromWho(words = listOf("urgent")), "a", "Sam", text = "insurgents"))

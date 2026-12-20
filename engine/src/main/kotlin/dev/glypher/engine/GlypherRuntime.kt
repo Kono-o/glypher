@@ -125,6 +125,13 @@ class GlypherRuntime private constructor(context: Context) {
                 .collect(motion::setNeeded)
         }
         // Message text is only looked at while some rule wants to find words in it.
+        scope.launch {
+            library.profiles.collect { list ->
+                val names = list.flatMap { p -> p.who.flatMap { it.names } }
+                hub.chosenNames = names.map(Faces::key).toSet()
+                safely("tidy faces") { Faces.keepOnly(appContext, names) }
+            }
+        }
         scope.launch { library.profiles.collect { list -> hub.wantsText = list.any { p -> p.who.any { it.enabled && it.isReady && it.words.isNotEmpty() } } } }
         scope.launch {
             safely("seed built-ins") {

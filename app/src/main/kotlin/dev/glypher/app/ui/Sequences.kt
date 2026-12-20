@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -207,9 +209,11 @@ fun SequencePreview(
     ctx: RenderContext,
     size: Dp,
     leave: Transition = Transition.AUTO,
+    introHandover: Transition = Transition.AUTO,
+    outroHandover: Transition = Transition.AUTO,
     onPhase: ((Presenter.Phase?) -> Unit)? = null,
 ) {
-    val presenter = remember(intro?.id, loop?.id, outro?.id, transition, leave, durationMs) { Presenter(LocalCompositorHolder.compositor) }
+    val presenter = remember(intro?.id, loop?.id, outro?.id, transition, leave, durationMs, introHandover, outroHandover) { Presenter(LocalCompositorHolder.compositor) }
     val introLen = intro?.let { SceneTiming.onceLength(it) } ?: 0
     val outroLen = outro?.let { SceneTiming.onceLength(it) } ?: 0
     val loopLen = (loop?.let { SceneTiming.cycleOf(it) } ?: 2_500L).coerceIn(2_000L, 4_000L)
@@ -224,7 +228,7 @@ fun SequencePreview(
         lastLt[0] = lt
         val active = lt < durationMs + introLen + loopLen
         val target = if (active) {
-            Presenter.Target("event", loop.id, 0, intro?.id, outro?.id, transition, priority = 1, leave = leave)
+            Presenter.Target("event", loop.id, 0, intro?.id, outro?.id, transition, priority = 1, leave = leave, introHandover = introHandover, outroHandover = outroHandover)
         } else null
         val out = presenter.step(target, emptyList(), if (active) setOf("event") else emptySet(), scenes::get, lt, ctx, transition.takeIf { it != Transition.AUTO } ?: Transition.FADE, durationMs)
         out.frame to out.status.phase
@@ -249,12 +253,31 @@ fun SequenceStrip(
     playing: Presenter.Phase?,
     t: Long,
     ctx: RenderContext,
+    /** The hand-overs between neighbouring stages: intro → main, main → outro. */
+    links: List<Transition> = emptyList(),
+    onLink: ((Int) -> Unit)? = null,
     onSlot: (SequenceSlot) -> Unit,
 ) {
     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         val slots = if (showOutro) SequenceSlot.entries else SequenceSlot.entries - SequenceSlot.OUTRO
         slots.forEachIndexed { i, slot ->
-            if (i > 0) Box(Modifier.weight(0.3f).padding(bottom = 30.dp).size(width = 1.dp, height = 1.dp).background(GlypherColors.Faint))
+            if (i > 0) {
+                // The line between two stages: tap it to choose how one hands over to the next.
+                val kind = links.getOrNull(i - 1) ?: Transition.AUTO
+                val link = onLink?.takeIf { (i == 1 && intro != null) || (i == 2 && outro != null) }
+                Column(
+                    Modifier.weight(0.45f).padding(bottom = 30.dp).then(if (link != null) Modifier.press(RoundedCornerShape(12.dp), GlypherColors.Black) { link(i - 1) } else Modifier)
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(if (kind == Transition.AUTO) GlypherColors.Faint else GlypherColors.White))
+                    if (link != null) Text(
+                        if (kind == Transition.AUTO) "+" else dev.glypher.core.render.Transitions.label(kind).uppercase(),
+                        Modifier.padding(top = 4.dp), style = DotStyle.copy(fontSize = 11.sp, letterSpacing = 0.sp),
+                        color = if (kind == Transition.AUTO) GlypherColors.Faint else GlypherColors.White, maxLines = 1,
+                    )
+                }
+            }
             val scene = when (slot) {
                 SequenceSlot.INTRO -> intro
                 SequenceSlot.LOOP -> loop

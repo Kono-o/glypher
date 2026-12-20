@@ -122,7 +122,7 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
             val apps = rule.apps.map { rememberAppFace(it)?.name ?: "…" }
             Group(
                 listOf(
-                    { s -> NavRow(s, "People", rule.names.joinToString(", ").ifEmpty { "Anyone" }) { asking = Asking.PEOPLE } },
+                    { s -> NavRow(s, "People", rule.names.joinToString(", ").ifEmpty { "Anyone" } + if (rule.nameApps.isNotEmpty()) " · some only in certain apps" else "") { asking = Asking.PEOPLE } },
                     { s -> NavRow(s, "Apps", apps.joinToString(", ").ifEmpty { "Any app" }) { asking = Asking.APPS } },
                     { s -> NavRow(s, "Words", rule.words.joinToString(", ").ifEmpty { "Anything. Messages only" }) { asking = Asking.WORDS } },
                 ),
@@ -146,7 +146,7 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
 
     val close = { asking = null }
     when (asking) {
-        Asking.PEOPLE -> PeopleDialog(runtime, rule.names, rule.apps, close) { change(rule.copy(names = it)) }
+        Asking.PEOPLE -> PeopleDialog(runtime, rule, close, ::change)
         Asking.APPS -> AppsDialog(rule.apps, close) { change(rule.copy(apps = it)) }
         Asking.WORDS -> TextDialog("Words", "Only messages with one of these in them, separated by commas.", rule.words.joinToString(", "), close) { text ->
             change(rule.copy(words = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }))
@@ -208,12 +208,12 @@ private const val TRY_MS = 8_000L
 
 internal fun GlypherRuntime.pretendMessage(rule: WhoRule) = hub.emitNow { now ->
     ContextEvent(
-        EventKey.NOTIFICATION, now, sourcePackage = rule.apps.firstOrNull() ?: "simulator", dismissKey = TRY_KEY,
+        EventKey.NOTIFICATION, now, sourcePackage = rule.nameApps[rule.names.firstOrNull()]?.firstOrNull() ?: rule.apps.firstOrNull() ?: "simulator", dismissKey = TRY_KEY,
         attributes = mapOf(ContextEvent.PERSON to (rule.names.firstOrNull() ?: "Sam"), ContextEvent.CHAT to rule.names.firstOrNull().orEmpty(), ContextEvent.TEXT to rule.words.firstOrNull().orEmpty()),
     )
 }
 
-internal fun WhoRule.callValues() = mapOf("call.name" to (names.firstOrNull() ?: "Sam"), "call.app" to apps.firstOrNull().orEmpty())
+internal fun WhoRule.callValues() = mapOf("call.name" to (names.firstOrNull() ?: "Sam"), "call.app" to (nameApps[names.firstOrNull()]?.firstOrNull() ?: apps.firstOrNull()).orEmpty())
 
 @Composable
 private fun TextDialog(title: String, hint: String, start: String, onClose: () -> Unit, onDone: (String) -> Unit) {
@@ -250,28 +250,44 @@ private fun AppsDialog(chosen: List<String>, onClose: () -> Unit, change: (List<
     }
 }
 
-/** Type a name, take one from contacts, or pick somebody who wrote lately. */
+/**
+ * One person under all their names: type one, take one from contacts, or pick somebody who wrote lately.
+ * Each name can be tied to the apps it is used in ("lonely mc" on Discord); someone picked from a
+ * notification is tied to that app straight away.
+ */
 @Composable
-private fun PeopleDialog(runtime: GlypherRuntime, names: List<String>, apps: List<String>, onClose: () -> Unit, change: (List<String>) -> Unit) = FullDialog(onClose) {
+private fun PeopleDialog(runtime: GlypherRuntime, rule: WhoRule, onClose: () -> Unit, change: (WhoRule) -> Unit) = FullDialog(onClose) {
     val context = LocalContext.current
     val seen by runtime.hub.senders.collectAsStateWithLifecycle()
     var typed by remember { mutableStateOf("") }
-    fun add(name: String) { name.trim().takeIf { n -> n.isNotEmpty() && names.none { it.equals(n, true) } }?.let { change(names + it) } }
+    var tying by remember { mutableStateOf<String?>(null) }
+    val names = rule.names
+    fun add(name: String, photo: android.graphics.Bitmap? = null, app: String? = null) {
+        val n = name.trim().takeIf { it.isNotEmpty() } ?: return
+        val existing = names.firstOrNull { it.equals(n, true) }
+        photo?.let { keepFace(context, existing ?: n, it) }
+        if (existing == null) change(rule.copy(names = names + n, nameApps = if (app != null) rule.nameApps + (n to listOf(app)) else rule.nameApps))
+        else if (app != null && rule.nameApps[existing]?.isNotEmpty() == true) change(rule.copy(nameApps = rule.nameApps + (existing to (rule.nameApps.getValue(existing) + app).distinct())))
+    }
+    fun remove(name: String) = change(rule.copy(names = names - name, nameApps = rule.nameApps - name))
     val contacts = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching {
-            context.contentResolver.query(uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0)?.let(::add) }
+            val name = context.contentResolver.query(uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            // The picker lets us read this one contact, photo included; nothing else in the address book.
+            val photo = runCatching { ContactsContract.Contacts.openContactPhotoInputStream(context.contentResolver, uri, false)?.use(android.graphics.BitmapFactory::decodeStream) }.getOrNull()
+            name?.let { add(it, photo) }
         }
     }
-    val lately = seen.filter { s -> (apps.isEmpty() || s.app in apps) && names.none { it.equals(s.name, true) } }.distinctBy { it.name.lowercase() to it.app }
+    val lately = seen.filter { s -> names.none { it.equals(s.name, true) && rule.nameApps[it].let { a -> a == null || s.app in a } } }.distinctBy { it.name.lowercase() to it.app }
     Page("People", onClose, actions = { Pill("Done", primary = true) { add(typed); onClose() } }) {
         item("add") {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(
-                    "Write the name as the app shows it. Apps can use different names for one person, so add them all. Group chats and channels like #general work too.",
+                    "Add every name this person goes by: their contact name, usernames and nicknames. Tie a name to the apps it's used in, so \"lonely mc\" only counts on Discord. Group chats and channels like #general work too.",
                     Modifier.padding(horizontal = 8.dp).padding(bottom = 6.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
                 )
-                Field("Name or chat", typed) { typed = it }
+                Field("Name, username or chat", typed) { typed = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Add", primary = typed.isNotBlank()) { add(typed); typed = "" }
                     Pill("From contacts") { runCatching { contacts.launch(null) } }
@@ -279,13 +295,20 @@ private fun PeopleDialog(runtime: GlypherRuntime, names: List<String>, apps: Lis
             }
         }
         if (names.isNotEmpty()) item("chosen") {
-            SectionHeader("Chosen")
+            SectionHeader("Names")
             Group(names.map { name ->
                 { shape ->
-                    RowSurface(shape, onClick = null, minHeight = 64.dp) {
-                        Initial(name, 38)
-                        Text(name, Modifier.weight(1f).padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium, color = GlypherColors.White)
-                        IconTap("Remove $name", { change(names - name) }) { TrashIcon() }
+                    val only = rule.nameApps[name].orEmpty()
+                    RowSurface(shape, onClick = { tying = name }, minHeight = 68.dp) {
+                        Avatar(name, 40)
+                        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                            Text(name, style = MaterialTheme.typography.titleMedium, color = GlypherColors.White)
+                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (only.isEmpty()) Text(if (rule.apps.isEmpty()) "Any app" else "In the rule's apps", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+                                else { Text("Only in", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted); only.forEach { AppIcon(it, 20) } }
+                            }
+                        }
+                        IconTap("Remove $name", { remove(name) }) { TrashIcon() }
                     }
                 }
             })
@@ -293,13 +316,45 @@ private fun PeopleDialog(runtime: GlypherRuntime, names: List<String>, apps: Lis
         item("lately.title") {
             SectionHeader("Wrote or called lately")
             if (lately.isEmpty()) Text(
-                if (apps.isEmpty()) "Nobody since Glypher started. Names show up here as messages come in." else "Nobody in the chosen apps since Glypher started. Names show up here as messages come in.",
+                "Nobody since Glypher started. Names show up here as messages come in.",
                 Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
             )
         }
         itemsIndexed(lately, key = { _, s -> s.app + "/" + s.name }) { i, s ->
             Box(Modifier.padding(horizontal = 16.dp, vertical = 1.5.dp)) {
-                NavRow(groupShape(i, lately.size), s.name, rememberAppFace(s.app)?.name, trailing = "Add", leading = { AppIcon(s.app, 38) }) { add(s.name) }
+                NavRow(groupShape(i, lately.size), s.name, rememberAppFace(s.app)?.name, trailing = "Add", leading = {
+                    Box {
+                        Avatar(s.name, 40, s.photo)
+                        Box(Modifier.align(Alignment.BottomEnd)) { AppIcon(s.app, 18) }
+                    }
+                }) { add(s.name, s.photo, s.app) }
+            }
+        }
+    }
+    tying?.let { name ->
+        NameAppsDialog(name, rule.nameApps[name].orEmpty(), (rule.allApps + CHAT_APPS).distinct(), { tying = null }) { apps ->
+            change(rule.copy(nameApps = if (apps.isEmpty()) rule.nameApps - name else rule.nameApps + (name to apps)))
+        }
+    }
+}
+
+/** Which apps one name counts in. None ticked = the rule's apps (or any). */
+@Composable
+private fun NameAppsDialog(name: String, chosen: List<String>, offered: List<String>, onClose: () -> Unit, change: (List<String>) -> Unit) = FullDialog(onClose) {
+    val context = LocalContext.current
+    val installed by produceState(emptyList<InstalledApp>()) { value = withContext(Dispatchers.IO) { installedApps(context) } }
+    val list = installed.filter { it.id in offered || it.id in chosen }.sortedBy { a -> if (a.id in chosen) -1 else offered.indexOf(a.id) }
+    Page("Where is it “$name”?", onClose, actions = { Pill("Done", primary = true, onClick = onClose) }) {
+        item("about") {
+            Text(
+                "Tick the apps where they go by this name. Tick none and it counts wherever the rule listens.",
+                Modifier.padding(horizontal = 24.dp).padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
+            )
+        }
+        itemsIndexed(list, key = { _, a -> a.id }) { i, app ->
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 1.dp)) {
+                val on = app.id in chosen
+                RadioRow(groupShape(i, list.size), app.name, null, on, { Image(app.icon, null, Modifier.size(40.dp)) }, multi = true) { change(if (on) chosen - app.id else chosen + app.id) }
             }
         }
     }

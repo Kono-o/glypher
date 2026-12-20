@@ -412,6 +412,13 @@ fun UndoIcon(enabled: Boolean, back: Boolean) = LineIcon(22.dp) { s ->
 }
 
 @Composable
+fun SearchIcon(color: Color = GlypherColors.White) = LineIcon(22.dp) { s ->
+    val w = size.width
+    drawCircle(color, w * 0.3f, Offset(w * 0.42f, w * 0.42f), style = s)
+    drawLine(color, Offset(w * 0.64f, w * 0.64f), Offset(w * 0.9f, w * 0.9f), s.width, StrokeCap.Round)
+}
+
+@Composable
 fun EyeIcon(open: Boolean) = LineIcon(22.dp) { s ->
     val w = size.width
     val col = if (open) GlypherColors.White else GlypherColors.Faint

@@ -41,7 +41,7 @@ internal fun usualSignal(profile: Profile?): String? =
 @Composable
 internal fun RuleSentence(rule: WhoRule, usual: String?, t: Long, ctx: RenderContext, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
     val scenes = LocalScenes.current.associateBy { it.id }
-    val appNames = rule.apps.map { rememberAppFace(it)?.name ?: "…" }
+    val appNames = rule.allApps.map { rememberAppFace(it)?.name ?: "…" }
     val inline = HashMap<String, InlineTextContent>()
     val size = 1.55.em
     val px = with(LocalDensity.current) { (style.fontSize.value * 1.55f).dp * fontScale }
@@ -59,9 +59,9 @@ internal fun RuleSentence(rule: WhoRule, usual: String?, t: Long, ctx: RenderCon
             appendInlineContent(key, scenes[id]?.name ?: "glyph")
         }
         fun apps() {
-            if (rule.apps.isEmpty()) { white("any app"); return }
-            rule.apps.forEachIndexed { i, app ->
-                if (i > 0) grey(if (i == rule.apps.lastIndex) " or " else " ")
+            if (rule.allApps.isEmpty()) { white("any app"); return }
+            rule.allApps.forEachIndexed { i, app ->
+                if (i > 0) grey(if (i == rule.allApps.lastIndex) " or " else " ")
                 val key = "app:$app"
                 place(key) { AppIcon(app, (px.value * 0.9f).toInt()) }
                 appendInlineContent(key, appNames[i])

@@ -215,6 +215,8 @@ class Director(
                 exitSceneId = action?.exitSceneId,
                 transition = action?.transition ?: Transition.AUTO,
                 leave = action?.exitTransition ?: Transition.AUTO,
+                introHandover = action?.introHandover ?: Transition.AUTO,
+                outroHandover = action?.outroHandover ?: Transition.AUTO,
                 priority = d.ruleId?.let { ruleIndex[it] } ?: Int.MAX_VALUE,
             )
         }

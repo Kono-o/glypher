@@ -9,10 +9,14 @@ import dev.glypher.core.model.FromWho
  * when an app doesn't say who wrote is the name looked for inside the title.
  */
 object WhoMatcher {
-    fun matches(who: FromWho, app: String?, person: String? = null, chat: String? = null, title: String? = null, text: String? = null): Boolean =
-        (who.apps.isEmpty() || app in who.apps) &&
-            (who.names.isEmpty() || who.names.any { isFrom(it, person, chat, title) }) &&
-            (who.words.isEmpty() || who.words.any { mentions(it, text) || mentions(it, title) })
+    fun matches(who: FromWho, app: String?, person: String? = null, chat: String? = null, title: String? = null, text: String? = null): Boolean {
+        val anyApp = who.apps.isEmpty() || app in who.apps
+        val fromThem = if (who.names.isEmpty()) anyApp else who.names.any { name ->
+            // A name tied to some apps counts only there; any other name, in the rule's apps.
+            (who.only[name]?.let { app in it } ?: anyApp) && isFrom(name, person, chat, title)
+        }
+        return fromThem && (who.words.isEmpty() || who.words.any { mentions(it, text) || mentions(it, title) })
+    }
 
     private fun isFrom(name: String, person: String?, chat: String?, title: String?): Boolean =
         same(name, person) || same(name, chat) ||

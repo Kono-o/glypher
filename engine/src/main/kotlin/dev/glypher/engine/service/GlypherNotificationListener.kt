@@ -134,7 +134,7 @@ class GlypherNotificationListener : NotificationListenerService() {
         val named = extras.getParcelable(Notification.EXTRA_CALL_PERSON, android.app.Person::class.java)?.name?.toString()?.takeIf { it.isNotBlank() }
         if (hub.telephonyHeard && isPhoneApp(sbn.packageName)) {
             hub.calls.phoneCaller(sbn.key, sbn.packageName, named)
-            named?.let { hub.met(it, sbn.packageName) }
+            named?.let { meet(hub, it, sbn.packageName, callPhoto(extras)) }
             return true
         }
         if (type == 0 && !ongoing && n.fullScreenIntent == null) return false
@@ -145,8 +145,22 @@ class GlypherNotificationListener : NotificationListenerService() {
             else -> false
         }
         hub.calls.app(sbn.key, sbn.packageName, name, ringing)
-        name?.let { hub.met(it, sbn.packageName) }
+        name?.let { meet(hub, it, sbn.packageName, callPhoto(extras) ?: n.getLargeIcon()) }
         return true
+    }
+
+    private fun callPhoto(extras: android.os.Bundle) = extras.getParcelable(Notification.EXTRA_CALL_PERSON, android.app.Person::class.java)?.icon
+
+    /**
+     * Somebody wrote or called: offer them when choosing people, with their picture, and keep the picture
+     * of anyone the user already chose. Pictures of anybody else stay in memory only.
+     */
+    private fun meet(hub: dev.glypher.engine.ContextHub, name: String, app: String, icon: android.graphics.drawable.Icon?) {
+        val photo = dev.glypher.engine.Faces.bitmap(this, icon)
+        hub.met(name, app, photo)
+        if (photo != null && dev.glypher.engine.Faces.key(name) in hub.chosenNames && !dev.glypher.engine.Faces.has(this, name)) {
+            safely("keep a face") { dev.glypher.engine.Faces.save(this, name, photo) }
+        }
     }
 
     private fun inspect(sbn: StatusBarNotification, posted: Boolean) {
@@ -198,8 +212,10 @@ class GlypherNotificationListener : NotificationListenerService() {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
         val sender = message?.senderPerson?.name?.toString() ?: title?.takeIf { n.category == Notification.CATEGORY_MESSAGE }
         val chat = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.takeIf { it.isNotBlank() }
-        listOfNotNull(chat, sender ?: title?.takeIf { n.category == Notification.CATEGORY_SOCIAL || n.category == Notification.CATEGORY_EMAIL })
-            .forEach { hub.met(it, sbn.packageName) }
+        // A group's own picture is the large icon; a person's is on their message, or the large icon in a chat with them alone.
+        chat?.let { meet(hub, it, sbn.packageName, n.getLargeIcon()) }
+        (sender ?: title?.takeIf { n.category == Notification.CATEGORY_SOCIAL || n.category == Notification.CATEGORY_EMAIL })
+            ?.let { meet(hub, it, sbn.packageName, message?.senderPerson?.icon ?: n.getLargeIcon().takeIf { chat == null }) }
         if (posted && !(onlyAlertOnce && sbn.isOngoing)) {
             latestKey = sbn.key
             hub.setValues(mapOf("notif.person" to sender, "notif.app" to appLabel(sbn.packageName)))

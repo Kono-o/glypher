@@ -76,8 +76,13 @@ data class WhoRule(
     val enabled: Boolean = true,
     /** Package names. */
     val apps: List<String> = emptyList(),
-    /** People or chats, as the apps show them. */
+    /** People or chats, as the apps show them: one person's aliases, or several people. */
     val names: List<String> = emptyList(),
+    /**
+     * Names that only count in some apps: "lonely mc" on Discord, "Mayank" on WhatsApp. A name not in
+     * here counts in every app of [apps]. Keys are entries of [names].
+     */
+    val nameApps: Map<String, List<String>> = emptyMap(),
     /** At least one of these must be in the message. Calls have no text, so they ignore this. */
     val words: List<String> = emptyList(),
     /** The picture a message turns into after its notification animation. Null = none: just the animation. */
@@ -107,13 +112,18 @@ data class WhoRule(
         val action = if (messageSceneId == null) plain(usual, signal) else plain(usual, messageSceneId).copy(
             mode = DisplayMode.TAKEOVER, enterSceneId = signal, duration = if (stay) DurationPolicy.UntilDismissed else DurationPolicy.Loops(2),
         )
-        return rule("message", OnEvent(EventKey.NOTIFICATION), like, FromWho(apps.toSet(), names, words), action).copy(exclusive = true)
+        return rule("message", OnEvent(EventKey.NOTIFICATION), like, FromWho(apps.toSet(), names, words, pinned()), action).copy(exclusive = true)
     }
 
     /** With only words to go by there is no telling whose call it is. */
     internal fun callRule(like: Rule?): Rule? = callSceneId?.takeIf { apps.isNotEmpty() || names.isNotEmpty() }?.let { scene ->
-        rule("call", WhileContext(ContextKey.CALL_RINGING), like, FromWho(apps.toSet(), names), plain(like?.action ?: RuleAction(scene), scene))
+        rule("call", WhileContext(ContextKey.CALL_RINGING), like, FromWho(apps.toSet(), names, only = pinned()), plain(like?.action ?: RuleAction(scene), scene))
     }
+
+    private fun pinned() = nameApps.filterKeys { it in names }.filterValues { it.isNotEmpty() }.mapValues { it.value.toSet() }
+
+    /** Every app the rule can hear from: its own, and those its names are tied to. */
+    val allApps: List<String> get() = (apps + pinned().values.flatten()).distinct()
 
     private fun plain(usual: RuleAction, scene: String) =
         usual.copy(sceneId = scene, enterSceneId = null, exitSceneId = null, shuffle = null, variants = emptyList(), cooldownMs = 0)
@@ -301,7 +311,13 @@ data class FromApp(val packages: Set<String>) : Condition
 /** Matches who a message or call is from, through which app, and what it mentions. Empty = any. */
 @Serializable
 @SerialName("who")
-data class FromWho(val apps: Set<String> = emptySet(), val names: List<String> = emptyList(), val words: List<String> = emptyList()) : Condition
+data class FromWho(
+    val apps: Set<String> = emptySet(),
+    val names: List<String> = emptyList(),
+    val words: List<String> = emptyList(),
+    /** Names that only count in these apps, whatever [apps] says. */
+    val only: Map<String, Set<String>> = emptyMap(),
+) : Condition
 
 /** Matches an event or snapshot attribute, e.g. key "custom.name" equals "washer". */
 @Serializable
@@ -331,6 +347,10 @@ data class RuleAction(
     val exitSceneId: String? = null,
     /** How the look leaves once its moment is over. AUTO = however the next look arrives. */
     val exitTransition: Transition = Transition.AUTO,
+    /** How the intro hands over to [sceneId]. AUTO = straight on. */
+    val introHandover: Transition = Transition.AUTO,
+    /** How [sceneId] hands over to the outro. AUTO = a quick fade. */
+    val outroHandover: Transition = Transition.AUTO,
     /** Several looks taking turns instead of just [sceneId]. */
     val shuffle: Shuffle? = null,
     /** Other looks for particular apps or people; the first match wins over [sceneId]. */

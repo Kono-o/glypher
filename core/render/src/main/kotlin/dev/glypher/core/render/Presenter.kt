@@ -61,6 +61,10 @@ class Presenter(
         val arrivals: Map<String, Transition> = emptyMap(),
         /** How this target leaves once its moment is over. AUTO = however the next one arrives. */
         val leave: Transition = Transition.AUTO,
+        /** Intro → main look. AUTO = straight on. */
+        val introHandover: Transition = Transition.AUTO,
+        /** Main look → outro. AUTO = a quick fade. */
+        val outroHandover: Transition = Transition.AUTO,
     )
 
     /** A scene on top of the base. [time] is its own clock; [endsIn] is known for timed ones. */
@@ -89,6 +93,8 @@ class Presenter(
         val priority: Int,
         val transition: Transition,
         val leave: Transition,
+        val introHandover: Transition,
+        val outroHandover: Transition,
         var phase: Phase,
         var phaseStart: Long,
         var mainStart: Long,
@@ -158,7 +164,7 @@ class Presenter(
             desired == null -> when {
                 cur.key == OFF -> Unit
                 cur.phase == Phase.EXIT -> pending = null
-                canExit(cur, stillActive, Int.MAX_VALUE, scenes) -> startExit(cur, null, now)
+                canExit(cur, stillActive, Int.MAX_VALUE, scenes) -> startExit(cur, null, now, transitionMs)
                 else -> goOff(now, defaultTransition, transitionMs)
             }
             cur.key == desired.key && cur.mainSceneId == desired.sceneId -> {
@@ -175,7 +181,7 @@ class Presenter(
             cur.phase == Phase.EXIT -> {
                 if (desired.priority < cur.priority) begin(desired, now, scenes, defaultTransition, transitionMs) else pending = desired
             }
-            canExit(cur, stillActive, desired.priority, scenes) -> startExit(cur, desired, now)
+            canExit(cur, stillActive, desired.priority, scenes) -> startExit(cur, desired, now, transitionMs)
             else -> begin(desired, now, scenes, defaultTransition, transitionMs)
         }
 
@@ -186,6 +192,10 @@ class Presenter(
                 if (now - st.phaseStart >= len) {
                     st.phase = Phase.MAIN
                     st.mainStart = now
+                    val kind = st.introHandover
+                    if (kind != Transition.AUTO && kind != Transition.CUT && transitionMs > 0) {
+                        handover = Handover(From.Still(lastFrame), kind, now, transitionMs.coerceIn(MIN_MS, MAX_MS))
+                    }
                 }
             }
             if (st.phase == Phase.EXIT) {
@@ -271,9 +281,13 @@ class Presenter(
         cur.key != OFF && cur.exitSceneId != null && scenes(cur.exitSceneId) != null &&
             cur.key !in stillActive && nextPriority > cur.priority
 
-    private fun startExit(cur: Stage, next: Target?, now: Long) {
-        // The outro takes over from the loop with a quick cross-fade.
-        handover = Handover(From.Still(lastFrame), Transition.FADE, now, OUTRO_FADE_MS)
+    private fun startExit(cur: Stage, next: Target?, now: Long, transitionMs: Long) {
+        // The outro takes over from the loop with a quick cross-fade, unless the event says otherwise.
+        handover = when (val kind = cur.outroHandover) {
+            Transition.AUTO -> Handover(From.Still(lastFrame), Transition.FADE, now, OUTRO_FADE_MS)
+            Transition.CUT -> null
+            else -> Handover(From.Still(lastFrame), kind, now, transitionMs.coerceIn(MIN_MS, MAX_MS))
+        }
         cur.phase = Phase.EXIT
         cur.phaseStart = now
         pending = next
@@ -297,6 +311,8 @@ class Presenter(
             priority = target.priority,
             transition = target.transition,
             leave = target.leave,
+            introHandover = target.introHandover,
+            outroHandover = target.outroHandover,
             phase = if (hasIntro) Phase.ENTER else Phase.MAIN,
             phaseStart = now,
             // Keep the rule's own clock (one-shots are timed from it) unless an intro delays the loop.

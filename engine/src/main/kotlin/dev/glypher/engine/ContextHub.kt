@@ -67,14 +67,20 @@ class ContextHub(private val monotonicClock: () -> Long) {
     @Volatile var mediaChanged: (() -> Unit)? = null
 
     /** Somebody who wrote or called lately. */
-    data class Sender(val name: String, val app: String)
+    data class Sender(val name: String, val app: String, val photo: android.graphics.Bitmap? = null)
+
+    /** Names in the user's People & apps rules, compared without case. Their pictures are kept, see `Faces`. */
+    @Volatile var chosenNames: Set<String> = emptySet()
 
     private val _senders = MutableStateFlow<List<Sender>>(emptyList())
 
     /** Offered when choosing people, newest first. In memory only; gone when the app is closed. */
     val senders: StateFlow<List<Sender>> = _senders.asStateFlow()
 
-    fun met(name: String, app: String) = _senders.update { list -> (listOf(Sender(name, app)) + list.filterNot { it.name == name && it.app == app }).take(MAX_SENDERS) }
+    fun met(name: String, app: String, photo: android.graphics.Bitmap? = null) = _senders.update { list ->
+        val before = list.firstOrNull { it.name == name && it.app == app }
+        (listOf(Sender(name, app, photo ?: before?.photo)) + list.filterNot { it === before }).take(MAX_SENDERS)
+    }
 
     /** What the phone itself reports, whatever the simulator pretends. */
     fun real(key: ContextKey): Boolean = real.value.isActive(key)
