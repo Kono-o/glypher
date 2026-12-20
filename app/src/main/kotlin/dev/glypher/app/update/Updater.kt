@@ -61,27 +61,36 @@ class Updater private constructor(private val context: Context, private val scop
     private var job: Job? = null
     private val folder get() = File(context.cacheDir, "updates")
 
-    /** Check on foreground entry, without interrupting an update already in progress. */
+    /** Set once this process has checked: every start of the app checks, coming back to it only now and then. */
+    @Volatile private var checkedSinceStart = false
+
+    /**
+     * Check on foreground entry, without interrupting an update already in progress. The first one
+     * after the app starts always asks GitHub; later ones at most every few hours.
+     */
     fun checkQuietly() {
         if (job?.isActive == true || state.value is UpdateState.Ready || state.value is UpdateState.Installing) return
         job = scope.launch(Dispatchers.IO) {
             try {
                 if (!settings.settings.first().autoUpdate) return@launch
                 val last = settings.note(LAST_CHECK)?.toLongOrNull()
-                if (!checkDue(last, System.currentTimeMillis())) return@launch
+                if (checkedSinceStart && !checkDue(last, System.currentTimeMillis())) return@launch
                 val found = latest()
                 currentCoroutineContextActive()
                 if (!settings.settings.first().autoUpdate) return@launch
+                checkedSinceStart = true
                 settings.setNote(LAST_CHECK, System.currentTimeMillis().toString())
-                _state.value = releaseResult(installed, found, automatic = true)
+                _state.value = releaseResult(installed, found, automatic = true, dismissed = settings.note(DISMISSED)?.let(Version::parse))
             } catch (_: IOException) {
                 // Leave the current offer intact and retry on the next foreground entry.
             }
         }
     }
 
+    /** "Later": this release won't pop up again. The next one will. */
     fun dismissPrompt(offer: UpdateState.Available) {
         _state.compareAndSet(offer, offer.copy(prompt = false))
+        scope.launch(Dispatchers.IO) { settings.setNote(DISMISSED, offer.release.version.toString()) }
     }
 
     fun check() = start {
@@ -232,11 +241,14 @@ class Updater private constructor(private val context: Context, private val scop
         private const val TAG = "GlypherUpdate"
         private const val LAST_CHECK = "update_checked"
         private const val SEEN = "version_seen"
-        internal fun checkDue(last: Long?, now: Long) = last == null || now - last !in 0 until 86_400_000L
+        private const val DISMISSED = "update_dismissed"
+        private const val EVERY_MS = 3 * 3_600_000L
+        internal fun checkDue(last: Long?, now: Long) = last == null || now - last !in 0 until EVERY_MS
 
-        internal fun releaseResult(installed: Version, found: Release?, automatic: Boolean): UpdateState =
+        /** Automatic checks pop up, unless the user already said Later to this very release. */
+        internal fun releaseResult(installed: Version, found: Release?, automatic: Boolean, dismissed: Version? = null): UpdateState =
             if (found == null || found.version <= installed) UpdateState.Latest
-            else UpdateState.Available(found, prompt = automatic)
+            else UpdateState.Available(found, prompt = automatic && found.version != dismissed)
 
         @Volatile private var instance: Updater? = null
         fun get(context: Context): Updater = instance ?: synchronized(this) {

@@ -33,6 +33,8 @@ import dev.glypher.engine.safely
 class GlypherNotificationListener : NotificationListenerService() {
 
     private val handler = Handler(Looper.getMainLooper())
+    /** Reading the notifications already up is a binder call meant for a worker thread. */
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "glypher-notifications") }
     private var sessions: MediaSessionManager? = null
     private val controllers = HashMap<MediaController, MediaController.Callback>()
     private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { list -> trackSessions(list.orEmpty()) }
@@ -47,7 +49,12 @@ class GlypherNotificationListener : NotificationListenerService() {
             trackSessions(msm.getActiveSessions(me))
         }
         hub.mediaChanged = { publishMedia(players) }
-        activeNotifications?.forEach { inspect(it, posted = false) }
+        // Reading what's already there is a binder call meant for a worker thread; the results are
+        // looked at back on the main thread, with every other notification callback.
+        worker.execute {
+            val waiting = runCatching { activeNotifications }.getOrNull()
+            handler.post { waiting?.forEach { inspect(it, posted = false) } }
+        }
         hub.setValues(mapOf("listener.connected" to "true"))
     }
 
@@ -118,9 +125,11 @@ class GlypherNotificationListener : NotificationListenerService() {
     }
 
     /** How many notifications are waiting, for the `{notif.count}` value. Only the number is kept. */
-    private fun count(hub: dev.glypher.engine.ContextHub) = safely("count notifications") {
-        val waiting = activeNotifications.orEmpty().count { it.isClearable && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
-        hub.setValues(mapOf("notif.count" to waiting.toString()))
+    private fun count(hub: dev.glypher.engine.ContextHub) = worker.execute {
+        safely("count notifications") {
+            val waiting = activeNotifications.orEmpty().count { it.isClearable && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            hub.setValues(mapOf("notif.count" to waiting.toString()))
+        }
     }
 
     private fun isPhoneApp(name: String) = name in PHONE_APPS || name == runCatching { getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
@@ -156,10 +165,16 @@ class GlypherNotificationListener : NotificationListenerService() {
      * of anyone the user already chose. Pictures of anybody else stay in memory only.
      */
     private fun meet(hub: dev.glypher.engine.ContextHub, name: String, app: String, icon: android.graphics.drawable.Icon?) {
-        val photo = dev.glypher.engine.Faces.bitmap(this, icon)
-        hub.met(name, app, photo)
-        if (photo != null && dev.glypher.engine.Faces.key(name) in hub.chosenNames && !dev.glypher.engine.Faces.has(this, name)) {
-            safely("keep a face") { dev.glypher.engine.Faces.save(this, name, photo) }
+        if (icon == null) { hub.met(name, app); return }
+        // Loading a picture may read a file or another app's resources: never on the main thread.
+        worker.execute {
+            safely("meet a sender") {
+                val photo = dev.glypher.engine.Faces.bitmap(this, icon)
+                hub.met(name, app, photo)
+                if (photo != null && dev.glypher.engine.Faces.key(name) in hub.chosenNames && !dev.glypher.engine.Faces.has(this, name)) {
+                    dev.glypher.engine.Faces.save(this, name, photo)
+                }
+            }
         }
     }
 

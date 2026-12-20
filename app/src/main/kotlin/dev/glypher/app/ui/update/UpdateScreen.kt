@@ -195,7 +195,7 @@ fun UpdateScreen(runtime: GlypherRuntime, nav: Navigator) {
             item("settings") {
                 SectionHeader("Automatically")
                 Group(listOf<@Composable (Shape) -> Unit>(
-                    { shape -> ToggleRow(shape, "Check for updates", "Checks once a day when you open Glypher. You choose when to download and install.", settings.autoUpdate) { on -> scope.launch { runtime.settings.update { it.copy(autoUpdate = on) } } } },
+                    { shape -> ToggleRow(shape, "Check for updates", "Checks each time you open Glypher and asks once per new version. You choose when to download and install.", settings.autoUpdate) { on -> scope.launch { runtime.settings.update { it.copy(autoUpdate = on) } } } },
                     { shape -> NavRow(shape, "All releases", "On GitHub, with the source") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${Updater.PAGE}/releases"))) } },
                 ))
             }

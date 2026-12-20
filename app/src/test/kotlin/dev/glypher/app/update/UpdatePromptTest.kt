@@ -23,11 +23,18 @@ class UpdatePromptTest {
     }
 
     @Test
-    fun `daily checks tolerate clock changes and repeated resumes`() {
+    fun `a release you said later to stays quiet until the next one`() {
+        assertEquals(UpdateState.Available(next, prompt = false), Updater.releaseResult(installed, next, automatic = true, dismissed = next.version))
+        val newer = next.copy(version = Version(0, 0, 4))
+        assertEquals(UpdateState.Available(newer, prompt = true), Updater.releaseResult(installed, newer, automatic = true, dismissed = next.version))
+    }
+
+    @Test
+    fun `checks on resume tolerate clock changes and repeated resumes`() {
         assertTrue(Updater.checkDue(null, 100))
         assertFalse(Updater.checkDue(100, 100))
-        assertFalse(Updater.checkDue(100, 86_400_099))
-        assertTrue(Updater.checkDue(100, 86_400_100))
+        assertFalse(Updater.checkDue(100, 10_800_099))
+        assertTrue(Updater.checkDue(100, 10_800_100))
         assertTrue(Updater.checkDue(100, 99))
     }
 }

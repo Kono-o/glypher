@@ -322,9 +322,10 @@ for it; closing it hands the matrix back.
 
 ### 6.14 Updates
 
-On opening or resuming the app, Glypher checks GitHub at most once a day after a successful check.
-Automatic checks can be disabled. A newer release prompts on Home with its version, download size and
-scrollable changelog. Later leaves the Home row available and defers the prompt until the next daily check.
+Every time the app starts, Glypher checks GitHub; coming back to it checks again at most every three
+hours. Automatic checks can be disabled. A newer release pops up on Home with its version, download
+size and scrollable changelog. Later (or dismissing it) is remembered for that release: it won't pop up
+again until a newer one is out, and the Home row and Updates still offer it.
 Update starts the download and opens the progress screen. Installation requires a separate tap.
 Manual checks show the release directly in Updates.
 An update is accepted only if it carries the same signing key as the installed app.
