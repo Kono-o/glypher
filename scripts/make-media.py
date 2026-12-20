@@ -84,8 +84,8 @@ def recording(name, video, start, end, hold=1.5):
     """A screen recording from the phone, without its status bar, which may show somebody's notifications."""
     squeeze(
         ["-ss", start, "-to", end, "-i", video],
-        f"fps=20,crop=iw:ih-110-60:0:110,scale=480:-2:flags=lanczos,tpad=stop_mode=clone:stop_duration={hold},",
-        OUT / name, 128,
+        f"fps=15,crop=iw:ih-110-60:0:110,scale=420:-2:flags=lanczos,tpad=stop_mode=clone:stop_duration={hold},",
+        OUT / name, 64,
     )
     print(name, round((OUT / name).stat().st_size / 1e6, 2), "MB")
 
@@ -279,7 +279,9 @@ if __name__ == "__main__":
         grid("glyphs.gif", list(rows(source, "wall")), 8)
         grid("toys.gif", list(rows(source, "toys")), 8, ms=50)
         montage(list(rows(source, "every")))
-    # Screen recordings, if there are any: home.mp4, dice.mp4, update.mp4 (adb shell screenrecord).
-    for name, start, end in (("home", 1.2, 3.6), ("dice", 0, 2.1), ("update", 0, 7.4)):
+    # Screen recordings, if there are any: home.mp4, studio.mp4 and so on (adb shell screenrecord).
+    for name, start, end in (
+        ("home", 1.2, 3.6), ("studio", 0, 9.5), ("toys", 0.6, 6.5), ("flow", 0.8, 7), ("simulator", 0.6, 11), ("update", 0, 7.4),
+    ):
         if len(sys.argv) > 2 and (clip := pathlib.Path(sys.argv[2]) / f"{name}.mp4").exists():
             recording(f"app-{name}.gif", clip, start, end)

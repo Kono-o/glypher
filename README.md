@@ -70,16 +70,16 @@ One glyph leads to the next. Pick the transition between any two, and see who wi
 <table align="center">
   <tr>
     <td width="33%"><img src="docs/media/app-home.gif" alt="Recording: the app opens and its logo flies onto the matrix on Home"></td>
-    <td width="33%"><img src="docs/media/app-dice.gif" alt="Recording: a die rolling"></td>
+    <td width="33%"><img src="docs/media/app-studio.gif" alt="Recording: drawing a smile in Studio and making it twinkle"></td>
+    <td width="33%"><img src="docs/media/app-toys.gif" alt="Recording: the toy box, then the hamster wheel"></td>
+  </tr>
+  <tr align="center"><td><b>Home</b><br>what the matrix shows right now</td><td><b>Studio</b><br>draw it, then bring it to life</td><td><b>Toys</b><br>the box, and who lives in it</td></tr>
+  <tr>
+    <td width="33%"><img src="docs/media/app-flow.gif" alt="Recording: Flow, with glyphs joined by arrows"></td>
+    <td width="33%"><img src="docs/media/app-simulator.gif" alt="Recording: the simulator playing an incoming call"></td>
     <td width="33%"><img src="docs/media/app-update.gif" alt="Recording: an update downloading in the app"></td>
   </tr>
-  <tr align="center"><td><b>Home</b><br>what the matrix shows right now</td><td><b>Dice</b><br>one of the toys</td><td><b>Updates</b><br>downloaded inside the app</td></tr>
-  <tr>
-    <td><img src="docs/media/toybox.png" alt="The toy box"></td>
-    <td><img src="docs/media/studio.png" alt="Studio"></td>
-    <td><img src="docs/media/flow.png" alt="Flow"></td>
-  </tr>
-  <tr align="center"><td><b>Toys</b></td><td><b>Studio</b></td><td><b>Flow</b></td></tr>
+  <tr align="center"><td><b>Flow</b><br>what leads to what</td><td><b>Simulator</b><br>try a call without getting one</td><td><b>Updates</b><br>downloaded inside the app</td></tr>
 </table>
 
 ## Install
