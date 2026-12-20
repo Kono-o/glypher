@@ -73,23 +73,27 @@ splash()
 
 
 def toy():
-    """What Nothing's Always-on Glyph Toy list shows: the G drawn on the whole 13 x 13 matrix."""
+    """What Nothing's Always-on Glyph Toy list shows: the icon's G, pixel for pixel, on the 13 x 13 matrix."""
+    size, pitch = 512, 32.0  # the matrix keeps the margin inside the disc that the other toys' pictures have
+    lit, r = pitch * 0.86, 4.0
     spans = [(4, 8), (2, 10), (1, 11), (1, 11)] + [(0, 12)] * 5 + [(1, 11), (1, 11), (2, 10), (4, 8)]
-    big = ["..#####..", ".#######.", "##.......", "##.......", "##..R####", "##.....##", "##.....##", ".#######.", "..#####.."]
-    cells = {".": [], "#": [], "R": []}
+    cells = {"o": [], "#": [], "R": []}
     for y, (a, b) in enumerate(spans):
         for x in range(a, b + 1):
-            kind = big[y - 2][x - 2] if 2 <= x <= 10 and 2 <= y <= 10 else "."
-            cells[kind].append(f"M{241 + (x - 6) * 33.85:.1f},{241 + (y - 6) * 33.85:.1f}h30v30h-30z")
+            kind = G[y - 4][x - 4] if 4 <= x <= 8 and 4 <= y <= 8 else "."
+            px, py, s = size / 2 + (x - 6) * pitch - lit / 2 + r, size / 2 + (y - 6) * pitch - lit / 2, lit - 2 * r
+            arc = f"a{r:g},{r:g} 0,0 1"
+            cells["o" if kind == "." else kind].append(
+                f"M{px:.1f},{py:.1f}h{s:.1f}{arc} {r:g},{r:g}v{s:.1f}{arc} -{r:g},{r:g}h-{s:.1f}{arc} -{r:g},-{r:g}v-{s:.1f}{arc} {r:g},-{r:g}z")
     paths = "\n".join(f'    <path android:fillColor="{c}" android:pathData="{" ".join(cells[k])}" />'
-                      for k, c in ((".", "#FF1C1C1C"), ("#", "#FFFFFFFF"), ("R", "#FFF63535")))
+                      for k, c in (("o", "#FF1C1C1C"), ("#", "#FFFFFFFF"), ("R", "#FFF63535")))
     out = RES.parents[4] / "engine/src/main/res/drawable/img_toy_preview.xml"
     out.write_text(f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- {toy.__doc__} Phone (4a) Pro spec: 512x512, matrix 440x440, LED 30x30, unlit #1C1C1C. Made by scripts/make-icon.py. -->
+<!-- {toy.__doc__} Made by scripts/make-icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="512dp" android:height="512dp"
     android:viewportWidth="512" android:viewportHeight="512">
-    <path android:fillColor="#FF000000" android:pathData="M256,36a220,220 0,1 1,-0.1 0z" />
+    <path android:fillColor="#FF000000" android:pathData="M256,0a256,256 0,1 1,-0.1 0z" />
 {paths}
 </vector>
 """)

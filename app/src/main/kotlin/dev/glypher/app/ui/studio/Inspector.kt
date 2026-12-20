@@ -545,7 +545,7 @@ private fun WidgetInspector(state: EditorState, layer: Layer, src: WidgetSource)
         }
         when (src.kind) {
             WidgetKind.CLOCK_STACKED -> {
-                PillRow(listOf("Bold" to "4x5", "Compact" to "3x5"), p["font"] ?: "4x5") { set("font", it) }
+                PillRow(listOf("Rounded" to "round", "Bold" to "4x5", "Compact" to "3x5"), p["font"] ?: "4x5") { set("font", it) }
                 slide("brightness", "Brightness", 16f..255f, 255f)
                 PillRow(listOf("No seconds" to "none", "Blinking dot" to "blink", "Orbiting seconds" to "ring"), p["seconds"] ?: "none") { set("seconds", it) }
                 Text("Digits change by", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)

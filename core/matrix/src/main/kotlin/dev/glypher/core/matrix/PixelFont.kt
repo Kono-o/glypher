@@ -206,6 +206,29 @@ class PixelFont(
             ),
         )
 
+        /** The soft-cornered digits of Nothing's own matrix clock: corners left dark, so strokes look bent, not welded. */
+        val ROUND_4X5: PixelFont = PixelFont(
+            id = "round",
+            label = "Rounded digits",
+            height = 5,
+            letterSpacing = 1,
+            fallback = listOf(".##.", "#..#", "#..#", "#..#", ".##."),
+            glyphs = mapOf(
+                '0' to listOf(".##.", "#..#", "#..#", "#..#", ".##."),
+                '1' to listOf("..#.", ".##.", "..#.", "..#.", "..#."),
+                '2' to listOf("###.", "...#", ".##.", "#...", "####"),
+                '3' to listOf("###.", "...#", "###.", "...#", "###."),
+                '4' to listOf("#..#", "#..#", ".###", "...#", "...#"),
+                '5' to listOf("####", "#...", ".##.", "...#", "###."),
+                '6' to listOf(".##.", "#...", "###.", "#..#", ".##."),
+                '7' to listOf("###.", "...#", "...#", "...#", "...#"),
+                '8' to listOf(".##.", "#..#", ".##.", "#..#", ".##."),
+                '9' to listOf(".##.", "#..#", ".###", "...#", ".##."),
+                ' ' to listOf("....", "....", "....", "....", "...."),
+                ':' to listOf(".", "#", ".", "#", "."),
+            ),
+        )
+
         private fun List<String>.rows(vararg pick: Int) = pick.map { this[it] }
         private fun List<String>.columns(f: (String) -> String) = map(f)
 
@@ -231,7 +254,7 @@ class PixelFont(
             return PixelFont(id, 7, 1, glyphs + (' ' to List(rows) { "..." }), glyphs.getValue('?'), label, above = 2)
         }
 
-        val ALL: List<PixelFont> by lazy { listOf(TINY_3X5, DOT_5X7, BOLD_4X5, SERIF, SERIF_BOLD, SANS, SANS_BOLD, MONO, HEAVY, ITALIC, WIDE, TALL, GIANT) }
+        val ALL: List<PixelFont> by lazy { listOf(TINY_3X5, DOT_5X7, ROUND_4X5, BOLD_4X5, SERIF, SERIF_BOLD, SANS, SANS_BOLD, MONO, HEAVY, ITALIC, WIDE, TALL, GIANT) }
 
         fun byId(id: String): PixelFont = ALL.firstOrNull { it.id == id } ?: TINY_3X5
     }

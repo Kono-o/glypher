@@ -252,7 +252,7 @@ data class WidgetSource(
 @Serializable
 enum class WidgetKind {
     /**
-     * Hours above minutes. params: font ("4x5" bold, default; "3x5"), format24 ("true"/"false"),
+     * Hours above minutes. params: font ("4x5" bold, default; "round"; "3x5"), format24 ("true"/"false"),
      * transition ("roll" digits roll over when they change, default; "none"),
      * seconds ("blink" centre dot, "ring" comet on the outer ring, "none" default).
      */

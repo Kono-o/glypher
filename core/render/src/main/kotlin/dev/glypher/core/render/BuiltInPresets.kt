@@ -61,8 +61,8 @@ object BuiltInPresets {
 
     val clock = Scene(
         id = "builtin.clock", name = "Digital", category = SceneCategory.CLOCK,
-        description = "Bold digits that roll over each minute, with a ticking dot",
-        layers = listOf(Layer("clock", "Clock", widget(WidgetKind.CLOCK_STACKED, "seconds" to "blink"))),
+        description = "Rounded digits that roll over each minute, with a ticking dot",
+        layers = listOf(Layer("clock", "Clock", widget(WidgetKind.CLOCK_STACKED, "font" to "round", "seconds" to "blink"))),
     )
     val clockSeconds = Scene(
         id = "builtin.clock.seconds", name = "Orbit seconds", category = SceneCategory.CLOCK,
