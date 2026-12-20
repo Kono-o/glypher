@@ -1,67 +1,75 @@
-# Glypher
+<p align="center">
+  <img src="docs/media/banner.gif" alt="Glypher" width="100%">
+</p>
 
-A glyph studio and all-purpose glyph engine for the **Nothing Phone (4a) Pro**'s 13 × 13 Glyph
-Matrix. Design what the matrix shows (pixel frames, animations, scrolling text, live widgets), and
-decide when it shows it (rules over calls, charging, camera, music, notifications and more).
+<p align="center">
+  <b>A studio, a toy box and a brain for the Glyph Matrix of the Nothing Phone (4a) Pro.</b>
+</p>
 
-> Status: **M0 foundations**. Core engine, renderer, rule engine, ringtone codec and an app shell
-> are in place; the full studio and rule editor are next. See [docs/SPEC.md](docs/SPEC.md) §9.
+<p align="center">
+  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/github/v/release/Kono-o/glypher?style=flat-square&color=000&labelColor=000&label=release" alt="Latest release"></a>
+  <a href="https://github.com/Kono-o/glypher/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/Kono-o/glypher/android.yml?style=flat-square&labelColor=000&label=tests" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-000?style=flat-square&labelColor=000" alt="MIT licence"></a>
+</p>
 
-Glypher supports the Phone (4a) Pro only. On other phones and emulators it runs in preview mode.
+<p align="center"><img src="docs/media/story.gif" alt="One glyph leading to the next: the time, a message, a call, charging, music, a photo" width="80%"></p>
 
-## Docs
+Your phone has 137 LEDs on its back. Glypher decides what they show, and when: a call swings in, the
+battery fills with liquid, every photo you take develops in its own way. Then it lets you draw your own.
 
-| Doc | What's in it |
-|---|---|
-| [docs/SPEC.md](docs/SPEC.md) | Product spec: concepts, features, priorities, permissions, milestones |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, data flow, rule engine semantics, rendering, driver, persistence, `.glyph` format |
-| [docs/RESEARCH.md](docs/RESEARCH.md) | Platform facts with sources and confidence, community app survey, lessons learned |
-| [docs/DEVICE_SPIKES.md](docs/DEVICE_SPIKES.md) | Experiments to run on a real 4a Pro (milestone M1) |
-| [docs/GLYPHTONE_FORMAT.md](docs/GLYPHTONE_FORMAT.md) | Glyph ringtone format for the 4a Pro |
+## What it does
+
+**Events.** Calls, messages, charging, the camera, music, alarms, focus modes, earphones, Wi-Fi, the torch, QR
+codes and more. Each has several glyphs and can take turns between them, so no two photos look the same.
+
+<p align="center"><img src="docs/media/glyphs.gif" alt="Twenty-four of the built-in glyphs, moving" width="100%"></p>
+
+**Toys.** Dice, a hamster wheel, stacking blocks, a spirit level, a compass and dozens more. Tilt, shake and tap to
+play, feel it in the vibration, and turn the phone over to play on the matrix itself.
+
+<p align="center"><img src="docs/media/toys.gif" alt="Sixteen toys being played" width="100%"></p>
+
+**Studio.** Layers, drawing, text in many pixel fonts, live values, gauges, particles, fireworks, effects and a timeline.
+Take any built-in glyph apart and make it yours.
+
+**Flow.** Pick the transition between any two glyphs, and see who wins when two things happen at once.
+
+<p align="center">
+  <img src="docs/media/home.png" alt="Home: the live matrix and every event" width="24%">
+  <img src="docs/media/toybox.png" alt="Toys" width="24%">
+  <img src="docs/media/studio.png" alt="Studio" width="24%">
+  <img src="docs/media/flow.png" alt="Flow" width="24%">
+</p>
+
+## Install
+
+1. Download the APK from the [latest release](https://github.com/Kono-o/glypher/releases/latest) and open it on your phone.
+2. Open Glypher and follow **Set up Glyph**: choose Glypher as the Always-on Glyph Toy, and allow what you want it to react to.
+3. Nothing's own lights (calls, notifications, torch) outrank every app. Switch off the ones you'd rather leave to Glypher in
+   *Settings › Glyph Interface*.
+
+Updates arrive in the app. It works on the **Phone (4a) Pro only**; elsewhere it is a preview.
+
+**Private by design**: no account, no tracking. The only thing it asks the internet is whether there is a new version.
+[More](PRIVACY.md)
 
 ## Build
 
-Requirements: JDK 17+ (21 recommended), Android SDK with platform `android-37.2`.
+JDK 21 and the Android SDK (`android-37.2`).
 
 ```sh
-./scripts/fetch-glyph-sdk.sh        # downloads Nothing's SDK AAR into app/libs/ (gitignored, checksum-verified)
-./gradlew test testDebugUnitTest    # unit tests
-./gradlew assembleDebug             # app/build/outputs/apk/debug/app-debug.apk
-./gradlew installDebug              # onto a connected phone
+./scripts/fetch-glyph-sdk.sh        # Nothing's SDK; its licence keeps it out of this repository
+./gradlew test testDebugUnitTest
+./gradlew installDebug
 ```
 
-Nothing's Glyph Matrix SDK is **not** in this repository: its licence forbids redistribution and
-requires Nothing's written permission for commercial use. Read
-[its licence](https://github.com/Nothing-Developer-Programme/GlyphMatrix-Developer-Kit/blob/main/LICENSE.md)
-before sharing APKs.
+Kotlin and Compose. The matrix, rules, renderer and toys are plain Kotlin modules with no Android in them, so they are
+tested without a phone. [Architecture](docs/ARCHITECTURE.md) · [Specification](docs/SPEC.md) ·
+[What we know about the hardware](docs/RESEARCH.md) · [Contributing](CONTRIBUTING.md)
 
-## On the phone
+## Credits
 
-1. Install, open Glypher, turn on the master switch.
-2. Home › Setup: grant notification access (music, notifications, caller name) and phone state (calls).
-3. Select **Glypher** as the Always-on Glyph Toy: *Settings › Glyph Interface › Flip to Glyph › Always-on Glyph Toy*
-   (the Setup button opens Nothing's toy manager).
-4. Nothing's own glyphs (notifications, calls, camera countdown, flashlight) have priority over
-   apps. Turn them off in *Settings › Glyph Interface* for the moments you want Glypher to handle.
+Made by **Arya** ([@Kono-o](https://github.com/Kono-o)). [MIT licence](LICENSE), third-party parts in [NOTICE](NOTICE).
 
-Debugging: `adb logcat -s GlyphDriver Glypher`.
-
-## Layout
-
-```
-core/matrix     13×13 geometry (137-LED mask), Frame, drawing, pixel font        (pure Kotlin)
-core/model      Scene / Layer / Rule / Profile, .glyph JSON format               (pure Kotlin)
-core/render     Compositor, layer renderers, templates, built-in presets          (pure Kotlin)
-core/rules      RuleEngine: contexts + rules → what to show, with explanations    (pure Kotlin)
-core/glyphtone  Glyph ringtone codec + Ogg Opus tag rewriter                      (pure Kotlin)
-data            Room + DataStore repositories
-glyph           The only code that talks to Nothing's SDK (real + preview drivers)
-engine          Runtime, director loop, context sources, services
-app             Compose UI
-build-logic     Gradle convention plugins
-```
-
-## Licence
-
-Not chosen yet (owner decision; see SPEC §10). Third-party notices: [NOTICE](NOTICE).
-"Nothing" and "Glyph" are trademarks of Nothing Technology Limited. Glypher is not affiliated with Nothing.
+Glypher is free and not affiliated with Nothing. "Nothing" and "Glyph" are trademarks of Nothing Technology Limited, whose
+SDK may not be used commercially without their permission.

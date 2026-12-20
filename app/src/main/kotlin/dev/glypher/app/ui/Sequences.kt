@@ -30,9 +30,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.core.matrix.Frame
+import dev.glypher.core.model.EffectKind
+import dev.glypher.core.model.LayerEffect
 import dev.glypher.core.model.Scene
 import dev.glypher.core.model.Transition
+import dev.glypher.app.ui.studio.CommitSlider
 import dev.glypher.core.render.BuiltInPresets
+import dev.glypher.core.render.Effects
+import kotlin.math.roundToInt
 import dev.glypher.core.render.Presenter
 import dev.glypher.core.render.RenderContext
 import dev.glypher.core.render.SceneTiming
@@ -69,7 +74,7 @@ fun TransitionPreview(kind: Transition, t: Long, ctx: RenderContext, durationMs:
 
 /**
  * A row of live transition tiles. [includeDefault] adds "Default" (= the app-wide setting, shown
- * with [defaultKind]'s animation) for per-moment choices.
+ * with [defaultKind]'s animation) for per-event choices.
  */
 @Composable
 fun TransitionPicker(
@@ -115,13 +120,78 @@ fun TransitionPicker(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Finishing effects
+// ---------------------------------------------------------------------------------------------
+
+/** A picture with [effect] laid over it the way the engine does it. */
+@Composable
+private fun EffectPreview(effect: LayerEffect?, scene: Scene, t: Long, ctx: RenderContext, size: Dp) {
+    val compositor = LocalCompositor.current
+    val frame = remember(effect, scene, t) {
+        val plain = compositor.render(scene, previewCycle(scene)?.let { t % (it + 700) } ?: t, ctx)
+        if (effect == null) plain else Effects.finish(plain, listOf(effect), t)
+    }
+    MatrixView(frame, Modifier.size(size), effect?.let { Effects.label(it.kind) } ?: "No effect")
+}
+
+/**
+ * Finishing effects, each playing on [on], with sliders for the chosen one. With [includeDefault]
+ * the first tile is the app-wide effect [default], reported through [onDefault].
+ */
+@Composable
+fun EffectPicker(
+    selected: LayerEffect?, t: Long, ctx: RenderContext, on: Scene = BuiltInPresets.clock,
+    includeDefault: Boolean = false, isDefault: Boolean = false, default: LayerEffect? = null, onDefault: () -> Unit = {},
+    onPick: (LayerEffect?) -> Unit,
+) {
+    val lead = if (includeDefault) 2 else 1
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+        state = rememberLazyListState(if (isDefault || selected == null) 0 else Effects.FINISHES.indexOf(selected.kind) + lead),
+    ) {
+        if (includeDefault) item("default") { PickTile("Default", isDefault, onDefault) { EffectPreview(default, on, t, ctx, 68.dp) } }
+        item("none") { PickTile("None", !isDefault && selected == null, { onPick(null) }) { EffectPreview(null, on, t, ctx, 68.dp) } }
+        items(Effects.FINISHES, key = { it.name }) { kind ->
+            val chosen = !isDefault && selected?.kind == kind
+            PickTile(Effects.label(kind), chosen, { onPick(Effects.starter(kind)) }) { EffectPreview(if (chosen) selected else Effects.starter(kind), on, t, ctx, 68.dp) }
+        }
+    }
+    if (!isDefault && selected != null) Column(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp)) { Card { EffectControls(selected, onPick) } }
+}
+
+/** Sliders for whatever this effect listens to. */
+@Composable
+internal fun EffectControls(e: LayerEffect, onChange: (LayerEffect) -> Unit) {
+    val gives = e.kind in EffectKind.SPARKS..EffectKind.DUST && e.kind != EffectKind.CRUMBLE
+    CommitSlider("Strength", e.amount, 0f..1f, { "${(it * 100).roundToInt()}%" }) { onChange(e.copy(amount = it)) }
+    if (Effects.moves(e.kind)) CommitSlider("One round", e.periodMs.toFloat(), 100f..8_000f, { "%.1f s".format(it / 1000) }) { onChange(e.copy(periodMs = it.roundToInt())) }
+    if (gives || e.kind in listOf(EffectKind.SHIMMER, EffectKind.SHOCKWAVE, EffectKind.RAIN_LIT, EffectKind.STROKE)) {
+        CommitSlider(if (gives) "How many" else "Width", e.size, 0f..1f, { "${(it * 100).roundToInt()}%" }) { onChange(e.copy(size = it)) }
+    }
+    if (gives || e.kind == EffectKind.SHIMMER) CommitSlider("Direction", e.angle.toFloat(), 0f..360f, { "${it.roundToInt()}°" }) { onChange(e.copy(angle = it.roundToInt())) }
+    if (Effects.moves(e.kind)) CommitSlider("Starts at", e.phase, 0f..1f, { "${(it * 100).roundToInt()}%" }) { onChange(e.copy(phase = it)) }
+}
+
+@Composable
+private fun PickTile(label: String, chosen: Boolean, onClick: () -> Unit, picture: @Composable () -> Unit) {
+    val border by animateColorAsState(if (chosen) GlypherColors.White else GlypherColors.Card, label = "border")
+    Column(
+        Modifier.width(104.dp).press(RoundedCornerShape(24.dp), GlypherColors.Card, onClick = onClick).border(1.5.dp, border, RoundedCornerShape(24.dp)).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        picture()
+        Text(label, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium, color = if (chosen) GlypherColors.White else GlypherColors.Muted, maxLines = 1)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Sequences: intro → loop → outro
 // ---------------------------------------------------------------------------------------------
 
 enum class SequenceSlot(val label: String) { INTRO("Intro"), LOOP("Loop"), OUTRO("Outro") }
 
 /**
- * Plays a moment exactly as the phone will: the real [Presenter] runs intro → loop → outro →
+ * Plays an event exactly as the phone will: the real [Presenter] runs intro → loop → outro →
  * dark, then starts again. Runs on its own simulated clock so each pass starts cleanly.
  */
 @Composable
@@ -152,9 +222,9 @@ fun SequencePreview(
         lastLt[0] = lt
         val active = lt < durationMs + introLen + loopLen
         val target = if (active) {
-            Presenter.Target("moment", loop.id, 0, intro?.id, outro?.id, transition, priority = 1, leave = leave)
+            Presenter.Target("event", loop.id, 0, intro?.id, outro?.id, transition, priority = 1, leave = leave)
         } else null
-        val out = presenter.step(target, emptyList(), if (active) setOf("moment") else emptySet(), scenes::get, lt, ctx, transition.takeIf { it != Transition.AUTO } ?: Transition.FADE, durationMs)
+        val out = presenter.step(target, emptyList(), if (active) setOf("event") else emptySet(), scenes::get, lt, ctx, transition.takeIf { it != Transition.AUTO } ?: Transition.FADE, durationMs)
         out.frame to out.status.phase
     }
     if (onPhase != null) SideEffect { onPhase(phase) }

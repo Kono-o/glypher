@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Lists launcher apps when choosing a look for one app. -->
+    <!-- Updates: asks GitHub for the newest release and downloads it. Nothing else uses the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <!-- Lists launcher apps when choosing a glyph for one app. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -28,12 +33,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Open shared .glyph files (import lands in milestone M3). -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/vnd.glypher+json" />
-            </intent-filter>
         </activity>
+
+        <receiver android:name=".update.InstallResult" android:exported="false" />
     </application>
 </manifest>

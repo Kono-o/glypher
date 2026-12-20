@@ -1,5 +1,6 @@
 package dev.glypher.app.ui.studio
 
+import dev.glypher.app.ui.Segments
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +45,7 @@ import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.core.matrix.Frame
 import dev.glypher.core.matrix.MatrixSpec
 import dev.glypher.core.matrix.MutableFrame
+import dev.glypher.core.matrix.PixelFont
 import dev.glypher.core.model.BlendMode
 import dev.glypher.core.model.Ease
 import dev.glypher.core.model.FrameData
@@ -52,8 +55,10 @@ import dev.glypher.core.model.GeneratorSource
 import dev.glypher.core.model.Layer
 import dev.glypher.core.model.LoopMode
 import dev.glypher.core.model.TextAlign
+import dev.glypher.core.model.TextFlow
 import dev.glypher.core.model.TextMode
 import dev.glypher.core.model.TextSource
+import dev.glypher.core.model.TextStyle
 import dev.glypher.core.model.WidgetKind
 import dev.glypher.core.model.WidgetSource
 import dev.glypher.core.render.StampIcons
@@ -86,11 +91,7 @@ fun CommitSlider(label: String, value: Float, range: ClosedFloatingPointRange<Fl
 }
 
 @Composable
-fun <T> PillRow(options: List<Pair<String, T>>, selected: T?, onSelect: (T) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (label, v) -> Pill(label, selected = v == selected) { onSelect(v) } }
-    }
-}
+fun <T> PillRow(options: List<Pair<String, T>>, selected: T?, onSelect: (T) -> Unit) = Segments(options, selected, onSelect)
 
 @Composable
 fun ToggleLine(label: String, hint: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -134,8 +135,19 @@ private fun ms(v: Float) = "%.2fs".format(v / 1000f)
 
 /** Values a template can show, for one-tap insertion into text and gauges. */
 val TOKENS = listOf(
-    "Time" to "{time:HH:mm}", "Date" to "{time:EEE d}", "Battery %" to "{battery.level}", "Caller" to "{call.name}",
+    "Time" to "{time:HH:mm}", "Seconds" to "{time:ss}", "Day" to "{time:EEE}", "Date" to "{time:d MMM}", "Greeting" to "{greeting}", "Minutes until 18:00" to "{until:18:00}",
+    "Battery %" to "{battery.level}", "Battery °C" to "{battery.temp}", "Volts" to "{battery.volts}", "Watts" to "{battery.watts}", "Time to full" to "{battery.time}",
+    "Caller" to "{call.name}", "From" to "{notif.person}", "App" to "{notif.app}", "Unread" to "{notif.count}",
     "Song" to "{media.title}", "Artist" to "{media.artist}", "Progress %" to "{progress.percent}", "Device" to "{bluetooth.name}",
+    "Next alarm" to "{alarm.next}", "Alarm in" to "{alarm.in}", "Download speed" to "{net.down}", "Upload speed" to "{net.up}", "Network" to "{net.type}",
+    "Volume %" to "{volume.percent}", "Screen %" to "{screen.percent}", "Free GB" to "{storage.free}", "Storage %" to "{storage.percent}", "Memory %" to "{ram.percent}", "Uptime" to "{uptime}",
+    "Day %" to "{day.percent}", "Hours left" to "{day.left}", "Day of year" to "{day.number}", "Week" to "{week}", "Year %" to "{year.percent}", "Days left" to "{year.left}", "Moon" to "{moon.name}", "Moon %" to "{moon.percent}",
+)
+
+/** Values that make sense on a gauge, with the range each one covers. */
+private val LEVELS = listOf(
+    "Battery" to "{battery.level}", "Progress" to "{progress.percent}", "Day" to "{day.percent}", "Year" to "{year.percent}", "Minutes" to "{time:mm}", "Seconds" to "{time:ss}", "Volume" to "{volume.percent}",
+    "Screen" to "{screen.percent}", "Memory" to "{ram.percent}", "Storage" to "{storage.percent}", "Battery °C" to "{battery.temp}", "Watts" to "{battery.watts}", "Moon" to "{moon.percent}", "Fixed" to "50",
 )
 
 @Composable
@@ -343,22 +355,48 @@ private fun TextInspector(state: EditorState, layer: Layer, src: TextSource) {
         Field("Text", src.template) { v -> set { it.copy(template = v) } }
         Text("Insert a live value", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
         PillRow(TOKENS, null) { token -> set { it.copy(template = it.template + token) } }
-        Text("Size", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White, modifier = Modifier.padding(top = 6.dp))
-        PillRow(listOf("Small" to "3x5", "Large" to "5x7", "Bold digits" to "4x5"), src.font) { f ->
-            set { it.copy(font = f, y = if (f == "5x7") minOf(it.y, 6) else it.y) }
-        }
+        Text("Font", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White, modifier = Modifier.padding(top = 6.dp))
+        FontPicker(src.font, src.template) { f -> set { it.copy(font = f, y = centred(f)) } }
+        Text("Style", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White, modifier = Modifier.padding(top = 6.dp))
+        PillRow(listOf("Plain" to TextStyle.PLAIN, "On a band" to TextStyle.BOXED, "Outline" to TextStyle.OUTLINE, "Shadow" to TextStyle.SHADOW, "Faded edges" to TextStyle.FADED), src.style) { v -> set { it.copy(style = v) } }
         Text("Motion", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
         PillRow(listOf("Still" to TextMode.STATIC, "Scroll" to TextMode.MARQUEE, "Scroll if long" to TextMode.AUTO), src.mode) { m -> set { it.copy(mode = m) } }
         if (src.mode != TextMode.STATIC) {
-            CommitSlider("Speed", src.speed, 2f..30f, { "${it.roundToInt()} px/s" }) { v -> set { it.copy(speed = v) } }
+            PillRow(listOf("← Left" to TextFlow.LEFT, "→ Right" to TextFlow.RIGHT, "↑ Up" to TextFlow.UP, "↓ Down" to TextFlow.DOWN), src.flow) { v -> set { it.copy(flow = v) } }
+            CommitSlider("Speed", src.speed, 2f..40f, { "${it.roundToInt()} px/s" }) { v -> set { it.copy(speed = v) } }
             ToggleLine("Smooth", "Glide between LEDs instead of stepping", src.smooth) { v -> set { it.copy(smooth = v) } }
             CommitSlider("Pause when lined up", src.holdMs.toFloat(), 0f..5_000f, { if (it < 50f) "no pause" else ms(it) }) { v -> set { it.copy(holdMs = (v / 100).roundToInt() * 100) } }
             CommitSlider("Gap between repeats", src.gap.toFloat(), 1f..13f, { "${it.roundToInt()} px" }) { v -> set { it.copy(gap = v.roundToInt()) } }
         } else {
             PillRow(listOf("Left" to TextAlign.START, "Centre" to TextAlign.CENTER, "Right" to TextAlign.END), src.align) { a -> set { it.copy(align = a) } }
         }
-        CommitSlider("Row", src.y.toFloat(), 0f..12f, { "${it.roundToInt()}" }) { v -> set { it.copy(y = v.roundToInt()) } }
+        CommitSlider("Row", src.y.toFloat(), -4f..12f, { "${it.roundToInt()}" }) { v -> set { it.copy(y = v.roundToInt()) } }
+        CommitSlider("Letter spacing", (src.spacing ?: 1).toFloat(), 0f..5f, { if (src.spacing == null && it == 1f) "as designed" else "${it.roundToInt()} px" }) { v -> set { it.copy(spacing = v.roundToInt()) } }
+        CommitSlider("Wave", src.wave, 0f..4f, { if (it < 0.1f) "still" else "%.1f px".format(it) }) { v -> set { it.copy(wave = if (v < 0.1f) 0f else v) } }
         CommitSlider("Brightness", src.brightness.toFloat(), 16f..255f, { "${(it * 100 / 255).roundToInt()}%" }) { v -> set { it.copy(brightness = v.roundToInt()) } }
+    }
+}
+
+/** Row that puts a font in the middle of the matrix. */
+private fun centred(font: String) = (MatrixSpec.SIZE - PixelFont.byId(font).height) / 2
+
+/** Every font, drawn on the matrix with what the layer says. */
+@Composable
+internal fun FontPicker(selected: String, text: String, digits: Boolean = false, onPick: (String) -> Unit) {
+    val plain = text.replace(Regex("""\{[^\}]*\}"""), "").trim()
+    LazyRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), state = rememberLazyListState(PixelFont.ALL.indexOfFirst { it.id == selected }.coerceAtLeast(0))) {
+        itemsIndexed(PixelFont.ALL, key = { _, f -> f.id }) { _, font ->
+            val frame = remember(font.id, plain) {
+                // As much of the layer's own words as fits, or a sample.
+                val sample = if (digits) "10" else plain.ifEmpty { "Ag" }
+                val fits = (sample.length downTo 1).map(sample::take).firstOrNull { font.measure(it) <= MatrixSpec.SIZE } ?: sample.take(1)
+                MutableFrame().also { font.draw(it, fits, (MatrixSpec.SIZE - font.measure(fits)) / 2, (MatrixSpec.SIZE - font.height) / 2, 255) }.toFrame()
+            }
+            Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable { onPick(font.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                MatrixView(frame, Modifier.size(66.dp).border(BorderStroke(2.dp, if (font.id == selected) GlypherColors.White else GlypherColors.Card), CircleShape).padding(3.dp), font.label)
+                Text(font.label, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelSmall, color = if (font.id == selected) GlypherColors.White else GlypherColors.Muted)
+            }
+        }
     }
 }
 
@@ -376,7 +414,7 @@ internal val GENERATORS: List<Triple<String, GeneratorKind, List<ParamSpec>>> = 
         "Gravity" to GeneratorKind.GRAVITY, "Fountain" to GeneratorKind.FOUNTAIN,
         "Helix" to GeneratorKind.HELIX, "Meteors" to GeneratorKind.METEORS,
         "Aurora" to GeneratorKind.AURORA, "Pulsar" to GeneratorKind.PULSAR,
-        "Warp" to GeneratorKind.WARP, "Rain" to GeneratorKind.RAIN, "Fireworks" to GeneratorKind.FIREWORKS,
+        "Warp" to GeneratorKind.WARP, "Rain" to GeneratorKind.RAIN,
     ).map { (name, kind) ->
         Triple(name, kind, listOf(p("periodMs", "Cycle", 400f, 6000f, 2000f), p("count", "Particles", 3f, 36f, 14f)))
     }.toTypedArray(),
@@ -397,8 +435,32 @@ internal val GENERATORS: List<Triple<String, GeneratorKind, List<ParamSpec>>> = 
     Triple("Equalizer", GeneratorKind.EQUALIZER, listOf(p("bars", "Bars", 1f, 13f, 6f), p("gap", "Gap", 0f, 2f, 1f), p("speed", "Speed", 0.1f, 4f, 1f, false), p("amp", "Height", 0.1f, 1f, 1f, false))),
     Triple("Bubbles", GeneratorKind.RISE, listOf(p("count", "Bubbles", 1f, 30f, 7f), p("speed", "Speed", 0.5f, 12f, 4f, false))),
     Triple("Scan", GeneratorKind.SCAN, listOf(p("periodMs", "Sweep", 300f, 6000f, 2000f))),
+    Triple("Fireworks", GeneratorKind.FIREWORKS, listOf(p("periodMs", "Cycle", 600f, 6000f, 2000f), p("rockets", "Rockets", 1f, 4f, 1f), p("count", "Sparks", 4f, 40f, 16f), p("spread", "Size", 0.4f, 1.8f, 1f, false), p("gravity", "Gravity", 0f, 2f, 1f, false))),
+    Triple("Explosion", GeneratorKind.EXPLOSION, listOf(p("periodMs", "Cycle", 400f, 5000f, 1400f), p("count", "Pieces", 6f, 60f, 28f), p("gravity", "Gravity", 0f, 2f, 0.4f, false))),
+    Triple("Sparkler", GeneratorKind.SPARKLER, listOf(p("periodMs", "Spark life", 200f, 2000f, 600f), p("count", "Sparks", 4f, 40f, 18f), p("spread", "Size", 0.3f, 1.8f, 1f, false))),
+    Triple("Embers", GeneratorKind.EMBERS, listOf(p("periodMs", "Life", 600f, 6000f, 2400f), p("count", "Specks", 3f, 40f, 16f), p("wind", "Wind", -1f, 1f, 0.15f, false))),
+    Triple("Snow", GeneratorKind.SNOW, listOf(p("periodMs", "Fall time", 1000f, 12000f, 5000f), p("count", "Flakes", 3f, 40f, 14f), p("wind", "Wind", -1f, 1f, 0f, false), p("pile", "Settled rows", 0f, 6f, 0f))),
+    Triple("Volcano", GeneratorKind.VOLCANO, listOf(p("periodMs", "Cycle", 600f, 5000f, 1800f), p("count", "Lava", 4f, 40f, 16f), p("spread", "Width", 0.3f, 2f, 1f, false))),
+    Triple("Fireflies", GeneratorKind.FIREFLIES, listOf(p("periodMs", "Wander", 1500f, 12000f, 5000f), p("count", "Fireflies", 1f, 24f, 8f))),
+    Triple("Swarm", GeneratorKind.SWARM, listOf(p("periodMs", "Turn time", 1000f, 8000f, 4000f), p("count", "Birds", 3f, 40f, 16f))),
+    Triple("Galaxy", GeneratorKind.GALAXY, listOf(p("periodMs", "Turn time", 1500f, 20000f, 8000f), p("count", "Stars", 10f, 90f, 46f), p("arms", "Arms", 1f, 6f, 2f))),
+    Triple("Tornado", GeneratorKind.TORNADO, listOf(p("periodMs", "Turn time", 400f, 5000f, 1400f), p("count", "Debris", 8f, 70f, 34f))),
+    Triple("Code rain", GeneratorKind.CODE, listOf(p("periodMs", "Fall time", 600f, 6000f, 2200f), p("count", "Columns", 1f, 13f, 9f), p("tail", "Tail", 1f, 12f, 6f))),
+    Triple("Lava lamp", GeneratorKind.LAVA, listOf(p("periodMs", "Drift time", 1500f, 15000f, 7000f), p("count", "Blobs", 2f, 8f, 5f))),
+    Triple("Balls", GeneratorKind.BALLS, listOf(p("periodMs", "Bounce time", 500f, 6000f, 2400f), p("count", "Balls", 1f, 8f, 3f))),
+    Triple("Radar", GeneratorKind.RADAR, listOf(p("periodMs", "Sweep", 600f, 8000f, 2600f), p("count", "Echoes", 0f, 8f, 3f))),
+    Triple("Bloom", GeneratorKind.BLOOM, listOf(p("periodMs", "Open and close", 800f, 10000f, 3000f), p("count", "Petals", 2f, 12f, 5f))),
+    Triple("Tunnel", GeneratorKind.TUNNEL, listOf(p("periodMs", "Speed", 500f, 8000f, 2400f), p("count", "Sides", 3f, 12f, 4f))),
     Triple("Burst", GeneratorKind.BURST, listOf(p("periodMs", "Speed", 300f, 3000f, 900f), p("spokes", "Spokes", 2f, 16f, 8f))),
 )
+
+/** What every animation understands, whatever it draws. */
+private val FRAMING = listOf(
+    p("bright", "Brightness", 0f, 1f, 1f, false), p("contrast", "Contrast", 0.3f, 3f, 1f, false), p("hole", "Empty middle", 0f, 6f, 0f, false), p("reach", "Visible radius", 1f, 9f, 9f, false),
+    p("shiftX", "Left / right", -6f, 6f, 0f), p("shiftY", "Up / down", -6f, 6f, 0f), p("turn", "Turned by", 0f, 360f, 0f),
+)
+
+private val BURSTS = listOf("Peony" to 0.0, "Ring" to 1.0, "Willow" to 2.0, "Crackle" to 3.0, "Palm" to 4.0, "All in turn" to 5.0)
 
 @Composable
 private fun GeneratorInspector(state: EditorState, layer: Layer, src: GeneratorSource) {
@@ -406,7 +468,9 @@ private fun GeneratorInspector(state: EditorState, layer: Layer, src: GeneratorS
         PillRow(GENERATORS.map { it.first to it.second }, src.kind) { k ->
             state.updateLayer(layer.id) { it.copy(source = GeneratorSource(k, src.seed)) }
         }
-        val specs = GENERATORS.firstOrNull { it.second == src.kind }?.third.orEmpty()
+        if (src.kind == GeneratorKind.FIREWORKS) PillRow(BURSTS, src.params["style"] ?: 0.0) { v -> state.updateLayer(layer.id) { it.copy(source = src.copy(params = src.params + ("style" to v))) } }
+        var framing by remember(layer.id) { mutableStateOf(false) }
+        val specs = GENERATORS.firstOrNull { it.second == src.kind }?.third.orEmpty() + if (framing) FRAMING else emptyList()
         specs.forEach { spec ->
             val value = (src.params[spec.key] ?: spec.default.toDouble()).toFloat()
             CommitSlider(spec.label, value, spec.range, { if (spec.whole) "${it.roundToInt()}" else "%.2f".format(it) }) { v ->
@@ -414,7 +478,11 @@ private fun GeneratorInspector(state: EditorState, layer: Layer, src: GeneratorS
                 state.updateLayer(layer.id) { it.copy(source = src.copy(params = src.params + (spec.key to stored))) }
             }
         }
-        Pill("New random pattern") { state.updateLayer(layer.id) { it.copy(source = src.copy(seed = src.seed + 1)) } }
+        if (framing) PillRow(listOf("As is" to 0.0, "Mirror ↔" to 1.0, "Mirror ↕" to 2.0, "Both" to 3.0), src.params["mirror"] ?: 0.0) { v -> state.updateLayer(layer.id) { it.copy(source = src.copy(params = src.params + ("mirror" to v))) } }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(if (framing) "Fewer controls" else "Light & framing", fill = GlypherColors.Outline) { framing = !framing }
+            Pill("Shuffle", fill = GlypherColors.Outline) { state.updateLayer(layer.id) { it.copy(source = src.copy(seed = src.seed + 1)) } }
+        }
     }
 }
 
@@ -426,6 +494,7 @@ internal val WIDGETS = listOf(
     "Clock" to WidgetKind.CLOCK_STACKED, "Rolling digits" to WidgetKind.ROLLING, "Analog" to WidgetKind.CLOCK_ANALOG, "Arcs" to WidgetKind.CLOCK_ARCS, "Planets" to WidgetKind.CLOCK_ORBIT,
     "Binary" to WidgetKind.CLOCK_BINARY, "Hour ring" to WidgetKind.CLOCK_HOUR_RING, "Timer" to WidgetKind.TIMER,
     "Ring" to WidgetKind.PROGRESS_RING, "Fill" to WidgetKind.LEVEL_FILL, "Big number" to WidgetKind.BIG_VALUE, "Bar" to WidgetKind.BAR, "Dots" to WidgetKind.DOT_FILL,
+    "Needle" to WidgetKind.NEEDLE, "Hourglass" to WidgetKind.HOURGLASS, "Cup" to WidgetKind.CUP, "Battery" to WidgetKind.BATTERY, "Steps" to WidgetKind.STEPS, "Moon" to WidgetKind.MOON,
 )
 
 @Composable
@@ -434,9 +503,19 @@ private fun WidgetInspector(state: EditorState, layer: Layer, src: WidgetSource)
         it.copy(source = src.copy(params = if (value == null) src.params - key else src.params + (key to value)))
     }
     val p = src.params
+    @Composable
+    fun slide(key: String, label: String, range: ClosedFloatingPointRange<Float>, default: Float, unit: String = "", whole: Boolean = true) =
+        CommitSlider(label, p[key]?.toFloatOrNull() ?: default, range, { (if (whole) "${it.roundToInt()}" else "%.2f".format(it)) + unit }) { v -> set(key, if (whole) "${v.roundToInt()}" else "%.2f".format(java.util.Locale.ROOT, v)) }
+    @Composable
+    fun flag(key: String, label: String, default: Boolean) = ToggleLine(label, checked = p[key]?.toBooleanStrictOrNull() ?: default) { set(key, if (it == default) null else "$it") }
+    @Composable
+    fun pick(key: String, label: String, default: String, vararg options: Pair<String, String>) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White, modifier = Modifier.padding(top = 6.dp))
+        PillRow(options.toList(), p[key] ?: default) { set(key, it) }
+    }
     InspectorSection("Widget") {
         PillRow(WIDGETS, src.kind) { k ->
-            val keep = p["value"]?.let { mapOf("value" to it) } ?: mapOf("value" to "{battery.level}")
+            val keep = if (k == WidgetKind.MOON) emptyMap() else p["value"]?.let { mapOf("value" to it) } ?: mapOf("value" to "{battery.level}")
             state.updateLayer(layer.id) { it.copy(source = WidgetSource(k, if (k == WidgetKind.ROLLING) mapOf("value" to "{time:HH}") else keep)) }
         }
         p["part"]?.let { part ->
@@ -448,6 +527,7 @@ private fun WidgetInspector(state: EditorState, layer: Layer, src: WidgetSource)
         when (src.kind) {
             WidgetKind.CLOCK_STACKED -> {
                 PillRow(listOf("Bold" to "4x5", "Compact" to "3x5"), p["font"] ?: "4x5") { set("font", it) }
+                slide("brightness", "Brightness", 16f..255f, 255f)
                 PillRow(listOf("No seconds" to "none", "Blinking dot" to "blink", "Orbiting seconds" to "ring"), p["seconds"] ?: "none") { set("seconds", it) }
                 Text("Digits change by", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
                 PillRow(DIGIT_STYLES + ("Cut" to "none"), p["transition"] ?: "roll") { set("transition", it) }
@@ -456,7 +536,8 @@ private fun WidgetInspector(state: EditorState, layer: Layer, src: WidgetSource)
             WidgetKind.ROLLING -> {
                 Text("Shows", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
                 PillRow(listOf("Hours" to "{time:HH}", "Minutes" to "{time:mm}", "Seconds" to "{time:ss}", "Day" to "{time:dd}", "Month" to "{time:MM}", "Battery" to "{battery.level}", "Progress" to "{progress.percent}"), p["value"]) { set("value", it) }
-                PillRow(listOf("Small" to "3x5", "Bold" to "4x5", "Large" to "5x7"), p["font"] ?: "4x5") { set("font", it) }
+                FontPicker(p["font"] ?: "4x5", "", digits = true) { f -> state.updateLayer(layer.id) { it.copy(source = src.copy(params = p + mapOf("font" to f, "y" to "${centred(f)}"))) } }
+                slide("brightness", "Brightness", 16f..255f, 255f)
                 Text("Digits change by", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
                 PillRow(DIGIT_STYLES, p["style"] ?: "roll") { set("style", it) }
                 CommitSlider("Row", p["y"]?.toFloatOrNull() ?: 4f, 0f..12f, { "${it.roundToInt()}" }) { set("y", it.roundToInt().toString()) }
@@ -470,21 +551,56 @@ private fun WidgetInspector(state: EditorState, layer: Layer, src: WidgetSource)
                 PillRow(listOf("Dot" to "true", "Ticking hand" to "hand", "Sweeping hand" to "sweep", "None" to "false"), p["seconds"] ?: "true") { set("seconds", it) }
                 Text("Marks", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
                 PillRow(listOf("Twelve" to "12", "Four" to "4", "Full ring" to "60", "None" to "none"), p["ticks"] ?: "12") { set("ticks", it) }
+                slide("hourLength", "Hour hand", 0f..6f, 3.4f, whole = false)
+                slide("minuteLength", "Minute hand", 0f..6f, 5.6f, whole = false)
+                slide("hourBright", "Hour brightness", 0f..255f, 170f)
+                slide("minuteBright", "Minute brightness", 0f..255f, 255f)
             }
             WidgetKind.CLOCK_ARCS, WidgetKind.CLOCK_ORBIT -> ToggleLine("Seconds", checked = p["seconds"] != "false") { set("seconds", if (it) null else "false") }
             WidgetKind.CLOCK_BINARY -> Text("Hours and minutes, one column per digit. Follows the 12/24-hour setting.", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
             WidgetKind.CLOCK_HOUR_RING -> HourFormat(p["format24"]) { set("format24", it) }
-            WidgetKind.TIMER -> Text("Counts up from when the look starts showing, e.g. how long a call has lasted.", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+            WidgetKind.TIMER -> Text("Counts up from when the glyph starts showing, e.g. how long a call has lasted.", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
                 .also { PillRow(DIGIT_STYLES, p["style"] ?: "roll") { set("style", it) } }
             else -> {
                 Text("Shows", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
-                PillRow(listOf("Battery" to "{battery.level}", "Progress" to "{progress.percent}", "Fixed 50" to "50"), p["value"]) { set("value", it) }
-                if (src.kind == WidgetKind.PROGRESS_RING) {
-                    ToggleLine("Sweep in", checked = p["sweep"] == "true") { set("sweep", if (it) "true" else null) }
-                    ToggleLine("Breathing tip", checked = p["pulse"] == "true") { set("pulse", if (it) "true" else null) }
-                    CommitSlider("Unlit glow", (p["dim"]?.toFloatOrNull() ?: 24f), 0f..120f, { "${it.roundToInt()}" }) { set("dim", it.roundToInt().toString()) }
+                PillRow(LEVELS, p["value"]) { v -> state.updateLayer(layer.id) { it.copy(source = src.copy(params = p + ("value" to v) + (if (v.startsWith("{time:")) mapOf("min" to "0", "max" to "60") else mapOf("min" to "0", "max" to "100")))) } }
+                p["value"]?.toFloatOrNull()?.let { fixed -> CommitSlider("Level", fixed, 0f..100f, { "${it.roundToInt()}" }) { set("value", "${it.roundToInt()}") } }
+                if (src.kind != WidgetKind.BIG_VALUE) {
+                    slide("min", "Empty at", 0f..100f, 0f)
+                    slide("max", "Full at", 1f..200f, 100f)
                 }
-                if (src.kind == WidgetKind.LEVEL_FILL) ToggleLine("Liquid surface", checked = p["wave"] == "true") { set("wave", if (it) "true" else null) }
+                when (src.kind) {
+                    WidgetKind.PROGRESS_RING -> {
+                        flag("sweep", "Sweep in", false); flag("pulse", "Breathing tip", false); flag("ccw", "Anticlockwise", false)
+                        slide("start", "Starts at", 0f..360f, 0f, "°"); slide("thick", "Thickness", 1f..4f, 1f); slide("segments", "Segments", 0f..24f, 0f); slide("dim", "Unlit glow", 0f..120f, 24f)
+                    }
+                    WidgetKind.LEVEL_FILL -> {
+                        flag("wave", "Liquid surface", false)
+                        pick("from", "Fills from", "bottom", "Bottom" to "bottom", "Top" to "top", "Left" to "left", "Right" to "right", "Middle" to "centre")
+                        if (p["wave"] == "true") { slide("height", "Wave height", 0f..4f, 1f, whole = false); slide("speed", "Wave speed", 0f..5f, 1f, whole = false) }
+                        slide("dim", "Unlit glow", 0f..120f, 0f)
+                    }
+                    WidgetKind.BIG_VALUE -> {
+                        FontPicker(p["font"] ?: "5x7", "", digits = true) { set("font", it) }
+                        slide("y", "Row", -4f..12f, 3f)
+                        Field("Unit after the number", p["unit"].orEmpty()) { set("unit", it.take(2).ifEmpty { null }) }
+                    }
+                    WidgetKind.BAR -> {
+                        flag("number", "Number above", true)
+                        slide("y", "Row", 0f..12f, 8f); slide("thick", "Thickness", 1f..8f, 2f); slide("dim", "Unlit glow", 0f..120f, 30f)
+                    }
+                    WidgetKind.DOT_FILL -> {
+                        pick("order", "Fills", "bottom", "From the bottom" to "bottom", "In a spiral" to "spiral", "From the middle" to "centre", "At random" to "scatter")
+                        slide("dim", "Unlit glow", 0f..120f, 18f)
+                    }
+                    WidgetKind.NEEDLE -> { flag("number", "Number", false); flag("ticks", "Marks", true); slide("sweep", "Dial", 90f..350f, 240f, "°") }
+                    WidgetKind.CUP -> flag("steam", "Steam", true)
+                    WidgetKind.BATTERY -> flag("upright", "Upright", false)
+                    WidgetKind.STEPS -> slide("bars", "Steps", 2f..6f, 4f)
+                    WidgetKind.MOON -> Text("Tonight's moon, unless you give it a level.", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted).also { if (p["value"] != null) Pill("Use tonight's", fill = GlypherColors.Outline) { set("value", null) } }
+                    else -> Unit
+                }
+                slide("bright", "Brightness", 0.05f..1f, 1f, whole = false)
             }
         }
     }

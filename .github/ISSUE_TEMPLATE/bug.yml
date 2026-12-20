@@ -1,0 +1,21 @@
+name: Something is broken
+description: A glyph, toy or screen doesn't do what it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: How to make it happen again }
+  - type: input
+    id: version
+    attributes: { label: Glypher version, description: "Settings › About", placeholder: "0.0.1" }
+    validations: { required: true }
+  - type: input
+    id: os
+    attributes: { label: Nothing OS version }
+  - type: textarea
+    id: diagnostics
+    attributes: { label: Diagnostics, description: "Optional: Settings › Diagnostics" }

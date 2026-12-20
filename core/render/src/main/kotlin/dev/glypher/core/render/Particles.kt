@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Adds a soft dot at a fractional position, spread over the four nearest LEDs. */
-private fun splat(out: MutableFrame, x: Double, y: Double, level: Double) {
+internal fun splat(out: MutableFrame, x: Double, y: Double, level: Double) {
     val left = floor(x).toInt()
     val top = floor(y).toInt()
     for (i in left..left + 1) for (j in top..top + 1) {
@@ -22,7 +22,7 @@ private fun splat(out: MutableFrame, x: Double, y: Double, level: Double) {
 }
 
 /** Repeatable 0..1 noise: the same inputs always give the same value. */
-private fun noise(seed: Long, a: Long, b: Long): Double {
+internal fun noise(seed: Long, a: Long, b: Long): Double {
     var h = seed * -0x61c8864680b583ebL + a * -0x40a7b892e31b1a47L + b * -0x6b2fb644ecceee15L
     h = (h xor (h ushr 30)) * -0x40a7b892e31b1a47L
     h = (h xor (h ushr 27)) * -0x6b2fb644ecceee15L
@@ -71,33 +71,6 @@ internal fun particles(kind: GeneratorKind, seed: Long, params: Map<String, Doub
         }
     }
 }
-
-/** Two rockets out of step: each climbs, then bursts into sparks that sag and fade. */
-internal fun fireworks(seed: Long, params: Map<String, Double>, t: Long, out: MutableFrame) {
-    val period = params["periodMs"] ?: 2000.0
-    val sparks = (params["count"] ?: 14.0).toInt()
-    for (rocket in 0L..1L) {
-        val time = t / period + rocket * 0.5
-        val slot = floor(time).toLong()
-        val u = time - slot
-        val x = 3 + 6 * noise(seed, slot, rocket)
-        val y = 3 + 3 * noise(seed, slot, rocket + 2)
-        if (u < CLIMB) {
-            val k = u / CLIMB
-            for (trail in 0..2) splat(out, x, 13 - (13 - y) * k + trail, 255.0 / (1 + trail))
-        } else {
-            val k = (u - CLIMB) / (1 - CLIMB)
-            if (k < 0.12) splat(out, x, y, 255.0)
-            for (i in 0 until sparks) {
-                val angle = 2 * PI * (i + noise(seed, slot, 10L + i) * 0.5) / sparks
-                val reach = (2.6 + 2.4 * noise(seed, slot, 100L + i)) * (1 - (1 - k) * (1 - k))
-                splat(out, x + reach * cos(angle), y + reach * sin(angle) + 2.2 * k * k, 480 * (1 - k))
-            }
-        }
-    }
-}
-
-private const val CLIMB = 0.28
 
 /** A strike at the start of each period: jagged bolts, a faint sky flash, a flicker, then dark. */
 internal fun lightning(seed: Long, params: Map<String, Double>, t: Long, out: MutableFrame) {

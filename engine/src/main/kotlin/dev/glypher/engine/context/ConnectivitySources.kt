@@ -27,7 +27,7 @@ import dev.glypher.engine.safely
 
 private fun Context.granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
-private fun ContextHub.event(key: EventKey) = emitNow { ContextEvent(key, it) }
+internal fun ContextHub.event(key: EventKey) = emitNow { ContextEvent(key, it) }
 
 /**
  * Bluetooth scanning, pairing, and connect/disconnect. Needs the "Nearby devices" permissions
@@ -168,10 +168,16 @@ class AudioAndModesSource : ContextSource {
     override fun start(context: Context, hub: ContextHub) {
         val am = context.getSystemService(AudioManager::class.java)
         if (am != null) {
-            hub.setActive(ContextKey.MIC_IN_USE, am.activeRecordingConfigurations.isNotEmpty())
+            fun refresh(inUse: Boolean) {
+                hub.setActive(ContextKey.MIC_IN_USE, inUse)
+                val filming = inUse && hub.real(ContextKey.CAMERA_IN_USE)
+                if (filming && !hub.real(ContextKey.VIDEO_RECORDING)) hub.event(EventKey.VIDEO_STARTED)
+                hub.setActive(ContextKey.VIDEO_RECORDING, filming)
+            }
+            refresh(am.activeRecordingConfigurations.isNotEmpty())
             recording = object : AudioManager.AudioRecordingCallback() {
                 override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
-                    hub.setActive(ContextKey.MIC_IN_USE, configs.isNotEmpty())
+                    refresh(configs.isNotEmpty())
                 }
             }.also { am.registerAudioRecordingCallback(it, Handler(Looper.getMainLooper())) }
         }
@@ -183,7 +189,12 @@ class AudioAndModesSource : ContextSource {
                         val mode = intent.getIntExtra(AudioManager.EXTRA_RINGER_MODE, AudioManager.RINGER_MODE_NORMAL)
                         val wasQuiet = ringer != null && ringer != AudioManager.RINGER_MODE_NORMAL
                         val quiet = mode != AudioManager.RINGER_MODE_NORMAL
-                        if (ringer != null && quiet != wasQuiet) hub.event(if (quiet) EventKey.SILENT_ON else EventKey.SILENT_OFF)
+                        // Vibrate has a moment of its own; Silent also covers phones set to show one for both.
+                        if (ringer != null && ringer != mode) {
+                            if (mode == AudioManager.RINGER_MODE_VIBRATE) hub.event(EventKey.VIBRATE_ON)
+                            else if (quiet) hub.event(EventKey.SILENT_ON)
+                            else if (wasQuiet) hub.event(EventKey.SILENT_OFF)
+                        }
                         ringer = mode
                     }
                     Intent.ACTION_AIRPLANE_MODE_CHANGED -> {

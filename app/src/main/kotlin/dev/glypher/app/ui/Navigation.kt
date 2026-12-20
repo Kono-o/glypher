@@ -11,7 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
@@ -19,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import dev.glypher.app.ui.theme.GlypherColors as C
 
 internal val tabs = mapOf(
-    Routes.HOME to "Home", Routes.MOMENTS to "Moments",
+    Routes.HOME to "Home", Routes.TOYS to "Toys",
     Routes.STUDIO to "Studio", Routes.SETTINGS to "Settings",
 )
 
@@ -44,10 +46,10 @@ internal fun Dock(nav: Navigator) {
                         Routes.HOME -> for (i in -2..2) for (j in -2..2) {
                             if (i*i + j*j <= 5) drawCircle(ink, 1.35f*u, center + Offset(i*4*u, j*4*u))
                         }
-                        Routes.MOMENTS -> for (i in 0..2) {
-                            val y = 5 + i*7
-                            drawCircle(ink, 1.6f*u, Offset(4*u, y*u))
-                            segment(9, y, 21 - i*2, y)
+                        // A die showing five.
+                        Routes.TOYS -> {
+                            drawRoundRect(ink, Offset(3*u, 3*u), Size(18*u, 18*u), CornerRadius(4.5f*u), style = line)
+                            for ((x, y) in listOf(8 to 8, 16 to 8, 12 to 12, 8 to 16, 16 to 16)) drawCircle(ink, 1.5f*u, Offset(x*u, y*u))
                         }
                         Routes.STUDIO -> {
                             segment(3,21,5,15); segment(5,15,17,3); segment(17,3,21,7)

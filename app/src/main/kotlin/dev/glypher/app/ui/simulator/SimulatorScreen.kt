@@ -42,7 +42,7 @@ import dev.glypher.app.ui.Card
 import dev.glypher.app.ui.Choices
 import dev.glypher.app.ui.LocalScenes
 import dev.glypher.app.ui.MatrixView
-import dev.glypher.app.ui.Moment
+import dev.glypher.app.ui.GlyphEvent
 import dev.glypher.app.ui.Navigator
 import dev.glypher.app.ui.Page
 import dev.glypher.app.ui.Pill
@@ -68,7 +68,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Sample values so text in the looks has something to show while simulating. */
+/** Sample values so text in the glyphs has something to show while simulating. */
 private val SAMPLES: Map<ContextKey, Map<String, String>> = mapOf(
     ContextKey.CALL_RINGING to mapOf("call.name" to "Sam"),
     ContextKey.CALL_ACTIVE to mapOf("call.name" to "Sam"),
@@ -108,6 +108,26 @@ private val FILMS = listOf(
         say("Music"); setSimulated(ContextKey.MEDIA_PLAYING, true); delay(6_000)
         say("Earphones out"); setSimulated(ContextKey.MEDIA_PLAYING, false); fire(EventKey.HEADPHONES_DISCONNECTED); delay(3_000)
     },
+    Film("Out with the camera", "Scan a code, take pictures, shoot a video") { say ->
+        setSimulated(ContextKey.CAMERA_IN_USE, true)
+        say("Scanning a code"); setSimulated(ContextKey.QR_SCANNING, true); delay(3_500); setSimulated(ContextKey.QR_SCANNING, false)
+        say("Camera open"); delay(2_500)
+        repeat(4) { say("Picture ${it + 1}"); fire(EventKey.PHOTO_TAKEN); delay(2_300) }
+        say("Filming"); setSimulated(ContextKey.VIDEO_RECORDING, true); fire(EventKey.VIDEO_STARTED); delay(5_000)
+        say("Cut"); setSimulated(ContextKey.VIDEO_RECORDING, false); fire(EventKey.VIDEO_SAVED); delay(3_000)
+        setSimulated(ContextKey.CAMERA_IN_USE, false)
+    },
+    Film("Evening", "Torch, dark theme, quiet, flight") { say ->
+        say("Flashlight on"); fire(EventKey.TORCH_ON); delay(2_600)
+        say("Flashlight off"); fire(EventKey.TORCH_OFF); delay(2_600)
+        say("Dark theme"); fire(EventKey.DARK_ON); delay(3_000)
+        say("Do Not Disturb"); fire(EventKey.DND_ON); delay(3_000)
+        say("Silent"); fire(EventKey.SILENT_ON); delay(3_000)
+        say("Taking off"); fire(EventKey.AIRPLANE_ON); delay(3_200)
+        say("Landed"); fire(EventKey.AIRPLANE_OFF); delay(3_200)
+        say("Morning"); setSimulated(ContextKey.ALARM_RINGING, true); delay(3_500); setSimulated(ContextKey.ALARM_RINGING, false); fire(EventKey.ALARM_STOPPED); delay(2_800)
+        say("Light theme"); fire(EventKey.DARK_OFF); delay(2_800)
+    },
     Film("Dinner's coming", "A delivery on its way while messages arrive") { say ->
         for (p in 0..100 step 5) {
             say("On its way · $p%")
@@ -128,7 +148,7 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
     val scope = rememberCoroutineScope()
     val scenes = LocalScenes.current.associateBy { it.id }
     val profile = rememberActiveProfile(runtime).profile
-    val moments = remember(profile) { Moment.all(profile) }
+    val events = remember(profile) { GlyphEvent.all(profile) }
     val t = rememberPreviewTime()
     val ctx = rememberPreviewContext(runtime)
 
@@ -147,7 +167,7 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
     // Leaving must not leave a pretend call behind that outlives its film.
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (film?.isActive == true) { film?.cancel(); runtime.hub.clearSimulation() } } }
 
-    fun title(ruleId: String?) = if (ruleId == null || ruleId == "idle") "Clock" else moments.firstOrNull { it.ruleId == ruleId }?.title ?: "Rule"
+    fun title(ruleId: String?) = if (ruleId == null || ruleId == "idle") "Clock" else events.firstOrNull { it.ruleId == ruleId }?.title ?: "Rule"
 
     Page("Simulator", nav::back, actions = {
         if (overrides.isNotEmpty() || battery != null || film != null) Pill("Stop all", primary = true) { stop() }
@@ -213,9 +233,9 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
                 }
             }
             else -> {
-                val shown = moments.filter { if (tab == 1) it.trigger is WhileContext else it.trigger is OnEvent }.distinctBy { it.trigger }
+                val shown = events.filter { if (tab == 1) it.trigger is WhileContext else it.trigger is OnEvent }.distinctBy { it.trigger }
                 if (tab == 2) {
-                    val variants = moments.filter { it.trigger == OnEvent(EventKey.NOTIFICATION) }.flatMap { m -> profile?.let(m::action)?.variants.orEmpty() }
+                    val variants = events.filter { it.trigger == OnEvent(EventKey.NOTIFICATION) }.flatMap { m -> profile?.let(m::action)?.variants.orEmpty() }
                     if (variants.isNotEmpty()) item("who") {
                         Text("A notification from…", Modifier.padding(start = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

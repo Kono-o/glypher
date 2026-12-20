@@ -102,6 +102,13 @@ enum class ContextKey {
     NAVIGATING,
     /** Some app is recording from the microphone. */
     MIC_IN_USE,
+    /** The camera and the microphone at the same time. */
+    VIDEO_RECORDING,
+    SCREEN_RECORDING,
+    /** A code scanner has the camera open. Needs usage access to tell it from any other camera app. */
+    QR_SCANNING,
+    DARK_THEME,
+    POWER_SAVER,
 }
 
 /** Instantaneous happenings. */
@@ -140,6 +147,23 @@ enum class EventKey {
     SHAKE_UP_DOWN,
     FLIPPED_FACE_DOWN,
     FLIPPED_FACE_UP,
+    LOCKED,
+    TORCH_ON,
+    TORCH_OFF,
+    PHOTO_TAKEN,
+    VIDEO_SAVED,
+    /** A picture appeared while no camera was open: a screenshot or a download. */
+    IMAGE_SAVED,
+    VIDEO_STARTED,
+    SCREEN_RECORDING_ENDED,
+    ALARM_STOPPED,
+    VIBRATE_ON,
+    DARK_ON,
+    DARK_OFF,
+    POWER_SAVER_ON,
+    POWER_SAVER_OFF,
+    LOCATION_ON,
+    LOCATION_OFF,
 }
 
 @Serializable
@@ -212,6 +236,8 @@ data class RuleAction(
     val shuffle: Shuffle? = null,
     /** Other looks for particular apps or people; the first match wins over [sceneId]. */
     val variants: List<LookVariant> = emptyList(),
+    /** Finishing effects laid over the whole picture. Null uses the app-wide one; empty means none. */
+    val effects: List<LayerEffect>? = null,
 ) {
     /** Every look this action can show, main look first. */
     val sceneIds: List<String> get() = (listOf(sceneId) + shuffle?.sceneIds.orEmpty() + variants.mapNotNull { it.sceneId } + listOfNotNull(enterSceneId, exitSceneId)).distinct()

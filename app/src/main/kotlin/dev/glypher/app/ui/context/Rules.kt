@@ -1,5 +1,16 @@
 package dev.glypher.app.ui.context
 
+import dev.glypher.app.ui.press
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,7 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import dev.glypher.app.ui.Card
-import dev.glypher.app.ui.CustomMoment
+import dev.glypher.app.ui.CustomEvent
 import dev.glypher.app.ui.Group
 import dev.glypher.app.ui.MatrixView
 import dev.glypher.app.ui.NavRow
@@ -48,7 +59,7 @@ import dev.glypher.core.render.StampIcons
 import dev.glypher.engine.GlypherRuntime
 import kotlin.math.roundToInt
 
-/** Step one of a new rule: what starts it. Choosing creates the rule and opens it to pick its look. */
+/** Step one of a new rule: what starts it. Choosing creates the rule and opens it to pick its glyph. */
 @Composable
 fun NewRuleScreen(runtime: GlypherRuntime, nav: Navigator) {
     val active = rememberActiveProfile(runtime)
@@ -64,7 +75,7 @@ fun NewRuleScreen(runtime: GlypherRuntime, nav: Navigator) {
                         { shape: Shape ->
                             NavRow(shape, kind.title, kind.blurb, leading = { StampIcons.icons.firstOrNull { it.name == kind.icon }?.let { MatrixView(it.frame, Modifier.size(44.dp)) } }) {
                                 val profile = active.profile ?: return@NavRow
-                                val rule = CustomMoment.create(kind)
+                                val rule = CustomEvent.create(kind)
                                 // The user's own rules are the more specific ones, so they go on top.
                                 active.save(profile.copy(rules = listOf(rule) + profile.rules))
                                 nav.replace("context/${rule.id}")
@@ -87,7 +98,7 @@ private val STATES = listOf(
 
 private fun clock(minute: Int) = "%02d:%02d".format(minute / 60 % 24, minute % 60)
 
-/** When the rule applies, how long it shows, and how it sits with other looks. */
+/** When the rule applies, how long it shows, and how it sits with other glyphs. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RulePanel(rule: Rule, custom: Boolean, update: ((Rule) -> Rule) -> Unit, onDelete: () -> Unit) {
@@ -120,10 +131,16 @@ internal fun RulePanel(rule: Rule, custom: Boolean, update: ((Rule) -> Rule) -> 
             }
             val days = parts.filterIsInstance<DaysOfWeek>().firstOrNull()
             ToggleLine("On certain days", null, days != null) { on -> swap(days, if (on) DaysOfWeek(setOf(1, 2, 3, 4, 5)) else null) }
-            if (days != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (days != null) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DAYS.forEachIndexed { i, d ->
                     val day = i + 1
-                    Pill(d, selected = day in days.days, fill = GlypherColors.Outline) { swap(days, DaysOfWeek(if (day in days.days) days.days - day else days.days + day)) }
+                    val on = day in days.days
+                    Box(
+                        Modifier.weight(1f).aspectRatio(1f)
+                            .press(CircleShape, if (on) GlypherColors.White else GlypherColors.Outline, role = Role.Checkbox) { swap(days, DaysOfWeek(if (on) days.days - day else days.days + day)) }
+                            .semantics { contentDescription = d; selected = on },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(d.take(1), style = MaterialTheme.typography.bodyLarge, color = if (on) GlypherColors.Black else GlypherColors.White) }
                 }
             }
             val battery = parts.filterIsInstance<BatteryBetween>().firstOrNull()
@@ -161,7 +178,7 @@ internal fun RulePanel(rule: Rule, custom: Boolean, update: ((Rule) -> Rule) -> 
                 ) { d -> update { it.copy(action = it.action.copy(duration = d)) } }
                 CommitSlider("Then rest for", rule.action.cooldownMs / 1000f, 0f..60f, { if (it < 0.5f) "no rest" else "${it.roundToInt()} s" }) { v -> update { it.copy(action = it.action.copy(cooldownMs = v.roundToInt() * 1_000L)) } }
             }
-            Text("With other looks", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+            Text("With other glyphs", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
             PillRow(listOf("Take over" to DisplayMode.TAKEOVER, "Play on top" to DisplayMode.OVERLAY), rule.action.mode) { m -> update { it.copy(action = it.action.copy(mode = m)) } }
             Text(
                 if (rule.action.mode == DisplayMode.OVERLAY) "Drawn over whatever is showing." else "Replaces what is showing, then hands back.",

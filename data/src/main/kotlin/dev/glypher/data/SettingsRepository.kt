@@ -2,6 +2,8 @@ package dev.glypher.data
 
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.emptyPreferences
+import dev.glypher.core.model.EffectKind
+import dev.glypher.core.model.LayerEffect
 import dev.glypher.core.model.Transition
 import kotlinx.coroutines.flow.catch
 import android.content.Context
@@ -35,7 +37,15 @@ data class GlypherSettings(
     /** Length of a hand-over in ms. */
     val transitionMs: Int = 450,
     val clockFormat: ClockFormat = ClockFormat.SYSTEM,
+    /** Laid over every glyph unless an event has its own. */
+    val effect: LayerEffect? = null,
+    val toyHaptics: Boolean = true,
+    /** Look for a new version when the app opens, at most once a day. */
+    val autoUpdate: Boolean = true,
 )
+
+/** A toy's chosen options and personal best. */
+data class ToyRecord(val options: Map<String, String> = emptyMap(), val best: Int? = null, val lastPlayed: Long = 0)
 
 enum class ClockFormat { SYSTEM, H12, H24 }
 
@@ -51,6 +61,10 @@ class SettingsRepository(private val context: Context) {
         val transition = stringPreferencesKey("transition")
         val transitionMs = intPreferencesKey("transition_ms")
         val clockFormat = stringPreferencesKey("clock_format")
+        val effect = stringPreferencesKey("effect")
+        val toyHaptics = booleanPreferencesKey("toy_haptics")
+        val autoUpdate = booleanPreferencesKey("auto_update")
+        val toys = stringPreferencesKey("toys")
         val lookTurns = stringPreferencesKey("look_turns")
     }
 
@@ -71,6 +85,39 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { p -> p[Keys.lookTurns] = turns.entries.joinToString("\n") { "${it.key}\t${it.value}" } }
     }
 
+    /** Options, scores and last-played times of toys, one `id TAB key TAB value` line each. */
+    val toys: Flow<Map<String, ToyRecord>> = context.dataStore.data
+        .catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }
+        .map { p -> p.toys() }
+
+    private fun Preferences.toys(): Map<String, ToyRecord> = this[Keys.toys].orEmpty().split('\n')
+        .mapNotNull { line -> line.split('\t', limit = 3).takeIf { it.size == 3 } }.groupBy { it[0] }
+        .mapValues { (_, lines) ->
+            val all = lines.associate { it[1] to it[2] }
+            ToyRecord(all.filterKeys { !it.startsWith("#") }, all["#best"]?.toIntOrNull(), all["#last"]?.toLongOrNull() ?: 0)
+        }
+
+    private suspend fun updateToy(id: String, f: (ToyRecord) -> ToyRecord) {
+        context.dataStore.edit { p ->
+            val next = p.toys().let { it + (id to f(it[id] ?: ToyRecord())) }
+            p[Keys.toys] = next.entries.joinToString("\n") { (toy, r) ->
+                (r.options + mapOf("#last" to "${r.lastPlayed}") + listOfNotNull(r.best?.let { "#best" to "$it" }))
+                    .entries.joinToString("\n") { (k, v) -> "$toy\t$k\t${v.replace('\n', ' ').replace('\t', ' ')}" }
+            }
+        }
+    }
+
+    suspend fun setToyOption(id: String, key: String, value: String) = updateToy(id) { it.copy(options = it.options + (key to value)) }
+    suspend fun toyOpened(id: String, at: Long) = updateToy(id) { it.copy(lastPlayed = at) }
+    suspend fun recordScore(id: String, score: Int, lowerIsBetter: Boolean) = updateToy(id) {
+        val best = it.best
+        it.copy(best = if (best == null) score else if (lowerIsBetter) minOf(best, score) else maxOf(best, score))
+    }
+
+    /** Small bookkeeping values the app keeps between starts, such as the last version seen. */
+    suspend fun note(key: String): String? = context.dataStore.data.first()[stringPreferencesKey("note_$key")]
+    suspend fun setNote(key: String, value: String) { context.dataStore.edit { it[stringPreferencesKey("note_$key")] = value } }
+
     // A failed read (I/O error) falls back to defaults instead of killing every collector.
     val settings: Flow<GlypherSettings> = context.dataStore.data
         .catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }
@@ -89,6 +136,10 @@ class SettingsRepository(private val context: Context) {
             p[Keys.transition] = next.transition.takeIf { it != Transition.AUTO }?.name ?: Transition.DISSOLVE.name
             p[Keys.transitionMs] = next.transitionMs.coerceIn(0, 3_000)
             p[Keys.clockFormat] = next.clockFormat.name
+            val e = next.effect
+            if (e == null) p.remove(Keys.effect) else p[Keys.effect] = "${e.kind.name} ${e.amount} ${e.periodMs} ${e.size} ${e.angle}"
+            p[Keys.toyHaptics] = next.toyHaptics
+            p[Keys.autoUpdate] = next.autoUpdate
         }
     }
 
@@ -106,6 +157,13 @@ class SettingsRepository(private val context: Context) {
                 ?.takeIf { it != Transition.AUTO } ?: d.transition,
             transitionMs = (this[Keys.transitionMs] ?: d.transitionMs).coerceIn(0, 3_000),
             clockFormat = this[Keys.clockFormat]?.let { name -> ClockFormat.entries.firstOrNull { it.name == name } } ?: d.clockFormat,
+            effect = this[Keys.effect]?.split(' ')?.takeIf { it.size == 5 }?.let { (kind, amount, period, size, angle) ->
+                EffectKind.entries.firstOrNull { it.name == kind }?.let {
+                    LayerEffect(it, amount.toFloatOrNull() ?: 0.5f, period.toIntOrNull() ?: 1_200, size.toFloatOrNull() ?: 0.5f, angle.toIntOrNull() ?: 90)
+                }
+            },
+            toyHaptics = this[Keys.toyHaptics] ?: d.toyHaptics,
+            autoUpdate = this[Keys.autoUpdate] ?: d.autoUpdate,
         )
     }
 

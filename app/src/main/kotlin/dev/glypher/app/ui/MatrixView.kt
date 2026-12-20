@@ -30,6 +30,8 @@ fun MatrixView(
     description: String = "Glyph Matrix preview",
     /** Draw the black disc behind the LEDs, as in Nothing's round toy thumbnails. */
     disc: Boolean = true,
+    /** 1 = as bright as the glyph; lower dims every LED, for things that are switched off. */
+    glow: () -> Float = { 1f },
     onCell: ((x: Int, y: Int, dragging: Boolean) -> Unit)? = null,
     /** Called when a drag ends, so callers can finish a stroke or a move. */
     onRelease: (() -> Unit)? = null,
@@ -58,11 +60,12 @@ fun MatrixView(
         val pitch = (size.width - 2 * margin) / MatrixSpec.SIZE
         val led = pitch * 0.8f
         val inset = margin + (pitch - led) / 2
+        val dim = glow()
         if (disc) drawCircle(GlypherColors.Black, radius = size.width / 2f)
         for (y in 0 until MatrixSpec.SIZE) for (x in 0 until MatrixSpec.SIZE) {
             if (!MatrixSpec.isLit(x, y)) continue
             val v = frame[x, y] / 255f
-            val color = if (v <= 0f) GlypherColors.LedOff else lerp(GlypherColors.LedOff, GlypherColors.LedOn, 0.18f + 0.82f * v)
+            val color = if (v <= 0f) GlypherColors.LedOff else lerp(GlypherColors.LedOff, GlypherColors.LedOn, (0.18f + 0.82f * v) * dim)
             drawRoundRect(
                 color = color,
                 topLeft = Offset(x * pitch + inset, y * pitch + inset),

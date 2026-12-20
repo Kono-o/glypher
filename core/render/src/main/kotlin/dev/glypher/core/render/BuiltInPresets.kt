@@ -19,6 +19,7 @@ import dev.glypher.core.model.Profile
 import dev.glypher.core.model.Rule
 import dev.glypher.core.model.RuleAction
 import dev.glypher.core.model.Scene
+import dev.glypher.core.model.Shuffle
 import dev.glypher.core.model.SceneCategory
 import dev.glypher.core.model.TextMode
 import dev.glypher.core.model.TextSource
@@ -325,7 +326,7 @@ object BuiltInPresets {
         music, musicEq, musicVinyl, musicPulse, musicNote,
         progress, progressRing, progressBar, progressDots,
         notification, notificationFlash, notificationBell, notificationBurst, notificationChase,
-    ).plus(MorePresets.scenes).plus(CreativePresets.scenes).plus(LayeredPresets.scenes).map(LayerParts::expand)
+    ).plus(MorePresets.scenes).plus(CreativePresets.scenes).plus(LayeredPresets.scenes).plus(EventPresets.scenes).map(LayerParts::expand)
 
     val defaultProfile = Profile(
         id = "builtin.profile.default",
@@ -335,10 +336,10 @@ object BuiltInPresets {
             Rule("builtin.rule.call", "Incoming call", WhileContext(ContextKey.CALL_RINGING), RuleAction(callIncoming.id)),
             Rule("builtin.rule.call.active", "On a call", WhileContext(ContextKey.CALL_ACTIVE), RuleAction(callActive.id)),
             Rule("builtin.rule.alarm", "Alarm ringing", WhileContext(ContextKey.ALARM_RINGING), RuleAction(MorePresets.alarmBell.id)),
-            Rule("builtin.rule.camera", "Camera in use", WhileContext(ContextKey.CAMERA_IN_USE), RuleAction(camera.id, minDisplayMs = 1_000)),
+            Rule("builtin.rule.qr", "Scanning a code", WhileContext(ContextKey.QR_SCANNING), RuleAction("builtin.qr.scan")),
             // One-shots: play once, take over briefly, then whatever was showing comes back.
             oneShot("missed", "Missed call", EventKey.CALL_MISSED, MorePresets.missedCall.id),
-            oneShot("call.ended", "Call ended", EventKey.CALL_ENDED, "builtin.ended.hangup", enabled = false),
+            oneShot("call.ended", "Call ended", EventKey.CALL_ENDED, "builtin.ended.hangup"),
             oneShot("bt.paired", "Bluetooth paired", EventKey.BLUETOOTH_PAIRED, MorePresets.btPaired.id),
             oneShot("bt.failed", "Bluetooth pairing failed", EventKey.BLUETOOTH_PAIR_FAILED, MorePresets.btFailed.id),
             oneShot("bt.connected", "Bluetooth connected", EventKey.BLUETOOTH_CONNECTED, MorePresets.btConnected.id, cooldownMs = 10_000),
@@ -356,15 +357,36 @@ object BuiltInPresets {
             oneShot("silent", "Silent mode on", EventKey.SILENT_ON, MorePresets.silent.id),
             oneShot("dnd", "Do Not Disturb on", EventKey.DND_ON, MorePresets.dnd.id),
             oneShot("airplane", "Airplane mode on", EventKey.AIRPLANE_ON, MorePresets.airplane.id),
-            oneShot("silent.off", "Ringer back on", EventKey.SILENT_OFF, "builtin.sound.on", enabled = false),
-            oneShot("dnd.off", "Do Not Disturb off", EventKey.DND_OFF, "builtin.dnd.off", enabled = false),
-            oneShot("airplane.off", "Airplane mode off", EventKey.AIRPLANE_OFF, "builtin.airplane.back", enabled = false),
+            oneShot("silent.off", "Ringer back on", EventKey.SILENT_OFF, "builtin.sound.on"),
+            oneShot("dnd.off", "Do Not Disturb off", EventKey.DND_OFF, "builtin.dnd.off"),
+            oneShot("airplane.off", "Airplane mode off", EventKey.AIRPLANE_OFF, "builtin.airplane.back"),
+            oneShot("photo", "Photo taken", EventKey.PHOTO_TAKEN, EventPresets.photoDeck.first(), cooldownMs = 0).let {
+                it.copy(action = it.action.copy(shuffle = Shuffle(EventPresets.photoDeck, Shuffle.EVERY_TIME)))
+            },
+            oneShot("video.saved", "Video saved", EventKey.VIDEO_SAVED, "builtin.video.saved"),
+            oneShot("video.started", "Filming started", EventKey.VIDEO_STARTED, "builtin.video.start", enabled = false),
+            oneShot("image", "Screenshot or saved picture", EventKey.IMAGE_SAVED, "builtin.screenshot"),
+            oneShot("torch.on", "Flashlight on", EventKey.TORCH_ON, "builtin.torch.on"),
+            oneShot("torch.off", "Flashlight off", EventKey.TORCH_OFF, "builtin.torch.off"),
+            oneShot("dark.on", "Dark theme on", EventKey.DARK_ON, "builtin.dark.on"),
+            oneShot("dark.off", "Light theme on", EventKey.DARK_OFF, "builtin.light.on"),
+            oneShot("vibrate", "Vibrate on", EventKey.VIBRATE_ON, "builtin.vibrate.on"),
+            oneShot("saver.on", "Battery saver on", EventKey.POWER_SAVER_ON, "builtin.saver.on"),
+            oneShot("saver.off", "Battery saver off", EventKey.POWER_SAVER_OFF, "builtin.saver.off"),
+            oneShot("location.on", "Location on", EventKey.LOCATION_ON, "builtin.location.on", enabled = false),
+            oneShot("location.off", "Location off", EventKey.LOCATION_OFF, "builtin.location.off", enabled = false),
+            oneShot("alarm.stopped", "Alarm stopped", EventKey.ALARM_STOPPED, "builtin.alarm.stopped"),
+            oneShot("screenrec.ended", "Screen recording saved", EventKey.SCREEN_RECORDING_ENDED, "builtin.video.reel"),
+            oneShot("locked", "Locked", EventKey.LOCKED, "builtin.lock.snap", enabled = false),
             oneShot("unlocked", "Unlocked", EventKey.UNLOCKED, MorePresets.unlocked.id, enabled = false),
             Rule(
                 "builtin.rule.notification", "Notification ping", OnEvent(EventKey.NOTIFICATION),
                 RuleAction(notification.id, mode = DisplayMode.OVERLAY, duration = DurationPolicy.Loops(2), cooldownMs = 3_000),
             ),
-            // Loops while something is going on.
+            // Loops while something is going on. Filming and scanning are kinds of camera use, so they come first.
+            Rule("builtin.rule.video", "Filming", WhileContext(ContextKey.VIDEO_RECORDING), RuleAction("builtin.video.roll")),
+            Rule("builtin.rule.camera", "Camera in use", WhileContext(ContextKey.CAMERA_IN_USE), RuleAction(camera.id, minDisplayMs = 1_000)),
+            Rule("builtin.rule.screenrec", "Screen recording", WhileContext(ContextKey.SCREEN_RECORDING), RuleAction("builtin.screenrec.dot")),
             Rule("builtin.rule.bt.pairing", "Bluetooth pairing", WhileContext(ContextKey.BLUETOOTH_PAIRING), RuleAction(MorePresets.linking.id)),
             Rule("builtin.rule.bt.scanning", "Bluetooth scanning", WhileContext(ContextKey.BLUETOOTH_SCANNING), RuleAction(MorePresets.btScan.id)),
             Rule("builtin.rule.wifi.connecting", "Wi-Fi connecting", WhileContext(ContextKey.WIFI_CONNECTING), RuleAction(MorePresets.wifiScan.id)),

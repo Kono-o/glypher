@@ -43,7 +43,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.glypher.app.ui.GripIcon
 import dev.glypher.app.ui.LocalScenes
-import dev.glypher.app.ui.Moment
+import dev.glypher.app.ui.GlyphEvent
 import dev.glypher.app.ui.Navigator
 import dev.glypher.app.ui.NothingSwitch
 import dev.glypher.app.ui.Routes
@@ -117,7 +117,7 @@ internal fun OrderList(runtime: GlypherRuntime, profile: Profile, save: (Profile
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 36.dp)) {
         item("intro") {
             Text(
-                "When several moments happen at once, the highest one shows. Drag the dots to reorder.",
+                "When several events happen at once, the highest one shows. Drag the dots to reorder.",
                 Modifier.padding(horizontal = 8.dp).padding(bottom = 14.dp),
                 style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
             )
@@ -125,7 +125,7 @@ internal fun OrderList(runtime: GlypherRuntime, profile: Profile, save: (Profile
         itemsIndexed(shown, key = { _, r -> r.id }) { index, rule ->
             val held = drag.held == rule.id
             val status = director.trace.firstOrNull { it.ruleId == rule.id }?.status
-            val moment = Moment.of(profile, rule)
+            val event = GlyphEvent.of(profile, rule)
             fun move(to: Int): Boolean { store(latest.moveRule(rule.id, to)); return true }
             Box(
                 Modifier.padding(vertical = 2.dp)
@@ -139,7 +139,7 @@ internal fun OrderList(runtime: GlypherRuntime, profile: Profile, save: (Profile
                         )
                     },
             ) {
-                RowSurface(RoundedCornerShape(20.dp), onClick = moment?.let { m -> { nav.go(Routes.context(m)) } }) {
+                RowSurface(RoundedCornerShape(20.dp), onClick = event?.let { m -> { nav.go(Routes.context(m)) } }) {
                     Box(
                         Modifier.size(44.dp).semantics { contentDescription = "Drag to reorder ${rule.name}" }.pointerInput(rule.id) {
                             detectDragGestures(
@@ -166,8 +166,8 @@ internal fun OrderList(runtime: GlypherRuntime, profile: Profile, save: (Profile
                     Text("${index + 1}", Modifier.widthIn(min = 38.dp), style = DotStyle, color = if (rule.enabled) GlypherColors.White else GlypherColors.Faint)
                     Column(Modifier.weight(1f)) {
                         Text(rule.name, style = MaterialTheme.typography.titleMedium, color = if (rule.enabled) GlypherColors.White else GlypherColors.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val look = names[rule.action.sceneId] ?: "No look"
-                        Text(if (rule.action.mode == DisplayMode.OVERLAY) "$look · plays on top" else look, style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val glyph = names[rule.action.sceneId] ?: "No glyph"
+                        Text(if (rule.action.mode == DisplayMode.OVERLAY) "$glyph · plays on top" else glyph, style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val note = when (status) {
                             RuleStatus.SHOWING -> "● SHOWING"
                             RuleStatus.ACTIVE_HIDDEN -> "COVERED"

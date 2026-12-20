@@ -2,8 +2,11 @@ package dev.glypher.core.matrix
 
 /**
  * Bitmap fonts sized for a 13 x 13 matrix. Each glyph is a list of rows using '#' for on and
- * '.' for off; glyphs may have different widths. Lower-case input maps to upper case; unknown
- * characters render as [fallback].
+ * '.' for off; glyphs may have different widths. Fonts without small letters show capitals;
+ * unknown characters render as [fallback].
+ *
+ * [height] is the height of capitals and digits. Text is placed by the top of its capitals;
+ * accents may rise [above] rows over that and tails hang below.
  */
 class PixelFont(
     val id: String,
@@ -11,35 +14,42 @@ class PixelFont(
     val letterSpacing: Int,
     private val glyphs: Map<Char, List<String>>,
     private val fallback: List<String>,
+    val label: String = id,
+    private val above: Int = 0,
 ) {
     fun glyph(c: Char): List<String> = glyphs[c] ?: glyphs[c.uppercaseChar()] ?: fallback
 
     fun width(c: Char): Int = glyph(c).first().length
 
     /** Total width in pixels of [text], including spacing between glyphs but not after the last. */
-    fun measure(text: String): Int =
-        if (text.isEmpty()) 0 else text.sumOf { width(it) } + letterSpacing * (text.length - 1)
+    fun measure(text: String, spacing: Int = letterSpacing): Int =
+        if (text.isEmpty()) 0 else text.sumOf { width(it) } + spacing * (text.length - 1)
 
     /**
      * Draws [text] with its top-left corner at (x, y). Pixels may fall outside the grid; they are
      * clipped. Returns the x coordinate just after the last glyph.
      */
-    fun draw(target: MutableFrame, text: String, x: Int, y: Int, value: Int = 255): Int {
+    fun draw(target: MutableFrame, text: String, x: Int, y: Int, value: Int = 255, spacing: Int = letterSpacing): Int {
         var cursor = x
         text.forEachIndexed { i, c ->
             val rows = glyph(c)
             rows.forEachIndexed { dy, row ->
-                row.forEachIndexed { dx, px -> if (px == '#') target.plotMax(cursor + dx, y + dy, value) }
+                row.forEachIndexed { dx, px -> if (px == '#') target.plotMax(cursor + dx, y - above + dy, value) }
             }
-            cursor += rows.first().length + if (i < text.length - 1) letterSpacing else 0
+            cursor += rows.first().length + if (i < text.length - 1) spacing else 0
         }
         return cursor
     }
+
+    /** The same letters reshaped: how the taller, wider, heavier and slanted fonts are made. */
+    private fun reshaped(id: String, label: String, height: Int, shape: (List<String>) -> List<String>) =
+        PixelFont(id, height, letterSpacing, glyphs.mapValues { shape(it.value) }, shape(fallback), label)
 
     companion object {
         /** 3 x 5 font (narrow punctuation is 1 px wide). Fits two lines of 2 digits: a stacked clock. */
         val TINY_3X5: PixelFont = PixelFont(
             id = "3x5",
+            label = "Small",
             height = 5,
             letterSpacing = 1,
             fallback = listOf("###", "#.#", "#.#", "#.#", "###"),
@@ -110,6 +120,7 @@ class PixelFont(
          */
         val DOT_5X7: PixelFont = PixelFont(
             id = "5x7",
+            label = "Dot matrix",
             height = 7,
             letterSpacing = 1,
             fallback = listOf("#####", "#...#", "#...#", "#...#", "#...#", "#...#", "#####"),
@@ -175,6 +186,7 @@ class PixelFont(
         /** Bold 4 x 5 digits in the spirit of 7-segment displays: the big stacked clock. */
         val BOLD_4X5: PixelFont = PixelFont(
             id = "4x5",
+            label = "Bold digits",
             height = 5,
             letterSpacing = 1,
             fallback = listOf("####", "#..#", "#..#", "#..#", "####"),
@@ -194,7 +206,32 @@ class PixelFont(
             ),
         )
 
-        val ALL: List<PixelFont> = listOf(TINY_3X5, DOT_5X7, BOLD_4X5)
+        private fun List<String>.rows(vararg pick: Int) = pick.map { this[it] }
+        private fun List<String>.columns(f: (String) -> String) = map(f)
+
+        /** Tall and narrow: the small font with its straight stretches doubled. */
+        val TALL: PixelFont by lazy { TINY_3X5.reshaped("tall", "Tall", 9) { it.rows(0, 1, 1, 1, 2, 3, 3, 3, 4) } }
+        /** Low and broad. */
+        val WIDE: PixelFont by lazy { TINY_3X5.reshaped("wide", "Wide", 5) { g -> g.columns { r -> if (r.length < 3) r else "" + r[0] + r[1] + r[1] + r[1] + r[2] } } }
+        /** Strokes two LEDs thick. */
+        val HEAVY: PixelFont by lazy { DOT_5X7.reshaped("heavy", "Heavy", 7) { g -> g.columns { r -> String(CharArray(r.length + 1) { i -> if (r.getOrNull(i) == '#' || r.getOrNull(i - 1) == '#') '#' else '.' }) } } }
+        val ITALIC: PixelFont by lazy { DOT_5X7.reshaped("italic", "Italic", 7) { g -> g.mapIndexed { y, r -> val lean = (6 - y) / 3; ".".repeat(lean) + r + ".".repeat(2 - lean) } } }
+        /** Twice the small font: one or two characters fill the matrix. */
+        val GIANT: PixelFont by lazy { TINY_3X5.reshaped("giant", "Giant", 10) { g -> g.flatMap { r -> r.map { "$it$it" }.joinToString("").let { w -> listOf(w, w) } } } }
+
+        val SERIF: PixelFont by lazy { parse("serif", "Serif", FontData.SERIF) }
+        val SERIF_BOLD: PixelFont by lazy { parse("serif-bold", "Serif bold", FontData.SERIF_BOLD) }
+        val SANS: PixelFont by lazy { parse("sans", "Sans", FontData.SANS) }
+        val SANS_BOLD: PixelFont by lazy { parse("sans-bold", "Sans bold", FontData.SANS_BOLD) }
+        val MONO: PixelFont by lazy { parse("mono", "Typewriter", FontData.MONO) }
+
+        private fun parse(id: String, label: String, data: String): PixelFont {
+            val glyphs = data.lineSequence().filter { it.length > 2 }.associate { it[0] to it.substring(2).split('/') }
+            val rows = glyphs.getValue('A').size
+            return PixelFont(id, 7, 1, glyphs + (' ' to List(rows) { "..." }), glyphs.getValue('?'), label, above = 2)
+        }
+
+        val ALL: List<PixelFont> by lazy { listOf(TINY_3X5, DOT_5X7, BOLD_4X5, SERIF, SERIF_BOLD, SANS, SANS_BOLD, MONO, HEAVY, ITALIC, WIDE, TALL, GIANT) }
 
         fun byId(id: String): PixelFont = ALL.firstOrNull { it.id == id } ?: TINY_3X5
     }

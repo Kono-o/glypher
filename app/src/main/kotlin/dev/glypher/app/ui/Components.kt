@@ -1,5 +1,7 @@
 package dev.glypher.app.ui
 
+import dev.glypher.app.ui.theme.DotStyle
+import androidx.compose.ui.unit.sp
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -37,6 +39,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -73,10 +77,12 @@ fun Page(
     pinned: (@Composable () -> Unit)? = null,
     /** Which tab is showing: each one scrolls on its own and opens at the top. */
     section: Any? = null,
+    /** Sets the title in the dot-matrix face. Home's name only: it is a signature, not a style. */
+    dotted: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize().background(GlypherColors.Black)) {
-        PageHeader(title, onBack, actions)
+        PageHeader(title, onBack, dotted, actions)
         BoxWithConstraints(Modifier.weight(1f)) {
             val pin = maxHeight >= 540.dp
             Column {
@@ -93,7 +99,7 @@ fun Page(
 }
 
 @Composable
-fun PageHeader(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}) {
+fun PageHeader(title: String, onBack: (() -> Unit)?, dotted: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().padding(start = if (onBack == null) 22.dp else 4.dp, end = 16.dp)
             .heightIn(min = if (onBack == null) 86.dp else 68.dp),
@@ -102,7 +108,7 @@ fun PageHeader(title: String, onBack: (() -> Unit)?, actions: @Composable RowSco
         if (onBack != null) IconTap("Back", onBack) { BackIcon() }
         Text(
             title, Modifier.weight(1f).padding(end = 8.dp),
-            style = if (onBack == null) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall,
+            style = if (dotted) DotStyle.copy(fontSize = 40.sp, letterSpacing = 0.sp) else if (onBack == null) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall,
             color = GlypherColors.White,
         )
         actions()
@@ -142,6 +148,8 @@ fun Group(rows: List<@Composable (Shape) -> Unit>, modifier: Modifier = Modifier
     }
 }
 
+internal val LocalPillFill = compositionLocalOf { GlypherColors.Card }
+
 /** Single card (a group of one). */
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -149,7 +157,10 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
         modifier = modifier.fillMaxWidth(),
         color = GlypherColors.Card,
         shape = RoundedCornerShape(OUTER),
-    ) { Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp), content = content) }
+    ) {
+        // Pills are card-coloured on the black page, so on a card they need the next step up.
+        CompositionLocalProvider(LocalPillFill provides GlypherColors.Outline) { Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp), content = content) }
+    }
 }
 
 /**
@@ -259,15 +270,16 @@ fun RadioRow(shape: Shape, title: String, subtitle: String?, selected: Boolean, 
     }
 }
 
-/** A moment in a list: live preview, name, chosen look, on/off. Tapping opens its looks. */
+/** An event in a list: live preview, name, chosen glyph, on/off. Tapping opens its glyphs. */
 @Composable
-fun MomentRow(shape: Shape, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, leading: @Composable () -> Unit, onClick: () -> Unit) {
-    RowSurface(shape, onClick = onClick, minHeight = 84.dp) {
+fun EventRow(shape: Shape, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, leading: @Composable () -> Unit, onClick: () -> Unit) {
+    val ink by animateColorAsState(if (checked) GlypherColors.White else GlypherColors.Faint, tween(200), label = "ink")
+    RowSurface(shape, onClick = onClick, minHeight = 80.dp) {
         leading()
         Spacer(Modifier.width(18.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = GlypherColors.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = if (checked) GlypherColors.Muted else GlypherColors.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(12.dp))
         NothingSwitch(checked, onCheckedChange)
@@ -302,7 +314,7 @@ fun NothingSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolea
 
 /** Pill button. Primary is white on black text; secondary is a charcoal pill. */
 @Composable
-fun Pill(text: String, modifier: Modifier = Modifier, primary: Boolean = false, selected: Boolean = primary, fill: Color = GlypherColors.Card, onClick: () -> Unit) {
+fun Pill(text: String, modifier: Modifier = Modifier, primary: Boolean = false, selected: Boolean = primary, fill: Color = LocalPillFill.current, onClick: () -> Unit) {
     Box(
         modifier
             .press(CircleShape, if (selected) GlypherColors.White else fill, if (selected) Color(0xFFDADADA) else GlypherColors.CardPressed, onClick = onClick)

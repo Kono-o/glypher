@@ -6,6 +6,7 @@ import dev.glypher.core.model.Scene
 import dev.glypher.core.model.Shuffle
 import dev.glypher.core.model.Transition
 import dev.glypher.core.render.Compositor
+import dev.glypher.core.render.Effects
 import dev.glypher.core.render.Presenter
 import dev.glypher.core.render.SceneTiming
 import dev.glypher.core.render.RenderContext
@@ -66,6 +67,8 @@ class Director(
     private val scenes: Flow<List<Scene>>,
     /** True while the system has Glypher's AOD toy bound, i.e. Glypher is the selected toy. */
     private val toyActive: Flow<Boolean>,
+    /** True while a toy from the app is drawing on the matrix itself. */
+    private val toyOpen: Flow<Boolean>,
     private val monotonicClock: () -> Long,
     private val wallClock: () -> Long,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
@@ -73,6 +76,8 @@ class Director(
     /** Remembers whose turn it is for shuffled looks. */
     private val loadTurns: suspend () -> Map<String, Long> = { emptyMap() },
     private val saveTurns: suspend (Map<String, Long>) -> Unit = {},
+    /** Values looked up only when a glyph on screen asks for them. */
+    private val lookup: (String) -> String? = { null },
     private val compositor: Compositor = Compositor(),
 ) {
     private val _state = MutableStateFlow(DirectorState())
@@ -92,6 +97,7 @@ class Director(
     private var lastReassertAt = 0L
     private var showing = false
     private var toyBound = false
+    private var playing = false
     private val ruleEngine = RuleEngine(sceneCycleMs = { id -> sceneMap[id]?.let(SceneTiming::onceLength) })
     /** Scenes that threw while rendering, with when we last logged it (to avoid log spam). */
     private val brokenScenes = HashMap<String, Long>()
@@ -112,6 +118,7 @@ class Director(
             launch { scenes.collect { list -> sceneMap = list.associateBy { it.id }; poke() } }
             launch { hub.snapshot.collect { poke() } }
             launch { toyActive.collect { toyBound = it; poke() } }
+            launch { toyOpen.collect { playing = it; if (it) showing = false else driver.invalidate(); poke() } }
             launch { hub.events.collect { pendingEvents += it; poke() } }
             launch { hub.dismissals.collect { pendingDismissals += it; poke() } }
             engineState = engineState.copy(starts = loadTurns() + engineState.starts)
@@ -170,7 +177,7 @@ class Director(
         val s = currentSettings
         val profile = profileList.firstOrNull { it.id == s.activeProfileId } ?: profileList.firstOrNull()
         if (!s.enabled || profile == null) {
-            if (showing) { driver.clear(MatrixChannel.APP); showing = false }
+            if (showing && !playing) { driver.clear(MatrixChannel.APP); showing = false }
             pendingEvents.clear(); pendingDismissals.clear()
             presenter.reset()
             _state.value = _state.value.copy(decision = null, trace = emptyList(), frame = Frame.BLANK, presentation = Presenter.Status(null, null, null, null))
@@ -194,6 +201,7 @@ class Director(
 
         val ctx = RenderContext(values = snapshot.values, wallClockMs = wall, zone = zone(),
             hour24 = when (s.clockFormat) { ClockFormat.H12 -> false; ClockFormat.H24 -> true; ClockFormat.SYSTEM -> systemHour24() },
+            lookup = lookup,
         )
         val ruleIndex = profile.rules.withIndex().associate { it.value.id to it.index }
         val target = decision.base?.let { d ->
@@ -221,14 +229,17 @@ class Director(
             .filter { it.status == RuleStatus.SHOWING || it.status == RuleStatus.ACTIVE_HIDDEN }
             .mapTo(HashSet()) { it.ruleId }
         val out = presenter.step(target, overlays, stillActive, sceneMap::get, now, ctx, s.transition, s.transitionMs.toLong())
-        val frame = out.frame
+        // The finishing effect: the event's own, or the one from Settings.
+        val finishing = out.status.key?.let { key -> profile.rules.firstOrNull { it.id == key }?.action?.effects } ?: listOfNotNull(s.effect)
+        val frame = Effects.finish(out.frame, finishing, now)
         val dark = out.status.key == null && overlays.isEmpty() && out.status.transition == null
 
         // The picture is always computed for the in-app mirror, but it only reaches the hardware
         // when Glypher owns the matrix. Otherwise the app channel would cover the user's chosen toy.
         val allowed = outputAllowed()
         if (dark || !allowed) {
-            if (showing) { driver.clear(MatrixChannel.APP); showing = false }
+            if (showing && !playing) driver.clear(MatrixChannel.APP)
+            showing = false
         } else {
             val reassertDue = s.reassertMs > 0 && now - lastReassertAt >= s.reassertMs
             if (reassertDue) { driver.invalidate(); lastReassertAt = now }
@@ -242,7 +253,8 @@ class Director(
 
         // When must we wake next?
         val minFrameGap = 1000L / s.maxFps.coerceIn(1, 60)
-        val renderWake = out.nextWakeAt?.coerceAtLeast(lastSubmitAt + minFrameGap)
+        val finishWake = if (!dark && finishing.any { Effects.moves(it.kind) }) now + minFrameGap else null
+        val renderWake = listOfNotNull(out.nextWakeAt, finishWake).minOrNull()?.coerceAtLeast(lastSubmitAt + minFrameGap)
         val expiryWake = engineState.activations.values.mapNotNull { it.expiresAt }.minOrNull()
         val holdWake = profile.rules.mapNotNull { r ->
             engineState.shownSince[r.id]?.plus(r.action.minDisplayMs)?.takeIf { it > now }
@@ -257,7 +269,7 @@ class Director(
     }
 
     /** Frames reach the hardware only while Glypher is the active Always-on Glyph Toy. */
-    private fun outputAllowed() = toyBound
+    private fun outputAllowed() = toyBound && !playing
 
     private companion object {
         const val ERROR_RETRY_MS = 5_000L

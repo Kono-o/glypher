@@ -1,16 +1,22 @@
 package dev.glypher.app.ui.home
 
+import dev.glypher.app.heroMatrix
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -18,28 +24,39 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.glypher.app.ui.*
 import dev.glypher.app.ui.theme.GlypherColors
+import dev.glypher.app.update.UpdateState
+import dev.glypher.app.update.Updater
+import dev.glypher.core.model.Profile
+import dev.glypher.core.model.Scene
+import dev.glypher.core.model.Shuffle
 import dev.glypher.core.render.Presenter
 import dev.glypher.core.render.Transitions
 import dev.glypher.data.GlypherSettings
 import dev.glypher.engine.GlypherRuntime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
-    val overrides by runtime.hub.simulatorOverrides.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val settings by runtime.settings.settings.collectAsStateWithLifecycle(GlypherSettings())
-    val director by runtime.director.state.collectAsStateWithLifecycle()
-    val toyBound by runtime.toyBound.collectAsStateWithLifecycle()
     val scenes = LocalScenes.current
     val active = rememberActiveProfile(runtime)
     val profile = active.profile
+    val sceneById = remember(scenes) { scenes.associateBy { it.id } }
 
-
-    val sceneById = scenes.associateBy { it.id }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    val filters = listOf<Pair<String, (GlyphEvent) -> Boolean>>("All" to { _ -> true }, "Off" to { e -> profile?.let(e::isOn) != true }) +
+        EventGroup.entries.filter { g -> g != EventGroup.YOURS || profile?.rules.orEmpty().any { CustomEvent.isCustom(it.id) } }.map { g -> g.title to { e: GlyphEvent -> e.group == g } }
+    val shown = GlyphEvent.all(profile).filter { e ->
+        (filters.getOrNull(filter) ?: filters[0]).second(e) &&
+            listOf(e.title, e.blurb, sceneById[profile?.let(e::sceneId)]?.name.orEmpty()).any { it.contains(query.trim(), true) }
+    }
 
     Page(
         title = "Glypher",
+        dotted = true,
         onBack = null,
         actions = {
             Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Enable Glypher" }) {
@@ -48,119 +65,145 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
         },
     ) {
         item(key = "hero") {
-            Column(
-                Modifier.padding(horizontal = 16.dp).fillMaxWidth().background(GlypherColors.Card, RoundedCornerShape(32.dp))
-                    .padding(vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                val live = settings.enabled && toyBound && director.outputAllowed
-                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LiveBadge(live, when {
-                        !settings.enabled -> "Off"
-                        overrides.isNotEmpty() -> "Simulating"
-                        live -> "Live"
-                        else -> "Preview"
-                    })
-                    Spacer(Modifier.weight(1f))
-                    Text("GLYPH MATRIX", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelMedium, color = GlypherColors.Muted)
-                }
-                Box(
-                    Modifier.fillMaxWidth().height(234.dp).drawBehind {
-                        val step = 9.dp.toPx()
-                        val r = 112.dp.toPx()
-                        for (i in 1..(size.width / step / 2).toInt()) for (j in -11..11) {
-                            val offset = Offset(i * step, j * step)
-                            if (offset.getDistance() > r + step && offset.x < center.x - 14.dp.toPx()) {
-                                drawCircle(GlypherColors.Outline, 0.9.dp.toPx(), center + offset)
-                                drawCircle(GlypherColors.Outline, 0.9.dp.toPx(), center - offset)
-                            }
-                        }
-                        drawCircle(GlypherColors.Black, r)
-                        drawCircle(GlypherColors.Outline, r, style = Stroke(1.dp.toPx()))
-                        repeat(60) { i ->
-                            val a = i * Math.PI / 30
-                            val unit = Offset(kotlin.math.sin(a).toFloat(), -kotlin.math.cos(a).toFloat())
-                            drawLine(if (i == 0) GlypherColors.Red else if (i % 5 == 0) GlypherColors.Muted else GlypherColors.Outline,
-                                center + unit * (r - 5.dp.toPx()), center + unit * (r - (if (i % 5 == 0) 12 else 8).dp.toPx()),
-                                (if (i == 0) 2 else 1).dp.toPx())
-                        }
-                    }, contentAlignment = Alignment.Center,
-                ) { MatrixView(director.frame, Modifier.size(196.dp), "Current Glyph Matrix") }
-                val p = director.presentation
-                val showing = (p.sceneId ?: director.decision?.base?.sceneId)?.let { sceneById[it]?.name }
-                // State-machine readout in the dot-matrix face: MOMENT · STAGE, or the hand-over under way.
-                val moment = when (p.key) {
-                    null -> null
-                    "idle" -> GlyphContext.CLOCK.title
-                    else -> GlyphContext.entries.firstOrNull { it.ruleId == p.key }?.title
-                        ?: profile?.rules?.firstOrNull { it.id == p.key }?.name
-                }
-                val stage = when (p.phase) {
-                    Presenter.Phase.ENTER -> "Intro"
-                    Presenter.Phase.EXIT -> "Outro"
-                    else -> null
-                }
-                val readout = listOfNotNull(moment, stage, p.transition?.let { Transitions.label(it) }).joinToString("  ·  ")
-                Text(
-                    readout.uppercase().ifBlank { " " },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = GlypherColors.Muted,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-                Text(
-                    when {
-                        !settings.enabled -> "Glypher is off"
-                        profile == null || scenes.isEmpty() -> "Loading looks…"
-                        showing == null -> "No active look"
-                        else -> showing
-                    },
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = GlypherColors.White,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                Row(Modifier.padding(top = 16.dp).fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(if (toyBound) "Settings" else "Set up Glyph", Modifier.weight(1f), primary = true) { nav.tab(Routes.SETTINGS) }
-                    Pill("Simulator", Modifier.weight(1f), fill = GlypherColors.Outline) {
-                        nav.go(Routes.SIMULATOR)
-                    }
-                }
-            }
+            Hero(runtime, nav, settings, profile, sceneById)
+        }
+        item("update") {
+            val update by Updater.get(LocalContext.current).state.collectAsStateWithLifecycle()
+            val release = (update as? UpdateState.Available)?.release ?: (update as? UpdateState.Ready)?.release
+            if (release != null) Group(listOf { shape ->
+                NavRow(shape, "Glypher ${release.version} is out", if (update is UpdateState.Ready) "Downloaded and ready to install" else "See what's new", trailing = if (update is UpdateState.Ready) "Install" else null) { nav.go(Routes.UPDATE) }
+            }, Modifier.padding(top = 8.dp))
         }
         item("flow") {
-            Group(listOf { shape -> NavRow(shape, "Flow", "How one look leads to the next") { nav.go(Routes.FLOW) } }, Modifier.padding(top = 8.dp))
+            Group(listOf { shape -> NavRow(shape, "Flow", "How one glyph leads to the next") { nav.go(Routes.FLOW) } }, Modifier.padding(top = 8.dp))
         }
-        item("shortcuts") {
-            Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("Everyday", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                Row(Modifier.press(RoundedCornerShape(24.dp), GlypherColors.Black) { nav.tab(Routes.MOMENTS) }
-                    .heightIn(min = 48.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("All moments", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
-                    ChevronIcon()
+        item("events") {
+            Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Events", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                Pill("+ Rule", primary = true) { nav.go(Routes.NEW_RULE) }
+            }
+            SearchField("Search events or glyphs", query) { query = it }
+            Choices(filters.map { it.first }, filter.coerceAtMost(filters.lastIndex)) { filter = it }
+        }
+        if (shown.isEmpty()) item("none") { Text("Nothing here. Try another filter.", Modifier.padding(horizontal = 24.dp, vertical = 12.dp), color = GlypherColors.Muted) }
+        shown.groupBy { it.group }.toSortedMap().forEach { (group, events) ->
+            if (filter <= 1) item("group.$group") { SectionHeader(group.title) }
+            itemsIndexed(events, key = { _, e -> e.key }) { i, e ->
+                val on = profile?.let(e::isOn) == true
+                val scene = sceneById[profile?.let(e::sceneId)]
+                val turns = profile?.let(e::shuffle)
+                val about = when {
+                    !on -> e.blurb
+                    turns != null -> if (turns.everyMinutes == Shuffle.EVERY_TIME) "${turns.sceneIds.size} glyphs, a new one each time" else "${turns.sceneIds.size} glyphs taking turns"
+                    else -> scene?.name ?: "Choose a glyph"
+                }
+                Box(Modifier.animateItem().padding(horizontal = 16.dp, vertical = 1.5.dp)) {
+                    EventRow(
+                        groupShape(i, events.size), e.title, about, on, { v -> profile?.let { active.save(e.setOn(it, v)) } },
+                        leading = { EventPreview(turns?.let { rememberDeck(it, sceneById, on) } ?: scene, on, rememberPreviewContext(runtime), 54.dp) },
+                    ) { nav.go(Routes.context(e)) }
                 }
             }
         }
-        GlyphContext.entries.filter { it.group == MomentGroup.EVERYDAY }.chunked(2).forEach { pair ->
-            item(pair.first().name) {
-                val t = rememberPreviewTime()
-                val ctx = rememberPreviewContext(runtime)
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { c ->
-                        val scene = sceneById[profile?.let(c::sceneId)]
-                        val on = profile?.let(c::isOn) == true
-                        Column(Modifier.weight(1f).press(RoundedCornerShape(24.dp), GlypherColors.Card) { nav.go(Routes.context(c)) }.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                ScenePreview(scene, t, ctx, 56.dp)
-                                Spacer(Modifier.weight(1f))
-                                ChevronIcon()
-                            }
-                            Text(c.title, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium)
-                            Text(if (on) scene?.name ?: "Choose look" else "Off", color = GlypherColors.Muted, style = MaterialTheme.typography.bodyMedium)
-                        }
+    }
+}
+
+/** With glyphs taking turns, the row shows each of them for a few seconds. */
+@Composable
+private fun rememberDeck(turns: Shuffle, scenes: Map<String, Scene>, on: Boolean): Scene? {
+    val ids = turns.sceneIds
+    if (ids.isEmpty()) return null
+    var at by rememberSaveable { mutableIntStateOf(0) }
+    if (on) LaunchedEffect(ids) { while (true) { delay(3_200); at++ } }
+    return scenes[ids[at % ids.size]]
+}
+
+/** What the matrix shows right now, and why. The only part of Home that follows every frame. */
+@Composable
+private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSettings, profile: Profile?, sceneById: Map<String, Scene>) {
+    val overrides by runtime.hub.simulatorOverrides.collectAsStateWithLifecycle()
+    val director by runtime.director.state.collectAsStateWithLifecycle()
+    val toyBound by runtime.toyBound.collectAsStateWithLifecycle()
+    Column(
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().background(GlypherColors.Card, RoundedCornerShape(32.dp))
+            .padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val live = settings.enabled && toyBound && director.outputAllowed
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            LiveBadge(live, when {
+                !settings.enabled -> "Off"
+                overrides.isNotEmpty() -> "Simulating"
+                live -> "Live"
+                else -> "Preview"
+            })
+            Spacer(Modifier.weight(1f))
+            Text("GLYPH MATRIX", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelMedium, color = GlypherColors.Muted)
+        }
+        Box(
+            Modifier.fillMaxWidth().height(234.dp).drawBehind {
+                val step = 9.dp.toPx()
+                val r = 112.dp.toPx()
+                for (i in 1..(size.width / step / 2).toInt()) for (j in -11..11) {
+                    val offset = Offset(i * step, j * step)
+                    if (offset.getDistance() > r + step && offset.x < center.x - 14.dp.toPx()) {
+                        drawCircle(GlypherColors.Outline, 0.9.dp.toPx(), center + offset)
+                        drawCircle(GlypherColors.Outline, 0.9.dp.toPx(), center - offset)
                     }
                 }
+                drawCircle(GlypherColors.Black, r)
+                drawCircle(GlypherColors.Outline, r, style = Stroke(1.dp.toPx()))
+                repeat(60) { i ->
+                    val a = i * Math.PI / 30
+                    val unit = Offset(kotlin.math.sin(a).toFloat(), -kotlin.math.cos(a).toFloat())
+                    drawLine(if (i == 0) GlypherColors.Red else if (i % 5 == 0) GlypherColors.Muted else GlypherColors.Outline,
+                        center + unit * (r - 5.dp.toPx()), center + unit * (r - (if (i % 5 == 0) 12 else 8).dp.toPx()),
+                        (if (i == 0) 2 else 1).dp.toPx())
+                }
+            }, contentAlignment = Alignment.Center,
+        ) { MatrixView(
+            director.frame,
+            Modifier.size(196.dp).onGloballyPositioned { heroMatrix = it.boundsInWindow().run { android.graphics.Rect(left.toInt(), top.toInt(), right.toInt(), bottom.toInt()) } },
+            "Current Glyph Matrix",
+        ) }
+        val p = director.presentation
+        val showing = (p.sceneId ?: director.decision?.base?.sceneId)?.let { sceneById[it]?.name }
+        // State-machine readout in the dot-matrix face: MOMENT · STAGE, or the hand-over under way.
+        val event = when (p.key) {
+            null -> null
+            "idle" -> GlyphContext.CLOCK.title
+            else -> GlyphContext.entries.firstOrNull { it.ruleId == p.key }?.title
+                ?: profile?.rules?.firstOrNull { it.id == p.key }?.name
+        }
+        val stage = when (p.phase) {
+            Presenter.Phase.ENTER -> "Intro"
+            Presenter.Phase.EXIT -> "Outro"
+            else -> null
+        }
+        val readout = listOfNotNull(event, stage, p.transition?.let { Transitions.label(it) }).joinToString("  ·  ")
+        Text(
+            readout.uppercase().ifBlank { " " },
+            style = MaterialTheme.typography.labelMedium,
+            color = GlypherColors.Muted,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Text(
+            when {
+                !settings.enabled -> "Glypher is off"
+                profile == null || sceneById.isEmpty() -> "Loading glyphs…"
+                showing == null -> "No active glyph"
+                else -> showing
+            },
+            style = MaterialTheme.typography.headlineSmall,
+            color = GlypherColors.White,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Row(Modifier.padding(top = 16.dp).fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(if (toyBound) "Settings" else "Set up Glyph", Modifier.weight(1f), primary = true) { nav.tab(Routes.SETTINGS) }
+            Pill("Simulator", Modifier.weight(1f), fill = GlypherColors.Outline) {
+                nav.go(Routes.SIMULATOR)
             }
         }
     }

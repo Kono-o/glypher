@@ -80,9 +80,20 @@ data class Layer(
 @Serializable
 data class LayerTransition(val kind: Transition = Transition.FADE, val ms: Int = 300)
 
-/** A live effect on a layer. [amount] is 0..1, [periodMs] is how long one round takes. */
+/**
+ * A live effect on a layer. [amount] is 0..1 and [periodMs] is how long one round takes. [size]
+ * (0..1: how big, how many or how far), [angle] (degrees, 0 = right, 90 = up) and [phase] (0..1:
+ * where in the round it starts) only matter to the effects that use them.
+ */
 @Serializable
-data class LayerEffect(val kind: EffectKind, val amount: Float = 0.5f, val periodMs: Int = 1_200)
+data class LayerEffect(
+    val kind: EffectKind,
+    val amount: Float = 0.5f,
+    val periodMs: Int = 1_200,
+    val size: Float = 0.5f,
+    val angle: Int = 90,
+    val phase: Float = 0f,
+)
 
 @Serializable
 enum class EffectKind {
@@ -94,8 +105,12 @@ enum class EffectKind {
     ECHO,
     /** Reveal and hide. */
     TYPE_ON, SPOTLIGHT, EVAPORATE,
+    /** Particles given off by the lit LEDs. */
+    SPARKS, EMBERS, CRUMBLE, DRIP, FIREWORK, SNOWFALL, ORBITERS, DUST,
+    /** Light and shape travelling through the picture. */
+    SHOCKWAVE, RAIN_LIT, STROKE, HEARTBEAT,
     /** Shape and tone; these don't move by themselves. */
-    GLOW, OUTLINE, INVERT, MIRROR, KALEIDOSCOPE, VIGNETTE, SCANLINES, DITHER,
+    GLOW, OUTLINE, PIXELATE, THIN, HALFTONE, HARD_EDGE, INVERT, MIRROR, KALEIDOSCOPE, VIGNETTE, SCANLINES, DITHER,
 }
 
 @Serializable
@@ -184,7 +199,30 @@ data class TextSource(
     /** Blank pixels between marquee repetitions. */
     val gap: Int = 6,
     val brightness: Int = 255,
+    /** Blank pixels between letters; null = the font's own. */
+    val spacing: Int? = null,
+    /** Which way a marquee runs. */
+    val flow: TextFlow = TextFlow.LEFT,
+    val style: TextStyle = TextStyle.PLAIN,
+    /** How far letters bob up and down as a wave runs through the text, in pixels. */
+    val wave: Float = 0f,
 ) : LayerSource
+
+@Serializable
+enum class TextFlow { LEFT, RIGHT, UP, DOWN }
+
+@Serializable
+enum class TextStyle {
+    PLAIN,
+    /** Dark letters on a lit band. */
+    BOXED,
+    /** Only the edge of each letter. */
+    OUTLINE,
+    /** A dim copy down and to the right. */
+    SHADOW,
+    /** Brightest in the middle of the matrix, fading towards the sides. */
+    FADED,
+}
 
 @Serializable
 enum class TextMode {
@@ -219,9 +257,9 @@ enum class WidgetKind {
      * seconds ("blink" centre dot, "ring" comet on the outer ring, "none" default).
      */
     CLOCK_STACKED,
-    /** Outer ring filled clockwise to a 0..100 value. params: value (template), dim, sweep ("true": fills up on entry), pulse ("true": head breathes). */
+    /** Outer ring filled to a 0..100 value. params: value (template), min, max (the range that counts as 0..100, for every gauge), start (degrees), ccw, thick (1..4), segments, dim, sweep ("true": fills up on entry), pulse ("true": head breathes). */
     PROGRESS_RING,
-    /** Bottom-up fill of the whole disc. params: value (template), wave ("true": animated liquid surface). */
+    /** Fill of the whole disc. params: value (template), from ("bottom", "top", "left", "right", "centre"), height, speed, dim, wave ("true": animated liquid surface). */
     LEVEL_FILL,
     /** Vertical bars, e.g. a fake or real equalizer. params: bars, value0..n (templates) or "source=audio". */
     BARS,
@@ -240,7 +278,7 @@ enum class WidgetKind {
      * cuts a dark halo so a number stays readable over busy effects).
      */
     BIG_VALUE,
-    /** Horizontal progress bar with the number above it. params: value (template). */
+    /** Horizontal progress bar with the number above it. params: value (template), y, thick, dim, number ("false" hides it), font. */
     BAR,
     /**
      * Any template in rolling digits: each character animates when it changes, like the call timer.
@@ -254,11 +292,27 @@ enum class WidgetKind {
     CLOCK_ORBIT,
     /** Hours and minutes as columns of bits. */
     CLOCK_BINARY,
-    /** LEDs light one by one from the bottom; the newest one shimmers. params: value (template). */
+    /** LEDs light one by one; the newest one shimmers. params: value (template), order ("bottom", "spiral", "centre", "scatter"), dim. */
     DOT_FILL,
+    /** A speedometer: dial, needle and, if asked, the number. params: value, number, ticks, sweep (degrees). */
+    NEEDLE,
+    /** Sand running from the top bulb to the bottom one. params: value (0 = all on top). */
+    HOURGLASS,
+    /** A steaming cup that empties. params: value, steam. */
+    CUP,
+    /** A battery that fills. params: value, upright. */
+    BATTERY,
+    /** Stairs of bars, like signal strength. params: value, bars. */
+    STEPS,
+    /** The moon as it looks tonight, or at value (0..100 through the cycle). params: value. */
+    MOON,
 }
 
-/** Procedural animation. [params] are generator-specific numbers. */
+/**
+ * Procedural animation. [params] are generator-specific numbers. Every generator also takes: bright
+ * (0..1), contrast (0.3..3), hole and reach (radius of a blank centre and of the visible disc),
+ * shiftX, shiftY, turn (degrees), mirror (1 sideways, 2 up and down, 3 both).
+ */
 @Serializable
 @SerialName("generator")
 data class GeneratorSource(
@@ -307,7 +361,10 @@ enum class GeneratorKind {
     WARP,
     /** Drops running down the columns. */
     RAIN,
-    /** Rockets that climb and burst. */
+    /**
+     * Rockets that climb and burst. params: style (0 peony, 1 ring, 2 willow, 3 crackle, 4 palm,
+     * 5 all in turn), rockets, spread, gravity.
+     */
     FIREWORKS,
     /** Jagged bolts that strike, flicker and fade. params: periodMs, count (bolts per strike). */
     LIGHTNING,
@@ -325,6 +382,36 @@ enum class GeneratorKind {
     ATOM,
     /** Fire licking up from the bottom edge. params: periodMs (per row climbed), amp (height, 0..1). */
     FLAME,
+    /** Flakes drifting down. params: periodMs, count, wind, pile (rows of settled snow). */
+    SNOW,
+    /** Glowing specks rising and dying. params: periodMs, count, wind. */
+    EMBERS,
+    /** Points of light wandering and blinking. params: periodMs, count. */
+    FIREFLIES,
+    /** A hand-held sparkler spitting in every direction. params: periodMs, count, spread. */
+    SPARKLER,
+    /** One blast after another from the centre. params: periodMs, count, gravity. */
+    EXPLOSION,
+    /** Lava thrown out of a cone. params: periodMs, count, spread. */
+    VOLCANO,
+    /** Stars turning round a bright core. params: periodMs, count, arms. */
+    GALAXY,
+    /** A funnel of debris. params: periodMs, count. */
+    TORNADO,
+    /** Glowing columns of falling code. params: periodMs, count, tail. */
+    CODE,
+    /** Balls bouncing on the rim. params: periodMs, count. */
+    BALLS,
+    /** A sweeping beam that lights up targets. params: periodMs, count. */
+    RADAR,
+    /** Slow blobs that merge and part. params: periodMs, count. */
+    LAVA,
+    /** A flock turning together. params: periodMs, count. */
+    SWARM,
+    /** Petals opening and closing. params: periodMs, count (petals). */
+    BLOOM,
+    /** A square tunnel rushing past. params: periodMs, count (sides). */
+    TUNNEL,
 }
 
 /** Reserved for the scripting milestone (sandboxed QuickJS). Renders blank until implemented. */

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.glypher.android.application)
     alias(libs.plugins.glypher.android.compose)
@@ -8,19 +10,35 @@ android {
 
     defaultConfig {
         applicationId = "dev.glypher"
-        versionCode = 1
-        versionName = "0.1.0-dev"
+        // One number to bump for a release; the tag is v<version>.
+        val version = providers.gradleProperty("glypherVersion").get()
+        versionName = version
+        versionCode = version.substringBefore('-').split('.').map(String::toInt).let { (major, minor, patch) -> maxOf(1, major * 10_000 + minor * 100 + patch) }
         // Nothing's API key. Not required when targeting Android 16+, but Nothing recommends keeping
         // the entry. Debug/dev builds use "test"; pass -PglypherNothingKey=... for a real key.
         manifestPlaceholders["nothingKey"] = providers.gradleProperty("glypherNothingKey").getOrElse("test")
     }
+
+    // Signing details live outside the repository: keystore.properties on a developer's machine,
+    // environment variables on the build server. Without them release builds are left unsigned.
+    val signing = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+    fun secret(key: String, env: String): String? = signing.getProperty(key) ?: providers.environmentVariable(env).orNull
+    val store = secret("storeFile", "GLYPHER_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
+    if (store != null) signingConfigs.create("release") {
+        storeFile = store
+        storePassword = secret("storePassword", "GLYPHER_KEYSTORE_PASSWORD")
+        keyAlias = secret("keyAlias", "GLYPHER_KEY_ALIAS") ?: "glypher"
+        keyPassword = secret("keyPassword", "GLYPHER_KEY_PASSWORD") ?: storePassword
+    }
+
+    buildFeatures.buildConfig = true
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Unsigned unless a signing config is added locally (never commit keystores).
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

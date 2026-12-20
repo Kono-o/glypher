@@ -102,6 +102,14 @@ fun SetupSection(runtime: GlypherRuntime) {
                 if (nearbyBlocked) Permissions.openAppDetails(context) else nearbyPermission.launch(Permissions.NEARBY)
             }
         }
+        add { shape ->
+            NavRow(
+                shape,
+                title = "Usage access",
+                subtitle = "Optional. Tells a QR scanner from the camera",
+                trailing = if (perms.usageAccess) "On" else null,
+            ) { Permissions.openUsageAccess(context) }
+        }
     }
     Group(rows)
 

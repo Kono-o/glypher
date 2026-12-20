@@ -1,5 +1,6 @@
 package dev.glypher.app.ui.settings
 
+import dev.glypher.app.ui.ChoiceRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import dev.glypher.app.ui.TransitionPicker
@@ -21,7 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.glypher.app.BuildConfig
+import dev.glypher.app.ui.EffectPicker
 import dev.glypher.app.ui.Group
+import dev.glypher.app.ui.NavRow
+import dev.glypher.app.ui.Routes
 import dev.glypher.app.ui.Navigator
 import dev.glypher.app.ui.Page
 import dev.glypher.app.ui.RowSurface
@@ -64,16 +69,18 @@ fun SettingsScreen(runtime: GlypherRuntime, nav: Navigator) {
         }
         item(key = "clock") {
             SectionHeader("Clock")
-            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp)) {
-                dev.glypher.app.ui.studio.PillRow(listOf("12-hour" to ClockFormat.H12, "24-hour" to ClockFormat.H24, "Like the phone" to ClockFormat.SYSTEM), s.clockFormat) { f -> update { it.copy(clockFormat = f) } }
-            }
+            Group(
+                listOf { shape: Shape ->
+                    ChoiceRow(shape, "Time format", listOf("12-hour" to ClockFormat.H12, "24-hour" to ClockFormat.H24, "Auto" to ClockFormat.SYSTEM), s.clockFormat) { f -> update { it.copy(clockFormat = f) } }
+                },
+            )
         }
         item(key = "transitions") {
             val t = rememberPreviewTime()
             val ctx = rememberPreviewContext(runtime)
             SectionHeader("Transitions")
             Text(
-                "How one look hands over to the next, e.g. from the clock to charging. Each moment can pick its own.",
+                "How one glyph hands over to the next, e.g. from the clock to charging. Each event can pick its own.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = GlypherColors.Muted,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
@@ -89,6 +96,22 @@ fun SettingsScreen(runtime: GlypherRuntime, nav: Navigator) {
                     }
                 },
             )
+        }
+        item(key = "effects") {
+            SectionHeader("Effects")
+            Text(
+                "A finishing touch laid over every glyph. Each event can have its own, or none.",
+                style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+            )
+            EffectPicker(s.effect, rememberPreviewTime(), rememberPreviewContext(runtime)) { e -> update { it.copy(effect = e) } }
+        }
+        item(key = "toys") {
+            SectionHeader("Toys")
+            Group(listOf { shape: Shape -> dev.glypher.app.ui.ToggleRow(shape, "Vibration", "Feel the dice land and the compass tick", s.toyHaptics) { on -> update { it.copy(toyHaptics = on) } } })
+        }
+        item(key = "updates") {
+            SectionHeader("Updates")
+            Group(listOf { shape: Shape -> NavRow(shape, "Glypher ${BuildConfig.VERSION_NAME}", if (s.autoUpdate) "Updates itself from GitHub" else "Automatic updates are off", leading = { GitHubIcon() }) { nav.go(Routes.UPDATE) } })
         }
         item(key = "diag") {
             SectionHeader("Diagnostics")
@@ -106,21 +129,7 @@ fun SettingsScreen(runtime: GlypherRuntime, nav: Navigator) {
         }
         item(key = "about") {
             SectionHeader("About")
-            Group(listOf { shape: Shape ->
-                RowSurface(shape, onClick = null) {
-                    Column {
-                        Text("Glypher 0.2 · Phone (4a) Pro", style = MaterialTheme.typography.titleMedium, color = GlypherColors.White)
-                        Text(
-                            "Uses Nothing's Glyph Matrix SDK under Nothing's licence (not redistributed with the source) and the " +
-                                "typefaces already on your phone. Nothing's own lights outrank apps. " +
-                                "“Nothing” and “Glyph” are trademarks of Nothing Technology Limited; Glypher is not affiliated with Nothing.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = GlypherColors.Muted,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
-                }
-            })
+            About()
         }
     }
 }

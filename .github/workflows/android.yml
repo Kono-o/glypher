@@ -2,8 +2,12 @@ name: Android CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -27,9 +31,3 @@ jobs:
 
       - name: Unit tests and debug build
         run: ./gradlew test testDebugUnitTest assembleDebug lintDebug
-
-      - uses: actions/upload-artifact@v5
-        with:
-          name: glypher-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 14

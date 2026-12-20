@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The layer editor: a live matrix you can draw on or drag layers around, transport controls,
- * a timeline of every layer, the selected layer's settings, and the look's own settings.
+ * a timeline of every layer, the selected layer's settings, and the glyph's own settings.
  */
 @Composable
 fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: String? = null, onClose: () -> Unit) {
@@ -129,7 +129,7 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Save changes?") },
-            text = { Text("Discarding removes your changes to this look.") },
+            text = { Text("Discarding removes your changes to this glyph.") },
             confirmButton = { Pill("Save", primary = true) { save() } },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -140,7 +140,7 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
         )
     }
     Page(
-        title = if (remix != null) "Remix" else if (isNew) "New look" else "Edit look",
+        title = if (remix != null) "Remix" else if (isNew) "New glyph" else "Edit glyph",
         onBack = { close() },
         actions = {
             Pill("Mirror", selected = mirror) { mirror = !mirror }
@@ -198,7 +198,7 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
                 IconTap("Undo", { state.undo() }) { UndoIcon(state.canUndo, back = true) }
                 IconTap("Redo", { state.redo() }) { UndoIcon(state.canRedo, back = false) }
             }
-            Choices(listOf("Layers", if (selected?.source is FramesSource) "Draw" else "Settings", "Effects", "Motion", "Look"), panel) { panel = it }
+            Choices(listOf("Layers", if (selected?.source is FramesSource) "Draw" else "Settings", "Effects", "Motion", "Glyph"), panel) { panel = it }
         },
         section = panel,
     ) {
@@ -259,8 +259,8 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
             }
         }
 
-        // ---- look ----------------------------------------------------------------------------
-        if (panel == 4) item(key = "look") {
+        // ---- glyph ----------------------------------------------------------------------------
+        if (panel == 4) item(key = "glyph") {
             val scene = state.scene
             InspectorSection("Length") {
                 CommitSlider("One round", state.length.toFloat(), 300f..15_000f, { "%.1fs".format(it / 1000f) }) { v -> state.setLength(((v / 100f).roundToInt() * 100).toLong(), stretch) }
@@ -269,21 +269,21 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
                     Pill("Double", fill = GlypherColors.Outline) { state.setLength(state.length * 2, stretch) }
                 }
                 ToggleLine("Stretch everything", if (stretch) "Every layer speeds up or slows down to fit" else "Layers keep their timing; only the end moves", stretch) { stretch = it }
-                Text("For one-time moments (like Paired) the look plays once for this long. Otherwise it repeats.", style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted)
+                Text("For one-time events (like Paired) the glyph plays once for this long. Otherwise it repeats.", style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted)
             }
-            InspectorSection("Look") {
+            InspectorSection("Glyph") {
                 Field("Name", scene.name) { v -> state.updateScene { it.copy(name = v) } }
                 Field("Description", scene.description) { v -> state.updateScene { it.copy(description = v) } }
                 Text("Use for", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White, modifier = Modifier.padding(top = 10.dp))
                 PillRow(categoryOptions(), scene.category) { c -> state.updateScene { it.copy(category = c) } }
                 Text(
-                    "Your looks can be picked for any moment; this just files it under one.",
+                    "Your glyphs can be picked for any event; this just files it under one.",
                     style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted,
                 )
             }
             if (!isNew && !BuiltInPresets.isBuiltIn(scene.id)) {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!confirmDelete) Pill("Delete look") { confirmDelete = true }
+                    if (!confirmDelete) Pill("Delete glyph") { confirmDelete = true }
                     else {
                         Pill("Really delete", primary = true) { scope.launch { runtime.library.deleteScene(scene.id); onClose() } }
                         Pill("Cancel") { confirmDelete = false }
@@ -295,7 +295,7 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
 }
 
 /**
- * What the editor canvas shows. Playing: the whole look. Paused on a drawing: the frame being
+ * What the editor canvas shows. Playing: the whole glyph. Paused on a drawing: the frame being
  * edited (with the previous frame faintly behind it) composited with everything else.
  */
 private fun renderCanvas(state: EditorState, compositor: dev.glypher.core.render.Compositor, ctx: dev.glypher.core.render.RenderContext, t: Long): Frame {
@@ -331,7 +331,7 @@ private fun kindLabel(layer: Layer) = when (layer.source) {
     else -> "Layer"
 }
 
-/** Every moment category once, in the order moments appear in the app. */
+/** Every event category once, in the order events appear in the app. */
 fun categoryOptions(): List<Pair<String, SceneCategory>> {
     val seen = LinkedHashMap<SceneCategory, String>()
     GlyphContext.entries.forEach { seen.putIfAbsent(it.category, it.title) }
@@ -342,7 +342,7 @@ fun categoryOptions(): List<Pair<String, SceneCategory>> {
     return seen.map { (c, t) -> t to c }
 }
 
-/** A brand-new look: one empty drawing layer, two seconds long. */
+/** A brand-new glyph: one empty drawing layer, two seconds long. */
 fun newScene(category: SceneCategory) = Scene(
     id = "user." + java.util.UUID.randomUUID(),
     name = "Untitled",
@@ -351,10 +351,10 @@ fun newScene(category: SceneCategory) = Scene(
     layers = listOf(Layer("layer.draw", "Drawing", FramesSource(listOf(FrameData(Frame.BLANK.toBase64(), 400))))),
 )
 
-/** An editable copy of a preset (or another look). */
+/** An editable copy of a preset (or another glyph). */
 fun copyOf(scene: Scene): Scene {
     if (scene.cycleMs != null) return scene.copy(id = "user." + java.util.UUID.randomUUID(), name = "${scene.name} remix")
-    // Live looks had no timeline: give them one long enough for their drawings, and keep effects
+    // Live glyphs had no timeline: give them one long enough for their drawings, and keep effects
     // running across it so nothing visibly restarts.
     val drawings = scene.layers.mapNotNull { (it.source as? FramesSource)?.frames?.sumOf { f -> f.durationMs.toLong() } }.maxOrNull()
     return scene.copy(

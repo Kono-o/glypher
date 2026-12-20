@@ -37,7 +37,7 @@ import androidx.core.graphics.drawable.toBitmap
 import dev.glypher.app.ui.Group
 import dev.glypher.app.ui.IconTap
 import dev.glypher.app.ui.LocalScenes
-import dev.glypher.app.ui.Moment
+import dev.glypher.app.ui.GlyphEvent
 import dev.glypher.app.ui.NavRow
 import dev.glypher.app.ui.Page
 import dev.glypher.app.ui.Pill
@@ -65,24 +65,24 @@ private fun installedApps(context: Context): List<InstalledApp> {
         .sortedBy { it.name.lowercase() }
 }
 
-/** Looks for particular apps and people. The first match wins, people before apps. */
+/** Glyphs for particular apps and people. The first match wins, people before apps. */
 @Composable
-internal fun VariantsPanel(runtime: GlypherRuntime, moment: Moment, variants: List<LookVariant>, save: (List<LookVariant>) -> Unit) {
+internal fun VariantsPanel(runtime: GlypherRuntime, event: GlyphEvent, variants: List<LookVariant>, save: (List<LookVariant>) -> Unit) {
     val scenes = LocalScenes.current.associateBy { it.id }
     val t = rememberPreviewTime()
     val ctx = rememberPreviewContext(runtime)
     var pickingApp by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
-    /** The app or person whose look is being chosen. */
+    /** The app or person whose glyph is being chosen. */
     var choosing by remember { mutableStateOf<LookVariant?>(null) }
 
     fun put(v: LookVariant) = save(variants.filterNot { it.match == v.match && it.value.equals(v.value, ignoreCase = true) } + v)
 
     Text(
         when {
-            moment.knowsApp && moment.knowsPerson -> "Give an app or a person a look of their own. People win over apps; everyone else gets the usual look."
-            moment.knowsPerson -> "Give someone a look of their own. Everyone else gets the usual look."
-            else -> "Give an app a look of its own. Everything else gets the usual look."
+            event.knowsApp && event.knowsPerson -> "Give an app or a person a glyph of their own. People win over apps; everyone else gets the usual glyph."
+            event.knowsPerson -> "Give someone a glyph of their own. Everyone else gets the usual glyph."
+            else -> "Give an app a glyph of its own. Everything else gets the usual glyph."
         },
         Modifier.padding(horizontal = 24.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
     )
@@ -109,8 +109,8 @@ internal fun VariantsPanel(runtime: GlypherRuntime, moment: Moment, variants: Li
         Modifier.padding(vertical = 8.dp),
     )
     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (moment.knowsApp) Pill("+ App", primary = true) { pickingApp = true }
-        if (moment.knowsPerson) Pill("+ Person", primary = true) { naming = true }
+        if (event.knowsApp) Pill("+ App", primary = true) { pickingApp = true }
+        if (event.knowsPerson) Pill("+ Person", primary = true) { naming = true }
     }
 
     if (pickingApp) AppPickerDialog({ pickingApp = false }) { app ->
@@ -122,7 +122,7 @@ internal fun VariantsPanel(runtime: GlypherRuntime, moment: Moment, variants: Li
         choosing = LookVariant(LookVariant.Match.PERSON, name, name, null)
     }
     choosing?.let { v ->
-        LookPickerDialog(runtime, "Look for ${v.label}", moment.category, moment.tag, v.sceneId, { choosing = null }) { scene ->
+        GlyphPickerDialog(runtime, "Glyph for ${v.label}", event.category, event.tag, v.sceneId, { choosing = null }) { scene ->
             put(v.copy(sceneId = scene.id))
             choosing = null
         }
@@ -165,7 +165,7 @@ private fun PersonDialog(onClose: () -> Unit, onPick: (String) -> Unit) {
                 Pill("From contacts", fill = GlypherColors.Outline) { runCatching { contacts.launch(null) } }
             }
         },
-        confirmButton = { Pill("Choose look", primary = true) { if (name.isNotBlank()) onPick(name.trim()) } },
+        confirmButton = { Pill("Choose glyph", primary = true) { if (name.isNotBlank()) onPick(name.trim()) } },
         dismissButton = { Pill("Cancel", onClick = onClose) },
     )
 }

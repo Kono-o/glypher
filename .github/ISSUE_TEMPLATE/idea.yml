@@ -1,0 +1,8 @@
+name: An idea
+description: A new glyph, toy, event or feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What would you like the matrix to do? }
+    validations: { required: true }

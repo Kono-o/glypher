@@ -20,7 +20,7 @@ notifications). One install replaces a drawer of single-purpose glyph toys.
    enough that defaults work with zero setup.
 3. Honest about the platform: never promise to override what Nothing's firmware owns (see §3).
 4. Battery-respectful: event-driven, no polling, no wake locks by default.
-5. Private: no account, no network by default, notification content never stored.
+5. Private: no account, no tracking, notification content never stored. The only network use is the update check.
 
 ### Non-goals (v1)
 
@@ -68,28 +68,31 @@ notifications). One install replaces a drawer of single-purpose glyph toys.
 
 Four destinations share bottom navigation. Detail pages use Back to return to the previous list.
 
-1. **Home** shows the master switch, live matrix, output status and current look. It links to setup,
-   the simulator and eight everyday moments. Simulation overrides remain active until cleared.
-2. **Moments** searches triggers and looks, filters ongoing, one-time, custom and disabled moments,
-   and makes **new rules** from any trigger ("+ Rule"). A moment has up to five tabs: Looks, My looks,
-   Apps & people, Start & end, and Rule (conditions, duration, cooldown). Choosing a main look
-   enables the moment.
-3. **Studio** searches the library, filters personal looks and presets, and opens a full-screen
-   editor: Layers, Draw (or Settings), Effects, Motion and Look share one canvas, timeline and
+1. **Home** shows the master switch, the live matrix, output status and every **event**: searchable,
+   filtered by group, each with its own switch. A disabled event keeps its picture, greyed out and
+   frozen; switching dims or brightens it. "+ Rule" makes a new rule from any trigger. An event's
+   page has up to five tabs: Glyphs, My glyphs, Apps & people, Start & end, and Rule (conditions,
+   duration, cooldown, effects).
+2. **Toys** are things to play with or use: shelves for play, games and tools (§6.13).
+3. **Studio** searches the library, filters personal glyphs and presets, and opens a full-screen
+   editor: Layers, Draw (or Settings), Effects, Motion and Glyph share one canvas, timeline and
    playback controls. Presets can't be edited or deleted: opening one starts a **remix**, a copy
    taken apart into layers. Leaving with unsaved changes offers Save, Discard and Cancel. Personal
-   looks can be deleted after a confirmation that names the moments using them.
-4. **Settings** contains toy setup, permission links, matrix output, transition defaults,
-   diagnostics and licences.
+   glyphs can be deleted after a confirmation that names the events using them.
+4. **Settings** contains toy setup, permission links, matrix output, the default transition and
+   effect, vibration, updates, diagnostics, licences and who made it.
 
-**Flow** (linked from Home) shows how one look leads to the next:
-- **Connections**: small stories drawn as diagrams ("A phone call", "Charging up", …), looks joined by
+The dot-matrix face is a signature, not a style: only the name on Home, plain numbers in toys, the
+update percentage and priority numbers use it.
+
+**Flow** (linked from Home) shows how one glyph leads to the next:
+- **Connections**: small stories drawn as diagrams ("A phone call", "Charging up", …), glyphs joined by
   arrows. The little matrix beside an arrow plays the effect between the two; tap it to change that
-  effect. Tap a look to change, test or connect it. Red is happening now. Moments outside the
+  effect. Tap a glyph to change, test or connect it. Red is happening now. Events outside the
   stories, including custom rules, and any extra connections the user made are listed below.
 - **Priority**: every rule in order, reordered by dragging its grip (or accessibility actions).
 
-**Simulator** plays short films (a call, charging, earphones, a delivery), switches ongoing moments
+**Simulator** plays short films (a call, charging, earphones, a delivery), switches ongoing events
 on, fires one-off ones, and fakes battery and progress values. The header names what is on the
 matrix and what is waiting under it.
 
@@ -99,7 +102,7 @@ Priorities: **P0** = MVP (v0.1), **P1** = v0.2-0.3, **P2** = later.
 
 ### 6.1 Studio: scene editor (P0 unless noted)
 
-- **Canvas**: 13 × 13 round grid at full width, LED-dot rendering identical to the hardware look;
+- **Canvas**: 13 × 13 round grid at full width, LED-dot rendering identical to the hardware glyph;
   cells outside the mask are not drawable. Pinch-free (it's tiny): tap / drag to paint.
 - **Tools**: pencil, eraser, line, rectangle, ellipse (outline/filled), flood fill, eyedropper,
   move/shift (wraps optional), mirror painting (H, V, quad), rotate 90°, flip, invert, clear.
@@ -110,7 +113,7 @@ Priorities: **P0** = MVP (v0.1), **P1** = v0.2-0.3, **P2** = later.
   with any transition, and runs at 0.1× to 4× speed.
 - **Take apart**: split a widget into its parts (hour, minutes, ring…), or turn any layer into
   frames to draw on. Copy and paste between frames, blend to the next frame, draw on every frame.
-- **Length**: change how long a look lasts; "Stretch everything" retimes all layers to fit.
+- **Length**: change how long a glyph lasts; "Stretch everything" retimes all layers to fit.
 - **Frames timeline** (P0): thumbnails strip, add/duplicate/delete/reorder, per-frame duration,
   loop mode (loop / once / ping-pong), onion skin (previous frame at 25%), play/pause.
 - **Layers** (P0): add/remove/reorder/hide, opacity, blend (max, normal, add, subtract, multiply,
@@ -158,6 +161,8 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
 | Do Not Disturb, headphones | state | P1 | system callbacks |
 | Volume changed | event | P1 | volume broadcast |
 | Face down | state | P1 | accelerometer |
+| Photo taken, video started / saved, QR scanning, screenshot, screen recording | state/event | P0 | camera callbacks, new media, usage access, display/media callbacks |
+| Torch on / off, dark / light theme, battery saver, location, sound mode | event | P0 | system callbacks |
 | Timer running / finished (Glypher timer) | state/event | P2 | built-in |
 | Custom (from Tasker/intents) | state/event | P1 | integration API |
 
@@ -172,12 +177,12 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
   notification is dismissed), min display time (anti-flicker), cooldown, transition (Default =
   the app-wide setting, or one of 34 effects) for the start and, separately, for the end,
   optional **intro** (played once when the rule takes over) and **outro** (played once after a
-  lasting moment ends, skipped when something more important interrupts).
-- **Taking turns**: a moment (or the clock) can hold several looks and change every time, every few
-  minutes, hour, day or week. Looks come from a shuffled deck: all get a turn before any repeats,
+  lasting event ends, skipped when something more important interrupts).
+- **Taking turns**: an event (or the clock) can hold several glyphs and change every time, every few
+  minutes, hour, day or week. Glyphs come from a shuffled deck: all get a turn before any repeats,
   and the same one never shows twice in a row. Turns survive a restart.
-- **Apps & people**: notifications and calls can show a different look for an app or a person.
-  People win over apps; everyone else gets the usual look.
+- **Apps & people**: notifications and calls can show a different glyph for an app or a person.
+  People win over apps; everyone else gets the usual glyph.
 - **Custom rules**: any trigger can have rules of the user's own, which they can rename and delete.
 - **Hand-overs per pair**: the profile can name an effect for one source → destination (e.g. Clock →
   Charging = Zap, and something else on the way back). It beats the rule's own transition.
@@ -243,6 +248,27 @@ preview-only mode; keep animating with screen off (P1, warns about battery); qui
 optionally follow Nothing's Glyph bedtime); diagnostics (link status, frames sent, last error,
 rule trace, event log; export as text).
 
+### 6.13 Toys and tools
+
+Opened from the app, never by an event. While one is open its frames go to the matrix even if
+another Always-on toy is selected, because the user asked for it; closing it hands the matrix back.
+
+- **Input**: tilt, shake, tap, swipe, the volume keys, heading, light, magnetic field and loudness.
+  Every sensor only runs while a toy that uses it is open. Readings are smoothed with a filter that
+  is heavy at rest and light in motion, and numbers and marks have hysteresis, so nothing flickers
+  in a still hand.
+- **Face down** the screen goes dark and left and right swap, so toys can be played on the matrix.
+- **Feel**: five vibration patterns (tick, click, thud, win, lose), off switch in Settings.
+- **Look**: shapes sit on whole LEDs and blend only while crossing between two.
+- Each toy remembers its options; games remember the best score.
+- Timers run only while Glypher is open.
+
+### 6.14 Updates
+
+Glypher asks GitHub for the newest release once a day (can be switched off) and on demand. The user
+sees the notes, downloads with a progress bar and installs through Android's package installer.
+An update is accepted only if it carries the same signing key as the installed app.
+
 ### 6.12 Onboarding (P0)
 
 1. Device check: is this a Phone (4a) Pro? If not: preview-only mode banner (app still usable).
@@ -263,7 +289,7 @@ rule trace, event log; export as text).
 | Battery | Idle static scene: no periodic wake-ups beyond the clock's 1/min. Animated scenes capped by max fps. No wake locks unless the user opts in. Target < 1.5%/day attributable drain with default profile (measure in spike S8). |
 | Frame rate | ≤ 30 fps default, ≤ 60 max; identical frames never re-sent (except re-assert). |
 | Robustness | SDK disconnects → reconnect with exponential backoff (5 tries). Engine restarts after reboot/app update when enabled. Corrupt scene JSON never crashes: skipped and listed in diagnostics. |
-| Privacy | No INTERNET permission in v1. Notification content not stored or logged; only package + key for events, and caller name / media / progress values in memory while relevant. |
+| Privacy | The network is used only to check GitHub for updates (can be switched off). Notification content not stored or logged; only package + key for events, and caller name / media / progress values in memory while relevant. |
 | Accessibility | All controls labelled; studio usable with TalkBack via a grid-cell list mode; colour-independent indications. |
 | Localisation | All strings in resources; pixel font covers A–Z, 0–9, common punctuation; unsupported characters render as a box. |
 | Compatibility | minSdk 34, targetSdk 36. Builds and runs (preview-only) on emulators and other phones. |
@@ -275,7 +301,11 @@ rule trace, event log; export as text).
 | `com.nothing.ketchum.permission.ENABLE` | Glyph SDK | Install time |
 | `READ_PHONE_STATE` | Call contexts | When a call rule is enabled |
 | Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | Notifications, media, caller name, progress | When such a rule is enabled |
-| `RECORD_AUDIO` (P1) | Real audio visualiser | When a visualiser layer is used |
+| `RECORD_AUDIO` | Sound meter tool. Only loudness is computed; nothing is recorded | When the tool is opened |
+| Usage access | Knowing that the camera app is scanning a QR code | Setup, optional |
+| `INTERNET` | Update check and download | Install time |
+| `REQUEST_INSTALL_PACKAGES` | Installing an update the user asked for | First update |
+| `VIBRATE` | Toys | Install time |
 | `WRITE_SETTINGS` (P1) | Set default ringtone directly | Glyphtone "set as ringtone" (else use system picker) |
 | `WRITE_CONTACTS` (P1) | Per-contact glyphtone | Only for that action |
 

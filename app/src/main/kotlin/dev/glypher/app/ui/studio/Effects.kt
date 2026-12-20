@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import dev.glypher.app.ui.IconTap
 import dev.glypher.app.ui.Pill
 import dev.glypher.app.ui.ScenePreview
+import dev.glypher.app.ui.EffectControls
 import dev.glypher.app.ui.SectionHeader
 import dev.glypher.app.ui.TransitionPicker
 import dev.glypher.app.ui.TrashIcon
@@ -75,8 +76,7 @@ internal fun EffectsInspector(state: EditorState, layer: Layer, ctx: RenderConte
                 if (i > 0) IconTap("Earlier", { set { l -> l.copy(effects = l.effects.toMutableList().apply { add(i - 1, removeAt(i)) }) } }) { Text("↑", color = GlypherColors.White) }
                 IconTap("Remove ${Effects.label(e.kind)}", { set { l -> l.copy(effects = l.effects.filterIndexed { k, _ -> k != i }) } }) { TrashIcon() }
             }
-            CommitSlider("Strength", e.amount, 0f..1f, { "${(it * 100).roundToInt()}%" }) { v -> edit { it.copy(amount = v) } }
-            if (Effects.moves(e.kind)) CommitSlider("One round", e.periodMs.toFloat(), 100f..8_000f, { "%.1fs".format(it / 1000) }) { v -> edit { it.copy(periodMs = v.roundToInt()) } }
+            EffectControls(e) { next -> edit { next } }
         }
     }
 
@@ -102,11 +102,7 @@ internal fun EffectsInspector(state: EditorState, layer: Layer, ctx: RenderConte
 
 private val EMPTY = Scene("solo.empty", "Nothing", emptyList())
 
-private fun starter(kind: EffectKind) = LayerEffect(
-    kind,
-    amount = when (kind) { EffectKind.SHAKE, EffectKind.BOB, EffectKind.WOBBLE, EffectKind.GLOW -> 0.4f; EffectKind.PULSE, EffectKind.BLINK, EffectKind.STROBE, EffectKind.SPOTLIGHT, EffectKind.SHIMMER, EffectKind.EVAPORATE, EffectKind.INVERT -> 0.9f; else -> 0.6f },
-    periodMs = when (kind) { EffectKind.SPIN, EffectKind.SCROLL_X, EffectKind.SCROLL_Y, EffectKind.TYPE_ON, EffectKind.SPOTLIGHT, EffectKind.EVAPORATE -> 2_400; else -> 1_200 },
-)
+private fun starter(kind: EffectKind) = Effects.starter(kind)
 
 /** Drawing tools as icons. */
 @Composable

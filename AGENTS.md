@@ -32,3 +32,7 @@ First builds are slow (several minutes); run long Gradle commands in the backgro
 - DI is manual (`engine/GlypherRuntime`), not Hilt; see ARCHITECTURE §2.
 - Tests: golden ASCII frames (`Frame.toAscii()`) for rendering, scenario tests for the rule engine.
 - Anything only a real device can answer goes in `docs/DEVICE_SPIKES.md`, results in `docs/DEVICE_FINDINGS.md`.
+- Vocabulary: *glyph* (what the matrix shows), *event* (when), *toy* (what you play with). Code still says Scene, Rule and Trigger for the model.
+- Toys: shapes snap to LEDs through `crisp()`; readings go through `Smoother`/`Sticky`. Never draw raw sensor values.
+- Icon, splash and toy preview come from `scripts/make-icon.py`, README pictures from `scripts/make-media.py`.
+- Releases: bump `glypherVersion`, add to CHANGELOG.md, run `scripts/release.sh --publish`. Always the same key; never commit it.

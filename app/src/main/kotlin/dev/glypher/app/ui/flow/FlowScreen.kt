@@ -60,7 +60,7 @@ import dev.glypher.app.ui.Choices
 import dev.glypher.app.ui.GlyphContext
 import dev.glypher.app.ui.Group
 import dev.glypher.app.ui.LocalScenes
-import dev.glypher.app.ui.Moment
+import dev.glypher.app.ui.GlyphEvent
 import dev.glypher.app.ui.Navigator
 import dev.glypher.app.ui.NothingSwitch
 import dev.glypher.app.ui.PageHeader
@@ -101,7 +101,7 @@ private sealed interface Focus {
 }
 
 /**
- * How looks lead into each other, told as small stories: a call, charging up, pairing a device.
+ * How glyphs lead into each other, told as small stories: a call, charging up, pairing a device.
  * Arrows show what follows what, and the little matrix on each arrow plays the effect in between.
  */
 @Composable
@@ -124,7 +124,7 @@ private class FlowView(
     val live: String?, val overlays: List<String>, val moving: Pair<String, String>?, val recent: List<Pair<String, String>>, val open: (Focus) -> Unit,
 ) {
     fun rule(key: String): Rule? = profile.rules.firstOrNull { it.id == key }
-    fun title(key: String) = if (key == Profile.IDLE_KEY) "Clock" else rule(key)?.let { Moment.of(profile, it)?.title ?: it.name } ?: key
+    fun title(key: String) = if (key == Profile.IDLE_KEY) "Clock" else rule(key)?.let { GlyphEvent.of(profile, it)?.title ?: it.name } ?: key
     fun scene(key: String): Scene? = scenes[if (key == Profile.IDLE_KEY) profile.idleSceneId else rule(key)?.action?.sceneId]
     fun on(key: String) = if (key == Profile.IDLE_KEY) profile.idleSceneId != null else rule(key)?.enabled == true
     fun lit(key: String) = key == live || key in overlays
@@ -161,8 +161,8 @@ private fun Connections(runtime: GlypherRuntime, profile: Profile, save: (Profil
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 36.dp)) {
         item("intro") {
             Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp)) {
-                Text("Follow the arrows: this is what your matrix shows, one look after the other.", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
-                Text("Tap an arrow's little matrix to change the effect between two looks. Tap a look to change it. Red is happening now.", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+                Text("Follow the arrows: this is what your matrix shows, one glyph after the other.", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+                Text("Tap an arrow's little matrix to change the effect between two glyphs. Tap a glyph to change it. Red is happening now.", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
             }
         }
         val extra = Stories.extraLinks(profile).filter { (a, b) -> Stories.handsOver(profile, a) && Stories.handsOver(profile, b) }
@@ -205,7 +205,7 @@ private fun StoryCard(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** Moments on a three-column grid, joined by arrows with the hand-over playing on each. */
+/** Events on a three-column grid, joined by arrows with the hand-over playing on each. */
 @Composable
 private fun StoryGraph(view: FlowView, story: Story) {
     BoxWithConstraints(Modifier.fillMaxWidth().height(CELL_H * (story.rows - 1) + TOP + BUBBLE + LABEL)) {
@@ -273,7 +273,7 @@ private fun linkColor(view: FlowView, from: String, to: String): Color = when {
     else -> Color(0xFF6A6A6A)
 }
 
-/** A tiny matrix playing the hand-over between two looks. */
+/** A tiny matrix playing the hand-over between two glyphs. */
 @Composable
 private fun EffectChip(view: FlowView, from: String, to: String, modifier: Modifier = Modifier) {
     val kind = view.effect(from, to)
@@ -302,7 +302,7 @@ private fun StopView(view: FlowView, key: String) {
     }
 }
 
-/** One connection on a line of its own: look, effect, look. */
+/** One connection on a line of its own: glyph, effect, glyph. */
 @Composable
 private fun LinkRow(view: FlowView, from: String, to: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
@@ -335,7 +335,7 @@ private fun LinkSheet(view: FlowView, link: Focus.Link, save: (Profile) -> Unit,
         TransitionPreview(if (own == Transition.AUTO) fallback else own, view.t, view.ctx, view.settings.transitionMs.toLong(), 132.dp, view.scene(from), view.scene(to))
         Text("${view.title(from)} → ${view.title(to)}", Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), style = MaterialTheme.typography.titleLarge, color = GlypherColors.White, textAlign = TextAlign.Center)
         Text(
-            if (own == Transition.AUTO) "${Transitions.label(fallback)}, from the looks' own settings" else "${Transitions.label(own)}, just for this pair",
+            if (own == Transition.AUTO) "${Transitions.label(fallback)}, from the glyphs' own settings" else "${Transitions.label(own)}, just for this pair",
             Modifier.padding(bottom = 16.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
         )
     }
@@ -350,7 +350,7 @@ private fun LinkSheet(view: FlowView, link: Focus.Link, save: (Profile) -> Unit,
 private fun StopSheet(runtime: GlypherRuntime, view: FlowView, key: String, save: (Profile) -> Unit, go: (String) -> Unit) {
     val profile = view.profile
     val rule = view.rule(key)
-    val moment = if (rule == null) GlyphContext.CLOCK else Moment.of(profile, rule)
+    val event = if (rule == null) GlyphContext.CLOCK else GlyphEvent.of(profile, rule)
     /** +1 = choosing what comes before, -1 = what comes after. */
     var adding by remember(key) { mutableIntStateOf(0) }
     val overrides by runtime.hub.simulatorOverrides.collectAsStateWithLifecycle()
@@ -359,12 +359,12 @@ private fun StopSheet(runtime: GlypherRuntime, view: FlowView, key: String, save
         ScenePreview(view.scene(key), view.t, view.ctx, 84.dp)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(view.title(key), style = MaterialTheme.typography.headlineSmall, color = GlypherColors.White)
-            Text(view.scene(key)?.name ?: "No look", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+            Text(view.scene(key)?.name ?: "No glyph", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
         }
         if (rule != null) NothingSwitch(rule.enabled, { on -> save(profile.setEnabled(rule.id, on)) })
     }
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (moment != null) Pill("Change look", primary = true) { go(Routes.context(moment)) }
+        if (event != null) Pill("Change glyph", primary = true) { go(Routes.context(event)) }
         when (val trigger = rule?.trigger) {
             is WhileContext -> (overrides[trigger.context] == true).let { on -> Pill(if (on) "Stop test" else "Try it", selected = on, fill = GlypherColors.Outline) { runtime.setSimulated(trigger.context, !on) } }
             is OnEvent -> Pill("Try it", fill = GlypherColors.Outline) { runtime.hub.emitNow { dev.glypher.core.rules.ContextEvent(trigger.event, it, sourcePackage = "simulator") } }
@@ -393,7 +393,7 @@ private fun StopSheet(runtime: GlypherRuntime, view: FlowView, key: String, save
         for (before in listOf(true, false)) {
             SectionHeader(if (before) "Comes after" else "Leads to")
             told.distinct().filter { if (before) it.second == key else it.first == key }.forEach { (a, b) -> LinkRow(view, a, b) }
-            Pill(if (before) "+ Connect from another look" else "+ Connect to another look", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), fill = GlypherColors.Outline) { adding = if (before) 1 else -1 }
+            Pill(if (before) "+ Connect from another glyph" else "+ Connect to another glyph", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), fill = GlypherColors.Outline) { adding = if (before) 1 else -1 }
         }
     } else {
         SectionHeader(if (adding > 0) "Comes after which one?" else "Leads to which one?")

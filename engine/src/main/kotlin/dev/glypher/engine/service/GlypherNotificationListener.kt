@@ -56,26 +56,38 @@ class GlypherNotificationListener : NotificationListenerService() {
             setActive(ContextKey.ALARM_RINGING, false)
             setActive(ContextKey.NAVIGATING, false)
             setActive(ContextKey.TIMER_RUNNING, false)
+            setActive(ContextKey.SCREEN_RECORDING, false)
             setValues(mapOf("listener.connected" to null))
         }
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = inspect(sbn, posted = true)
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        inspect(sbn, posted = true)
+        count(GlypherRuntime.get(this).hub)
+    }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         val hub = GlypherRuntime.get(this).hub
         hub.dismiss(sbn.key)
+        if (sbn.key == latestKey) hub.setValues(mapOf("notif.person" to null, "notif.app" to null))
+        count(hub)
         if (sbn.key == progressKey) endProgress(hub)
         track(hub, sbn.key, null)
     }
 
     private var progressKey: String? = null
+    /** The notification `{notif.person}` and `{notif.app}` are about; both are forgotten with it. */
+    private var latestKey: String? = null
+
+    private fun appLabel(name: String): String? = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString() }.getOrNull()
+
     private var lastPercent = 0
 
     /** Notifications that stand for an ongoing state, by key. */
     private val alarms = HashSet<String>()
     private val navigation = HashSet<String>()
     private val timers = HashSet<String>()
+    private val screenRecordings = HashSet<String>()
 
     private fun endProgress(hub: dev.glypher.engine.ContextHub) {
         progressKey = null
@@ -87,11 +99,20 @@ class GlypherNotificationListener : NotificationListenerService() {
 
     /** Files [key] under the state it represents (or none), and refreshes those contexts. */
     private fun track(hub: dev.glypher.engine.ContextHub, key: String, into: MutableSet<String>?) {
-        listOf(alarms, navigation, timers).forEach { if (it !== into) it.remove(key) }
+        listOf(alarms, navigation, timers, screenRecordings).forEach { if (it !== into) it.remove(key) }
         into?.add(key)
+        if (alarms.isEmpty() && hub.real(ContextKey.ALARM_RINGING)) hub.emitNow { ContextEvent(EventKey.ALARM_STOPPED, it) }
+        if (screenRecordings.isEmpty() && hub.real(ContextKey.SCREEN_RECORDING)) hub.emitNow { ContextEvent(EventKey.SCREEN_RECORDING_ENDED, it) }
+        hub.setActive(ContextKey.SCREEN_RECORDING, screenRecordings.isNotEmpty())
         hub.setActive(ContextKey.ALARM_RINGING, alarms.isNotEmpty())
         hub.setActive(ContextKey.NAVIGATING, navigation.isNotEmpty())
         hub.setActive(ContextKey.TIMER_RUNNING, timers.isNotEmpty())
+    }
+
+    /** How many notifications are waiting, for the `{notif.count}` value. Only the number is kept. */
+    private fun count(hub: dev.glypher.engine.ContextHub) = safely("count notifications") {
+        val waiting = activeNotifications.orEmpty().count { it.isClearable && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+        hub.setValues(mapOf("notif.count" to waiting.toString()))
     }
 
     private fun inspect(sbn: StatusBarNotification, posted: Boolean) {
@@ -113,6 +134,8 @@ class GlypherNotificationListener : NotificationListenerService() {
         // turn-by-turn navigation, and a running countdown timer.
         val state = when {
             n.category == Notification.CATEGORY_ALARM && n.fullScreenIntent != null -> alarms
+            // The system's recorder keeps a notification up for as long as it records.
+            ongoing && sbn.packageName == "com.android.systemui" && n.channelId == "screen_record" -> screenRecordings
             n.category == Notification.CATEGORY_NAVIGATION && ongoing -> navigation
             ongoing && extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN) && n.`when` > System.currentTimeMillis() -> timers
             else -> null
@@ -141,6 +164,8 @@ class GlypherNotificationListener : NotificationListenerService() {
             val sender = runCatching { Notification.MessagingStyle.Message.getMessagesFromBundleArray(extras.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java)) }.getOrNull()
                 ?.lastOrNull()?.senderPerson?.name?.toString()
                 ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { n.category == Notification.CATEGORY_MESSAGE }
+            latestKey = sbn.key
+            hub.setValues(mapOf("notif.person" to sender, "notif.app" to appLabel(sbn.packageName)))
             hub.emitNow { now ->
                 ContextEvent(
                     EventKey.NOTIFICATION, now, sourcePackage = sbn.packageName, dismissKey = sbn.key,

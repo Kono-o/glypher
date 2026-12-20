@@ -30,6 +30,7 @@ include(":core:model")
 include(":core:matrix")
 include(":core:render")
 include(":core:rules")
+include(":core:toys")
 include(":core:glyphtone")
 
 // Android modules.

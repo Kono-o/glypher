@@ -20,7 +20,7 @@ depends on.
 
 ```
               ┌──────────────────────────── :app (Compose UI, Application) ───────────────────────────┐
-              │  Home · Moments · Studio · Settings · Simulator · Diagnostics                          │
+              │  Home · Toys · Studio · Settings · Simulator · Diagnostics                          │
               └──────────────┬───────────────────────────────────────────────┬────────────────────────┘
                              │                                               │
                     ┌────────▼─────────┐                                     │
@@ -53,6 +53,7 @@ depends on.
 | `:core:model` | JVM | kotlinx.serialization | Scene/Layer/LayerSource, Rule/Trigger/Condition/Profile, `.glyph` file + `GlyphJson` |
 | `:core:render` | JVM | model, matrix | `Compositor`, layer renderers, `Templates` (variables), `BuiltInPresets` |
 | `:core:rules` | JVM | model | `RuleEngine` (pure), `ContextSnapshot`, `ContextEvent`, `Decision`, trace |
+| `:core:toys` | JVM | matrix | Toys, games and tools: `Toy` (step → draw → buzz), `ToyInput`, `ToyBox` (catalogue), `Smoother` and `Sticky` against jitter |
 | `:core:glyphtone` | JVM | matrix | `GlyphtoneCodec` (AUTHOR/tags), `Ogg` (CRC, pages, OpusTags rewrite, tag reading) |
 | `:data` | Android lib | model, render | Room DB (scenes, profiles as JSON), `LibraryRepository`, `SettingsRepository` (DataStore) |
 | `:glyph` | Android lib | matrix, SDK (compileOnly) | `MatrixDriver` + `NothingMatrixDriver` + `FakeMatrixDriver`, `ToyEvents`, toys-manager link |
@@ -74,7 +75,7 @@ hub and director; there are ~10 singletons. Revisit if the graph grows (ADR-wort
 GlypherRoot owns a saveable route stack. The four tabs share Home as their Back destination.
 Each route has its own saveable state for list position, search and filters. Editors open on
 separate routes so tab changes cannot bypass the unsaved changes dialog. Page keeps the header
-visible and moves pinned previews into the list on short displays. Library and moment lists
+visible and moves pinned previews into the list on short displays. Library and event lists
 compose visible rows lazily. The simulator and Home observe the same director and overrides.
 
 ## 3. Runtime components
@@ -86,6 +87,8 @@ compose visible rows lazily. The simulator and Home observe the same director an
 | `GlypherNotificationListener` | `NotificationListenerService` | while notification access granted | Notification events, dismissals, caller name, live progress, media sessions |
 | `MainActivity` | activity | while on screen | Also holds the engine, for the live preview only. No output unless the toy is bound |
 | `Director` | coroutine on a single-thread dispatcher | while engine runs | Evaluate → render → submit → schedule |
+| `ToyHost` | coroutine, 30 fps | while a toy is open | Registers only the sensors the toy asks for, filters them, steps the toy, plays its vibrations. Its frame replaces the director's |
+| `Updater` | process singleton in `:app` | process | GitHub release check, download, checksum, `PackageInstaller` session (Android enforces the signing key) |
 | `NothingMatrixDriver` | `HandlerThread` | ref-counted | All SDK calls, conflation, dedupe, reconnect |
 
 **Decision (2026-12-15): no foreground service.** Glypher runs only while it is the selected
@@ -133,10 +136,10 @@ keys, previous `EngineState`, monotonic `now`. Output: `Decision`, new `EngineSt
 3. **Base** = highest-priority active `TAKEOVER`; else the profile's idle scene; else off.
 4. **Overlays** = active `OVERLAY` rules with higher priority than the base, at most 2, drawn
    bottom-to-top with the highest priority on top.
-   A shown rule's look is, in order: the matching `LookVariant` (PERSON before APP), the current
+   A shown rule's glyph is, in order: the matching `LookVariant` (PERSON before APP), the current
    turn of its `Shuffle`, its `sceneId`. `LookPicker` deals from a shuffled deck, computed
-   from the rule id and the turn number (local time, or `EngineState.starts`), so a round never repeats a look and a new round never opens
-   with the last one. An event activation keeps the look it started with.
+   from the rule id and the turn number (local time, or `EngineState.starts`), so a round never repeats a glyph and a new round never opens
+   with the last one. An event activation keeps the glyph it started with.
 5. `since` for each display is preserved across evaluations (animation continuity); `lastEndedAt`
    is set when a rule stops showing (cooldown reference).
 6. Trace statuses: SHOWING, ACTIVE_HIDDEN (with the rule hiding it), INACTIVE, CONDITIONS_FALSE,
@@ -170,12 +173,12 @@ Properties: pure, deterministic, O(rules + events), fully unit-tested (`RuleEngi
 The rule engine stays derived-state (it says *what* should show); the presenter, called by the
 `Director` each tick, decides *how it gets there*:
 
-- Stages: `ENTER` (the rule's intro, played once) → `MAIN` (the look, looping) → `EXIT` (outro,
+- Stages: `ENTER` (the rule's intro, played once) → `MAIN` (the glyph, looping) → `EXIT` (outro,
   played once after the rule's context ended) → whatever is next. An "off" stage renders dark.
-- Every hand-over (different rule, different look for the same rule, end of an outro, from/to
+- Every hand-over (different rule, different glyph for the same rule, end of an outro, from/to
   dark) runs a `Transition` (`Transitions.mix`, a pure function of two frames and progress). The
   effect is, in order: `Profile.routes[destination][source]` (set in Flow, one direction
-  only), the outgoing rule's `exitTransition` if that moment is over, the incoming rule's transition, the setting (default Dissolve, 450 ms). `AUTO` means
+  only), the outgoing rule's `exitTransition` if that event is over, the incoming rule's transition, the setting (default Dissolve, 450 ms). `AUTO` means
   "next in line". `Status.fromKey` names the source while a hand-over runs.
 - An outro plays only if the outgoing rule is no longer active *and* the next target is lower
   priority; an incoming call never waits. A more important target interrupts an outro; the
@@ -225,7 +228,7 @@ an "experimental" toggle; gated on spike S7.
   The JSON columns hold the canonical `.glyph` model (`GlyphJson`), so storage and export never
   drift. Decoding is lenient (unknown keys ignored); corrupt rows are skipped.
 - **DataStore** `settings`: master switch, brightness, max fps, active profile, preview-only,
-  re-assert interval, onboarding state, clock format, and whose turn it is among shuffled looks.
+  re-assert interval, onboarding state, clock format, and whose turn it is among shuffled glyphs.
 - Built-ins (`builtin.*` ids) are seeded with `INSERT OR IGNORE` and are read-only; edits go to a
   duplicate.
 - Migrations: Room auto-migrations for columns; model evolution through optional JSON fields and
@@ -293,10 +296,12 @@ audio ──MediaExtractor/MediaCodec decode──▶ PCM ──MediaCodec Opus 
 
 ## 15. Privacy and security
 
-- No `INTERNET` permission in v1.
+- `INTERNET` is used by `Updater` alone: one request to the GitHub releases API a day (or on demand) and the
+  APK download. No identifiers are sent. An APK signed with another key is refused.
+- The microphone is open only while the sound meter is on screen; samples become one loudness number.
 - Notification listener stores package + key for events; caller name, media title/artist and
   progress live only in memory while relevant. A notification's sender name is
-  matched against "people" looks in memory and dropped; only names the user typed in are stored. Nothing is logged.
+  matched against "people" glyphs in memory and dropped; only names the user typed in are stored. Nothing is logged.
 - Integration API (P1): exported receiver protected by a custom permission; first use by an app
   requires user approval; commands are rate-limited.
 - Imported `.glyph` files are data only; the script layer (P2) runs in a QuickJS sandbox with CPU
@@ -312,7 +317,7 @@ audio ──MediaExtractor/MediaCodec decode──▶ PCM ──MediaCodec Opus 
 | `:app` | Compose UI tests for editor interactions (M3) |
 | Device | Diagnostics screen runs DEVICE_SPIKES S1–S8 and exports results |
 
-CI (`.github/workflows/android.yml`): fetch SDK → `./gradlew check assembleDebug` → upload APK.
+CI (`.github/workflows/android.yml`): fetch SDK → unit tests, lint, debug build. Releases are built and signed locally by `scripts/release.sh`; the key is never in CI.
 
 ## 17. Coding conventions
 

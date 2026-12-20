@@ -17,6 +17,8 @@ data class RenderContext(
     val zone: ZoneId = ZoneId.systemDefault(),
     /** 24-hour clocks; off turns every `H` in a time pattern into its 12-hour `h`. */
     val hour24: Boolean = true,
+    /** Values the phone only looks up when a glyph on screen asks for them, such as network speed. */
+    val lookup: (String) -> String? = { null },
 ) {
     val dateTime: ZonedDateTime get() = Instant.ofEpochMilli(wallClockMs).atZone(zone)
 }
@@ -38,15 +40,57 @@ object Templates {
                 val arg = m.groups[2]?.value
                 when {
                     name == "time" -> formatTime(ctx, arg ?: "HH:mm")
-                    arg != null -> ctx.values[name] ?: arg // {name:fallback}
-                    else -> ctx.values[name].orEmpty()
+                    name == "until" -> untilTime(ctx, arg.orEmpty())
+                    else -> value(name, ctx) ?: arg.orEmpty() // {name:fallback}
                 }
             }
         }
     }
 
-    /** True if the template output depends on the wall clock (so it changes every minute or second). */
-    fun usesTime(template: String): Boolean = template.contains("{time")
+    private fun value(name: String, ctx: RenderContext): String? = ctx.values[name] ?: calendar(name, ctx) ?: ctx.lookup(name)
+
+    /** Values that follow from the date and time alone. */
+    private fun calendar(name: String, ctx: RenderContext): String? {
+        if (!name.startsWith("day.") && !name.startsWith("year.") && !name.startsWith("moon.") && name != "greeting" && name != "week") return null
+        val now = ctx.dateTime
+        return when (name) {
+            "day.percent" -> (now.toLocalTime().toSecondOfDay() * 100 / 86_400).toString()
+            "day.left" -> (24 - now.hour - 1).toString()
+            "day.number" -> now.dayOfYear.toString()
+            "year.percent" -> (now.dayOfYear * 100 / now.toLocalDate().lengthOfYear()).toString()
+            "year.left" -> (now.toLocalDate().lengthOfYear() - now.dayOfYear).toString()
+            "week" -> now.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR).toString()
+            "moon.percent" -> (moonPhase(ctx.wallClockMs) * 100).toInt().toString()
+            "moon.name" -> MOONS[(moonPhase(ctx.wallClockMs) * 8 + 0.5).toInt() % 8]
+            "greeting" -> when (now.hour) { in 5..11 -> "Morning"; in 12..16 -> "Afternoon"; in 17..21 -> "Evening"; else -> "Night" }
+            else -> null
+        }
+    }
+
+    /** `{until:17:30}` counts down to a time of day, `{until:2027-01-01}` counts the days to a date. */
+    private fun untilTime(ctx: RenderContext, target: String): String = try {
+        val now = ctx.dateTime
+        if ('-' in target) java.time.temporal.ChronoUnit.DAYS.between(now.toLocalDate(), java.time.LocalDate.parse(target)).toString()
+        else {
+            val left = Math.floorMod(java.time.LocalTime.parse(target).toSecondOfDay() - now.toLocalTime().toSecondOfDay(), 86_400)
+            if (left >= 3600) "%d:%02d".format(left / 3600, left / 60 % 60) else "%d:%02d".format(left / 60, left % 60)
+        }
+    } catch (e: java.time.DateTimeException) {
+        ""
+    }
+
+    private val MOONS = listOf("New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent")
+
+    /** 0 = new moon, 0.5 = full, from the mean length of a lunar month. */
+    fun moonPhase(wallClockMs: Long): Double = Math.floorMod(wallClockMs - NEW_MOON_MS, MONTH_MS) / MONTH_MS.toDouble()
+
+    private const val NEW_MOON_MS = 947_182_440_000L // 6 January 2000, 18:14 UTC
+    private const val MONTH_MS = 2_551_442_877L
+
+    /** True if the output can change by itself from one second to the next. */
+    fun isLive(template: String): Boolean = LIVE.any { template.contains(it) }
+
+    private val LIVE = listOf("{time", "{until", "{day.", "{net.", "{ram.", "{battery.watts", "{battery.time", "{uptime", "{volume", "{screen.", "{alarm.in")
 
     private fun formatTime(ctx: RenderContext, pattern: String): String =
         try {

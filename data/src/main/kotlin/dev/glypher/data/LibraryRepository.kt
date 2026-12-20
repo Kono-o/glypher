@@ -56,6 +56,13 @@ class LibraryRepository(
             }
             rules.add(anchor?.plus(1) ?: 0, rule)
         }
+        // Photos, videos and code scanning happen while the camera is open, so the camera itself has
+        // to rank below them. Earlier versions put it near the top.
+        if ("builtin.rule.photo" !in offered) {
+            val camera = rules.firstOrNull { it.id == "builtin.rule.camera" }
+            val below = rules.indexOfLast { it.id in setOf("builtin.rule.photo", "builtin.rule.video", "builtin.rule.qr", "builtin.rule.video.saved", "builtin.rule.video.started") }
+            if (camera != null && rules.indexOf(camera) < below) { rules.remove(camera); rules.add(below, camera) }
+        }
         if (rules != profile.rules) db.profiles().upsert(toEntity(profile.copy(rules = rules), entity.position, builtIn = true, now))
         return offered + presetIds
     }

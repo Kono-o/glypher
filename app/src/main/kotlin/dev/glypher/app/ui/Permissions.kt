@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import dev.glypher.engine.context.Foreground
 import dev.glypher.engine.service.GlypherNotificationListener
 
 /** Snapshot of everything the Setup checklist needs. Re-read on every resume. */
@@ -19,6 +20,7 @@ data class PermissionState(
     val notificationAccess: Boolean,
     val phoneState: Boolean,
     val nearbyDevices: Boolean,
+    val usageAccess: Boolean,
 )
 
 object Permissions {
@@ -26,6 +28,7 @@ object Permissions {
         notificationAccess = notificationAccessGranted(context),
         phoneState = granted(context, Manifest.permission.READ_PHONE_STATE),
         nearbyDevices = NEARBY.all { granted(context, it) },
+        usageAccess = Foreground.allowed(context),
     )
 
     /** Bluetooth scanning and connection events (Android's "Nearby devices"). */
@@ -52,6 +55,10 @@ object Permissions {
         val direct = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
             .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString())
         if (!tryStart(context, direct)) tryStart(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    fun openUsageAccess(context: Context) {
+        if (!tryStart(context, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", context.packageName, null)))) tryStart(context, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
     }
 
     /**

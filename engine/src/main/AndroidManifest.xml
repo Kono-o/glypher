@@ -1,14 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Optional, requested at runtime only when a call rule is enabled. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <!-- Optional "Nearby devices": Bluetooth scanning/pairing/connection moments. Never used for location. -->
+    <!-- Optional "Nearby devices": Bluetooth scanning/pairing/connection events. Never used for location. -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- Wi-Fi joining/joined/failed moments (install-time, no prompt). -->
+    <!-- Wi-Fi joining/joined/failed events (install-time, no prompt). -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Toys: vibration, and the microphone for the sound meter and candle. The microphone is asked for
+         when one of those is opened, only measured for loudness, and never recorded. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Optional: lets Glypher see that the app using the camera is a code scanner. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application>
         <!-- Always-on Glyph Toy. Phone (4a) Pro supports AOD toys only (aod_support must be 1).

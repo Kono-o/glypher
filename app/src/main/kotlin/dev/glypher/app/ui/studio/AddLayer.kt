@@ -42,7 +42,7 @@ import dev.glypher.core.model.WidgetSource
 import dev.glypher.core.render.RenderContext
 import dev.glypher.core.render.StampIcons
 
-private val SHELVES = listOf("Draw & icons", "Motion", "Clocks", "Text", "Gauges", "From a look")
+private val SHELVES = listOf("Draw & icons", "Motion", "Clocks", "Text", "Gauges", "From a glyph")
 
 private fun live(name: String, source: LayerSource) = Layer(name, name, source, freeRun = true)
 private fun picture(name: String, frame: Frame) = Layer(name, name, FramesSource(listOf(FrameData(frame.toBase64(), 400))))
@@ -63,12 +63,21 @@ private val TEXTS = listOf(
     live("Scrolling text", TextSource("HELLO", mode = TextMode.MARQUEE, speed = 10f)), live("Smooth ticker", TextSource("{time:HH:mm}", font = "5x7", y = 3, mode = TextMode.MARQUEE, speed = 12f, smooth = true, holdMs = 1500)),
     live("Word", TextSource("HI", mode = TextMode.STATIC, font = "5x7", y = 3)), live("Caller", TextSource("{call.name:CALL}", mode = TextMode.MARQUEE, speed = 12f)), live("Song", TextSource("{media.title:MUSIC}", mode = TextMode.MARQUEE, speed = 10f)),
     live("Day", TextSource("{time:EEE}", mode = TextMode.STATIC)), live("Date", TextSource("{time:EEE d MMM}", mode = TextMode.MARQUEE, smooth = true)),
+    live("Serif word", TextSource("Hi", mode = TextMode.STATIC, font = "serif", y = 3)), live("Serif ticker", TextSource("{time:EEEE}, {time:HH:mm}", font = "serif", y = 3, mode = TextMode.MARQUEE, smooth = true)),
+    live("Giant hour", TextSource("{time:H}", mode = TextMode.STATIC, font = "tall", y = 1)), live("Riding a wave", TextSource("WAVE", font = "5x7", y = 3, mode = TextMode.MARQUEE, wave = 1.5f)),
+    live("On a band", TextSource("{time:HH:mm}", mode = TextMode.MARQUEE, style = dev.glypher.core.model.TextStyle.BOXED)), live("Credits", TextSource("GLYPHER", mode = TextMode.MARQUEE, flow = dev.glypher.core.model.TextFlow.UP)),
+    live("From", TextSource("{notif.person:Someone}", font = "serif", y = 3, mode = TextMode.MARQUEE, smooth = true)), live("Greeting", TextSource("{greeting}", mode = TextMode.MARQUEE, smooth = true)),
+    live("Net speed", TextSource("{net.down:0}", mode = TextMode.STATIC)), live("Temperature", TextSource("{battery.temp}°", mode = TextMode.STATIC)), live("Next alarm", TextSource("{alarm.next:--}", mode = TextMode.MARQUEE)),
 )
 private const val LEVEL = "{battery.level}"
 private val GAUGES = listOf(
     live("Ring", WidgetSource(WidgetKind.PROGRESS_RING, mapOf("value" to LEVEL, "sweep" to "true"))), live("Liquid", WidgetSource(WidgetKind.LEVEL_FILL, mapOf("value" to LEVEL, "wave" to "true"))),
     live("Big number", WidgetSource(WidgetKind.BIG_VALUE, mapOf("value" to LEVEL))), live("Small number", WidgetSource(WidgetKind.BIG_VALUE, mapOf("value" to LEVEL, "font" to "3x5"))),
     live("Bar", WidgetSource(WidgetKind.BAR, mapOf("value" to LEVEL))), live("Dots", WidgetSource(WidgetKind.DOT_FILL, mapOf("value" to LEVEL))),
+    live("Needle", WidgetSource(WidgetKind.NEEDLE, mapOf("value" to LEVEL, "number" to "true"))), live("Battery", WidgetSource(WidgetKind.BATTERY, mapOf("value" to LEVEL))), live("Steps", WidgetSource(WidgetKind.STEPS, mapOf("value" to LEVEL))),
+    live("Hourglass", WidgetSource(WidgetKind.HOURGLASS, mapOf("value" to "{progress.percent:50}"))), live("Cup", WidgetSource(WidgetKind.CUP, mapOf("value" to "{progress.percent:70}"))), live("Tonight's moon", WidgetSource(WidgetKind.MOON)),
+    live("Segments", WidgetSource(WidgetKind.PROGRESS_RING, mapOf("value" to LEVEL, "segments" to "8", "thick" to "2"))), live("Spiral fill", WidgetSource(WidgetKind.DOT_FILL, mapOf("value" to LEVEL, "order" to "spiral"))),
+    live("Year ring", WidgetSource(WidgetKind.PROGRESS_RING, mapOf("value" to "{year.percent}"))), live("Memory", WidgetSource(WidgetKind.NEEDLE, mapOf("value" to "{ram.percent}"))),
 )
 
 /** Everything that can become a layer, each playing live. */
@@ -94,7 +103,7 @@ internal fun AddLayerDialog(ctx: RenderContext, onClose: () -> Unit, onAdd: (Lis
             Choices(SHELVES, shelf) { shelf = it }
         }
     }) {
-        if (shelf == 5) item("hint") { Text("Adds every layer of that look on top of yours.", Modifier.padding(horizontal = 24.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted) }
+        if (shelf == 5) item("hint") { Text("Adds every layer of that glyph on top of yours.", Modifier.padding(horizontal = 24.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted) }
         items(tiles.chunked(3)) { row ->
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (name, layers) ->

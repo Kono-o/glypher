@@ -1,8 +1,8 @@
 package dev.glypher.app.ui.flow
 
-import dev.glypher.app.ui.CustomMoment
+import dev.glypher.app.ui.CustomEvent
 import dev.glypher.app.ui.GlyphContext
-import dev.glypher.app.ui.Moment
+import dev.glypher.app.ui.GlyphEvent
 import dev.glypher.app.ui.TriggerCatalog
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.Shuffle
@@ -18,7 +18,7 @@ class StoriesTest {
     private val profile = BuiltInPresets.defaultProfile
 
     @Test
-    fun `stories only mention real moments, once each, and every moment is somewhere`() {
+    fun `stories only mention real events, once each, and every event is somewhere`() {
         val ids = profile.rules.map { it.id } + Profile.IDLE_KEY
         Stories.ALL.forEach { s ->
             assertEquals(s.title, s.stops.size, s.stops.map { it.key }.toSet().size)
@@ -43,24 +43,24 @@ class StoriesTest {
     }
 
     @Test
-    fun `every built-in moment has its rule and every trigger its look and icon`() {
+    fun `every built-in event has its rule and every trigger its glyph and icon`() {
         GlyphContext.entries.filter { it.ruleId != null }.forEach { assertNotNull(it.name, profile.rules.firstOrNull { r -> r.id == it.ruleId && r.trigger == it.trigger }) }
-        val looks = BuiltInPresets.scenes.map { it.id }.toSet()
+        val glyphs = BuiltInPresets.scenes.map { it.id }.toSet()
         TriggerCatalog.kinds.forEach { k ->
-            assertTrue("${k.title}: ${k.look}", k.look in looks)
+            assertTrue("${k.title}: ${k.glyph}", k.glyph in glyphs)
             assertTrue("${k.title}: ${k.icon}", StampIcons.icons.any { it.name == k.icon })
         }
     }
 
     @Test
-    fun `a new rule becomes a moment of its own and can shuffle looks`() {
-        val rule = CustomMoment.create(TriggerCatalog.kinds.first())
+    fun `a new rule becomes a event of its own and can shuffle glyphs`() {
+        val rule = CustomEvent.create(TriggerCatalog.kinds.first())
         val p = profile.copy(rules = listOf(rule) + profile.rules)
-        val moment = Moment.of(p, rule)!!
-        assertTrue(moment.custom)
-        val shuffled = moment.setShuffle(p, Shuffle(listOf("x", "y")))
-        assertEquals("x", moment.sceneId(shuffled))
-        assertEquals(listOf("x", "y"), moment.shuffle(shuffled)?.sceneIds)
+        val event = GlyphEvent.of(p, rule)!!
+        assertTrue(event.custom)
+        val shuffled = event.setShuffle(p, Shuffle(listOf("x", "y")))
+        assertEquals("x", event.sceneId(shuffled))
+        assertEquals(listOf("x", "y"), event.shuffle(shuffled)?.sceneIds)
         assertEquals(p.rules.drop(1), shuffled.rules.drop(1))
     }
 }

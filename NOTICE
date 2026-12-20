@@ -1,5 +1,5 @@
 Glypher
-Copyright (c) 2026 the Glypher authors
+Copyright (c) 2026 Arya (Kono-o). MIT License, see LICENSE.
 
 Third-party components
 ----------------------
@@ -10,6 +10,12 @@ Nothing Glyph Matrix SDK (com.nothing.ketchum, glyph-matrix-sdk-2.0.aar)
   Commercial use requires prior written permission from Nothing.
 
 AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines, kotlinx.serialization: Apache License 2.0.
+
+Matrix fonts: the proportional and serif pixel fonts were rasterised from DejaVu (Bitstream Vera
+  licence, public domain changes) and Liberation (SIL Open Font License 1.1), then adjusted by hand.
+
+Octicons (the GitHub mark in About): MIT License, Copyright (c) GitHub, Inc. The mark itself is a
+  trademark of GitHub, Inc.
 
 No source code was copied from other Glyph projects. Format and platform facts are credited in
 docs/RESEARCH.md. "Nothing" and "Glyph" are trademarks of Nothing Technology Limited; Glypher is

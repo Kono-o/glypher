@@ -13,7 +13,9 @@ import dev.glypher.engine.context.CallSource
 import dev.glypher.engine.context.CameraSource
 import dev.glypher.engine.context.ContextSource
 import dev.glypher.engine.context.DeviceStateSource
+import dev.glypher.engine.context.GallerySource
 import dev.glypher.engine.context.MotionSource
+import dev.glypher.engine.context.SystemModesSource
 import dev.glypher.engine.context.ScreenAndTimeSource
 import dev.glypher.engine.context.needsMotion
 import dev.glypher.glyph.MatrixDriver
@@ -53,7 +55,19 @@ class GlypherRuntime private constructor(context: Context) {
     /** Real driver on a Phone (4a) Pro, preview driver elsewhere. */
     val driver: MatrixDriver = MatrixDrivers.create(appContext)
 
-    val director = Director(
+    /** Battery temperature, network speed and the like, read only when asked for. */
+    val liveValues = LiveValues(appContext)
+
+    @Volatile private var brightness = 0.8f
+
+    /** Toys, games and tools. They run while open in the app, whichever AOD toy is selected. */
+    val toys: ToyHost = ToyHost(
+        appContext, scope, Dispatchers.Default, driver, { brightness },
+        onFinished = { toy, score -> scope.launch { settings.recordScore(toy.id, score, toy.lowerIsBetter) } },
+        onReleased = { director.reassert() },
+    )
+
+    val director: Director = Director(
         scope = scope,
         dispatcher = engineDispatcher,
         hub = hub,
@@ -62,6 +76,8 @@ class GlypherRuntime private constructor(context: Context) {
         profiles = library.profiles,
         scenes = library.scenes,
         toyActive = _toyBound,
+        toyOpen = toys.playing,
+        lookup = liveValues,
         monotonicClock = SystemClock::elapsedRealtime,
         wallClock = System::currentTimeMillis,
         systemHour24 = { android.text.format.DateFormat.is24HourFormat(appContext) },
@@ -80,6 +96,8 @@ class GlypherRuntime private constructor(context: Context) {
         BluetoothSource(),
         WifiSource(),
         AudioAndModesSource(),
+        SystemModesSource(),
+        GallerySource(),
         motion,
     )
 
@@ -97,6 +115,7 @@ class GlypherRuntime private constructor(context: Context) {
     }
 
     init {
+        scope.launch { settings.settings.collect { brightness = it.brightness; toys.haptics = it.toyHaptics } }
         // The motion sensor is only listened to while a rule that is switched on needs it.
         scope.launch {
             combine(library.profiles, settings.settings) { profiles, s -> (profiles.firstOrNull { it.id == s.activeProfileId } ?: profiles.firstOrNull())?.rules.orEmpty() }

@@ -9,6 +9,7 @@ android {
 dependencies {
     api(projects.core.render)
     api(projects.core.rules)
+    api(projects.core.toys)
     api(projects.data)
     api(projects.glyph)
     implementation(libs.androidx.core.ktx)

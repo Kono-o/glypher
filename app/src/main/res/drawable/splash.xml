@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same G, switched on LED by LED from the red one outwards. Half a second in all. Made by scripts/make-icon.py. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <group android:name="led10" android:pivotX="46.00" android:pivotY="38.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M43.92,34.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led20" android:pivotX="54.00" android:pivotY="38.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M51.92,34.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led30" android:pivotX="62.00" android:pivotY="38.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M59.92,34.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led01" android:pivotX="38.00" android:pivotY="46.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M35.92,42.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led11" android:pivotX="46.00" android:pivotY="46.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FF242424" android:pathData="M43.92,42.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led21" android:pivotX="54.00" android:pivotY="46.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FF242424" android:pathData="M51.92,42.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led31" android:pivotX="62.00" android:pivotY="46.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FF242424" android:pathData="M59.92,42.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led02" android:pivotX="38.00" android:pivotY="54.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M35.92,50.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led12" android:pivotX="46.00" android:pivotY="54.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FF242424" android:pathData="M43.92,50.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led22" android:pivotX="54.00" android:pivotY="54.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFF63535" android:pathData="M51.92,50.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led32" android:pivotX="62.00" android:pivotY="54.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M59.92,50.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led42" android:pivotX="70.00" android:pivotY="54.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M67.92,50.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led03" android:pivotX="38.00" android:pivotY="62.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M35.92,58.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led13" android:pivotX="46.00" android:pivotY="62.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FF242424" android:pathData="M43.92,58.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led23" android:pivotX="54.00" android:pivotY="62.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FF242424" android:pathData="M51.92,58.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led33" android:pivotX="62.00" android:pivotY="62.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FF242424" android:pathData="M59.92,58.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led43" android:pivotX="70.00" android:pivotY="62.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M67.92,58.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led14" android:pivotX="46.00" android:pivotY="70.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M43.92,66.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led24" android:pivotX="54.00" android:pivotY="70.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M51.92,66.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+            <group android:name="led34" android:pivotX="62.00" android:pivotY="70.00" android:scaleX="0" android:scaleY="0">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M59.92,66.32h4.16a1.60,1.60 0,0 1 1.60,1.60v4.16a1.60,1.60 0,0 1 -1.60,1.60h-4.16a1.60,1.60 0,0 1 -1.60,-1.60v-4.16a1.60,1.60 0,0 1 1.60,-1.60z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="led10">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led20">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="240"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="240"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led30">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led01">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led11">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="190"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="190"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led21">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="155"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="155"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led31">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="190"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="190"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led02">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="240"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="240"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led12">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="155"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="155"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led22">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="0"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="0"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led32">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="155"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="155"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led42">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="240"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="240"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led03">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led13">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="190"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="190"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led23">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="155"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="155"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led33">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="190"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="190"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led43">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led14">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led24">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="240"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="240"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="led34">
+        <aapt:attr name="android:animation">
+            <set>
+                    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+                    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:startOffset="260"
+                        android:duration="210" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

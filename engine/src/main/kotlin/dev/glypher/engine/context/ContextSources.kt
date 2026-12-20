@@ -127,7 +127,9 @@ class ScreenAndTimeSource : ContextSource {
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 if (intent.action == Intent.ACTION_USER_PRESENT) hub.emitNow { ContextEvent(EventKey.UNLOCKED, it) }
+                val before = hub.snapshot.value.isActive(ContextKey.LOCKED)
                 refresh()
+                if (!before && hub.snapshot.value.isActive(ContextKey.LOCKED)) hub.emitNow { ContextEvent(EventKey.LOCKED, it) }
             }
         }
         receiver = r
@@ -164,15 +166,25 @@ class CameraSource : ContextSource {
         val inUse = HashSet<String>()
         val torchOn = HashSet<String>()
         availability = object : CameraManager.AvailabilityCallback() {
-            override fun onCameraAvailable(cameraId: String) { inUse -= cameraId; hub.setActive(ContextKey.CAMERA_IN_USE, inUse.isNotEmpty()) }
-            override fun onCameraUnavailable(cameraId: String) { inUse += cameraId; hub.setActive(ContextKey.CAMERA_IN_USE, true) }
+            override fun onCameraAvailable(cameraId: String) { inUse -= cameraId; refresh(context, hub, inUse.isNotEmpty()) }
+            override fun onCameraUnavailable(cameraId: String) { inUse += cameraId; refresh(context, hub, true) }
         }.also { cm.registerAvailabilityCallback(it, handler) }
         torch = object : CameraManager.TorchCallback() {
             override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
                 if (enabled) torchOn += cameraId else torchOn -= cameraId
-                hub.setActive(ContextKey.TORCH_ON, torchOn.isNotEmpty())
+                val on = torchOn.isNotEmpty()
+                // The first callbacks only report how things already are.
+                if (on != hub.real(ContextKey.TORCH_ON)) hub.emitNow { ContextEvent(if (on) EventKey.TORCH_ON else EventKey.TORCH_OFF, it) }
+                hub.setActive(ContextKey.TORCH_ON, on)
             }
         }.also { cm.registerTorchCallback(it, handler) }
+    }
+
+    private fun refresh(context: Context, hub: ContextHub, open: Boolean) {
+        hub.setActive(ContextKey.CAMERA_IN_USE, open)
+        if (!open) return hub.setActive(ContextKey.QR_SCANNING, false)
+        // The scanner's screen may open just after the camera does, so look twice.
+        for (wait in longArrayOf(0, 700)) handler.postDelayed({ if (hub.real(ContextKey.CAMERA_IN_USE)) hub.setActive(ContextKey.QR_SCANNING, Foreground.isScanner(context)) }, wait)
     }
 
     override fun stop(context: Context) {

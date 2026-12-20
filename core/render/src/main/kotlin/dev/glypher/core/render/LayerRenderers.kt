@@ -9,8 +9,10 @@ import dev.glypher.core.model.GeneratorKind
 import dev.glypher.core.model.GeneratorSource
 import dev.glypher.core.model.LoopMode
 import dev.glypher.core.model.TextAlign
+import dev.glypher.core.model.TextFlow
 import dev.glypher.core.model.TextMode
 import dev.glypher.core.model.TextSource
+import dev.glypher.core.model.TextStyle
 import dev.glypher.core.model.WidgetKind
 import dev.glypher.core.model.WidgetSource
 import kotlin.math.PI
@@ -68,43 +70,75 @@ class FramesRenderer {
 
 class TextRenderer {
     fun render(source: TextSource, t: Long, ctx: RenderContext, out: MutableFrame) {
-        val font = PixelFont.byId(source.font)
-        val text = Templates.resolve(source.template, ctx)
+        val text = Templates.resolve(source.template, ctx).take(MAX_TEXT)
         if (text.isEmpty()) return
-        val width = font.measure(text)
-        val marquee = source.mode == TextMode.MARQUEE || (source.mode == TextMode.AUTO && width > MatrixSpec.SIZE)
+        val run = Line(PixelFont.byId(source.font), text, source, t)
         val value = source.brightness.coerceIn(0, 255)
-        if (!marquee) {
-            val x = when (source.align) {
+        val ink = if (source.style == TextStyle.PLAIN) out else MutableFrame()
+        if (!marquee(source, run.width)) {
+            run.draw(ink, when (source.align) {
                 TextAlign.START -> 0
-                TextAlign.CENTER -> (MatrixSpec.SIZE - width) / 2
-                TextAlign.END -> MatrixSpec.SIZE - width
+                TextAlign.CENTER -> (MatrixSpec.SIZE - run.width) / 2
+                TextAlign.END -> MatrixSpec.SIZE - run.width
+            }, source.y, value)
+        } else {
+            val upright = source.flow == TextFlow.UP || source.flow == TextFlow.DOWN
+            val period = (if (upright) run.font.height + 2 else run.width) + source.gap.coerceAtLeast(1)
+            val forward = scrolled(source, t, period)
+            val pos = if (source.flow == TextFlow.RIGHT || source.flow == TextFlow.DOWN) period - forward else forward
+            val shift = floor(pos).toInt()
+            val part = pos - shift
+            fun at(target: MutableFrame, shift: Int) {
+                for (k in -1..1) {
+                    val along = MatrixSpec.SIZE - shift + k * period
+                    if (upright) run.draw(target, (MatrixSpec.SIZE - run.width) / 2, along, value) else run.draw(target, along, source.y, value)
+                }
             }
-            font.draw(out, text, x, source.y, value)
-            return
+            if (!source.smooth || part < 0.04) at(ink, shift)
+            else {
+                // Between two LEDs: share the light between both positions.
+                val near = MutableFrame().also { at(it, shift) }
+                val far = MutableFrame().also { at(it, shift + 1) }
+                for (y in 0 until MatrixSpec.SIZE) for (x in 0 until MatrixSpec.SIZE) {
+                    val v = near[x, y] * (1 - part) + far[x, y] * part
+                    if (v > 0) ink[x, y] = v.roundToInt()
+                }
+            }
         }
-        val period = width + source.gap.coerceAtLeast(1)
-        val pos = scrolled(source, t, period)
-        val shift = floor(pos).toInt()
-        val part = pos - shift
-        if (!source.smooth || part < 0.04) {
-            at(out, font, text, MatrixSpec.SIZE - shift, period, source.y, value)
-            return
-        }
-        // Between two LEDs: share the light between both positions.
-        val near = MutableFrame()
-        val far = MutableFrame()
-        at(near, font, text, MatrixSpec.SIZE - shift, period, source.y, value)
-        at(far, font, text, MatrixSpec.SIZE - shift - 1, period, source.y, value)
-        for (y in 0 until MatrixSpec.SIZE) for (x in 0 until MatrixSpec.SIZE) {
-            val v = near[x, y] * (1 - part) + far[x, y] * part
-            if (v > 0) out[x, y] = v.roundToInt()
+        if (ink !== out) dress(source, run, ink, value, out)
+    }
+
+    /** One line of text with its spacing and wave. */
+    private class Line(val font: PixelFont, val text: String, private val source: TextSource, private val t: Long) {
+        val spacing = source.spacing?.coerceIn(-1, 6) ?: font.letterSpacing
+        val width = font.measure(text, spacing)
+        private val wave = source.wave.let { if (it.isNaN()) 0f else it.coerceIn(0f, 4f) }
+
+        fun draw(out: MutableFrame, x: Int, y: Int, value: Int) {
+            if (wave == 0f) { font.draw(out, text, x, y, value, spacing); return }
+            var cx = x
+            text.forEachIndexed { i, c ->
+                font.draw(out, c.toString(), cx, y + (wave * sin(t / 260.0 - i * 0.9)).roundToInt(), value)
+                cx += font.width(c) + spacing
+            }
         }
     }
 
-    private fun at(out: MutableFrame, font: PixelFont, text: String, x0: Int, period: Int, y: Int, v: Int) {
-        for (k in -1..1) font.draw(out, text, x0 + k * period, y, v)
+    private fun dress(source: TextSource, run: Line, ink: MutableFrame, value: Int, out: MutableFrame) {
+        val size = MatrixSpec.SIZE
+        for (y in 0 until size) for (x in 0 until size) when (source.style) {
+            TextStyle.PLAIN -> out[x, y] = ink[x, y]
+            TextStyle.BOXED -> if (y in source.y - 1..source.y + run.font.height) out[x, y] = (value - ink[x, y]).coerceAtLeast(0)
+            TextStyle.OUTLINE -> {
+                val near = (-1..1).maxOf { dy -> (-1..1).maxOf { dx -> ink[x + dx, y + dy] } }
+                out[x, y] = (near - ink[x, y]).coerceAtLeast(0)
+            }
+            TextStyle.SHADOW -> out[x, y] = maxOf(ink[x, y], ink[x - 1, y - 1] / 4)
+            TextStyle.FADED -> out[x, y] = (ink[x, y] * (1 - abs(x - 6) / 7.5)).toInt()
+        }
     }
+
+    private fun marquee(source: TextSource, width: Int) = source.mode == TextMode.MARQUEE || (source.mode == TextMode.AUTO && width > MatrixSpec.SIZE)
 
     /** Pixels scrolled into the current round, including the pause at the left edge. */
     private fun scrolled(source: TextSource, t: Long, period: Int): Double {
@@ -124,23 +158,37 @@ class TextRenderer {
 
     fun nextChangeAt(source: TextSource, t: Long, ctx: RenderContext): Long? {
         val font = PixelFont.byId(source.font)
-        val width = font.measure(Templates.resolve(source.template, ctx))
-        val marquee = source.mode == TextMode.MARQUEE || (source.mode == TextMode.AUTO && width > MatrixSpec.SIZE)
+        val marquee = marquee(source, font.measure(Templates.resolve(source.template, ctx).take(MAX_TEXT), source.spacing?.coerceIn(-1, 6) ?: font.letterSpacing))
         val step = (1000.0 / source.speed.let { if (it.isNaN()) 10f else it }.coerceAtLeast(0.1f)).toLong().coerceAtLeast(1)
         val scroll = when {
+            source.wave > 0f -> t + 2 * WidgetRenderer.FRAME_MS
             !marquee -> null
             source.smooth || source.holdMs > 0 -> t + WidgetRenderer.FRAME_MS
             else -> (Math.floorDiv(t, step) + 1) * step
         }
-        val clock = if (Templates.usesTime(source.template)) t + msToNextSecond(ctx.wallClockMs) else null
+        val clock = if (Templates.isLive(source.template)) t + msToNextSecond(ctx.wallClockMs) else null
         return listOfNotNull(scroll, clock).minOrNull()
     }
+
+    private companion object { const val MAX_TEXT = 400 }
 }
 
 class WidgetRenderer {
     fun render(source: WidgetSource, t: Long, ctx: RenderContext, out: MutableFrame) {
+        draw(source, t, ctx, out)
+        val bright = source.params["bright"]?.toDoubleOrNull()?.takeIf { it in 0.0..1.0 } ?: return
+        for (i in MatrixSpec.ledIndices) out[i % MatrixSpec.SIZE, i / MatrixSpec.SIZE] = (out[i % MatrixSpec.SIZE, i / MatrixSpec.SIZE] * bright).toInt()
+    }
+
+    private fun draw(source: WidgetSource, t: Long, ctx: RenderContext, out: MutableFrame) {
         val p = source.params
         when (source.kind) {
+            WidgetKind.NEEDLE -> Gauges.needle(p, percent(p, ctx), p["value"].orEmpty().let { Templates.resolve(it, ctx).trim() }, out)
+            WidgetKind.HOURGLASS -> Gauges.hourglass(percent(p, ctx), t, out)
+            WidgetKind.CUP -> Gauges.cup(percent(p, ctx), p["steam"] != "false", t, out)
+            WidgetKind.BATTERY -> Gauges.battery(percent(p, ctx), p["upright"] == "true", out)
+            WidgetKind.STEPS -> Gauges.steps(percent(p, ctx), p["bars"]?.toIntOrNull() ?: 4, out)
+            WidgetKind.MOON -> Gauges.moon(p["value"]?.takeIf { it.isNotBlank() }?.let { percent(p, ctx) / 100.0 } ?: Templates.moonPhase(ctx.wallClockMs), out)
             WidgetKind.CLOCK_STACKED -> stackedClock(p, ctx, out)
             WidgetKind.CLOCK_ANALOG -> analogClock(p, ctx, out)
             WidgetKind.CLOCK_HOUR_RING -> hourRingClock(p, ctx, out)
@@ -199,10 +247,10 @@ class WidgetRenderer {
             WidgetKind.ROLLING -> {
                 val spin = spinEvery(p)
                 val template = p["value"].orEmpty()
-                val busy = Templates.usesTime(template) && Math.floorMod(wall, 1000L) < ROLL_MS
+                val busy = Templates.isLive(template) && Math.floorMod(wall, 1000L) < ROLL_MS
                 when {
                     busy || (spin != null && Math.floorMod(wall, spin) < SPIN_MS) -> t + FRAME_MS
-                    Templates.usesTime(template) || spin != null -> t + msToNextSecond(wall)
+                    Templates.isLive(template) || spin != null -> t + msToNextSecond(wall)
                     else -> null
                 }
             }
@@ -214,10 +262,14 @@ class WidgetRenderer {
                 else -> null
             }
             WidgetKind.LEVEL_FILL -> if (p["wave"] == "true") t + 2 * FRAME_MS else null
-            WidgetKind.DOT_FILL -> t + 2 * FRAME_MS
-            else -> null // changes only when its variables change
+            WidgetKind.DOT_FILL, WidgetKind.HOURGLASS -> t + 2 * FRAME_MS
+            WidgetKind.CUP -> if (p["steam"] != "false") t + 4 * FRAME_MS else live(p, t, wall)
+            WidgetKind.MOON -> t + 3_600_000
+            else -> live(p, t, wall) // otherwise changes only when its variables change // changes only when its variables change
         }
     }
+
+    private fun live(p: Map<String, String>, t: Long, wall: Long): Long? = if (Templates.isLive(p["value"].orEmpty())) t + msToNextSecond(wall) else null
 
     // ---- clocks -------------------------------------------------------------------------------
 
@@ -279,8 +331,9 @@ class WidgetRenderer {
                 if (shows("hour") && r < 3.4 && turn < hours / 12.0) out.plotMax(x, y, 255)
             }
             else -> {
-                if (shows("hour")) hand(out, hours / 12.0, 3.4, 170)
-                if (shows("minute")) hand(out, minutes / 60.0, 5.6, 255)
+                fun size(key: String, default: Double, most: Double) = p[key]?.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceIn(0.0, most) ?: default
+                if (shows("hour")) hand(out, hours / 12.0, size("hourLength", 3.4, 7.0), size("hourBright", 170.0, 255.0).toInt())
+                if (shows("minute")) hand(out, minutes / 60.0, size("minuteLength", 5.6, 7.0), size("minuteBright", 255.0, 255.0).toInt())
             }
         }
         if (shows("seconds")) when (p["seconds"]) {
@@ -356,7 +409,7 @@ class WidgetRenderer {
         val text = Templates.resolve(template, ctx).trim().take(12)
         if (text.isEmpty()) return
         val into = Math.floorMod(ctx.wallClockMs, 1000L)
-        val before = if (into < ROLL_MS && Templates.usesTime(template)) {
+        val before = if (into < ROLL_MS && Templates.isLive(template)) {
             Templates.resolve(template, ctx.copy(wallClockMs = ctx.wallClockMs - into - 1)).trim().take(12)
         } else text
         val x = p["x"]?.toIntOrNull()?.coerceIn(-40, 40) ?: ((MatrixSpec.SIZE - font.measure(text)) / 2)
@@ -423,71 +476,103 @@ class WidgetRenderer {
     // ---- values -------------------------------------------------------------------------------
 
     private fun progressRing(p: Map<String, String>, t: Long, ctx: RenderContext, out: MutableFrame) {
-        var pct = percent(p["value"], ctx).toDouble()
+        var pct = percent(p, ctx).toDouble()
         if (p["sweep"] == "true" && t < SWEEP_MS) pct *= ease(t / SWEEP_MS.toDouble())
-        val dim = p["dim"]?.toIntOrNull() ?: 24
+        val dim = p["dim"]?.toIntOrNull()?.coerceIn(0, 255) ?: 24
+        val pulse = p["pulse"] == "true"
+        val start = (p["start"]?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0) / 360
+        val ccw = p["ccw"] == "true"
+        val thick = p["thick"]?.toIntOrNull()?.coerceIn(1, 4) ?: 1
+        val segments = p["segments"]?.toIntOrNull()?.coerceIn(0, 24) ?: 0
         val ring = MatrixSpec.ringIndices
         val lit = ((ring.size * pct + 50) / 100).toInt()
-        val pulse = p["pulse"] == "true"
-        ring.forEachIndexed { i, idx ->
-            val v = when {
-                p["part"] == "track" && i < lit || p["part"] == "fill" && i >= lit -> 0
-                pulse && i == lit - 1 -> (70 + 185 * (0.5 + 0.5 * cos(2 * PI * t / 1400.0))).toInt()
-                i < lit -> 255
-                else -> dim
-            }
-            out[idx % MatrixSpec.SIZE, idx / MatrixSpec.SIZE] = v
+        val shift = (start * ring.size).roundToInt()
+        fun level(i: Int): Int = when {
+            segments > 1 && (i * segments) % ring.size < segments -> 0
+            p["part"] == "track" && i < lit || p["part"] == "fill" && i >= lit -> 0
+            pulse && i == lit - 1 -> (70 + 185 * (0.5 + 0.5 * cos(2 * PI * t / 1400.0))).toInt()
+            i < lit -> 255
+            else -> dim
+        }
+        if (thick == 1) {
+            ring.indices.forEach { i -> ring[Math.floorMod((if (ccw) -i else i) + shift, ring.size)].let { out[it % MatrixSpec.SIZE, it / MatrixSpec.SIZE] = level(i) } }
+            return
+        }
+        for (idx in MatrixSpec.ledIndices) {
+            val x = idx % MatrixSpec.SIZE
+            val y = idx / MatrixSpec.SIZE
+            if (kotlin.math.hypot(x - 6.0, y - 6.0) < 6.5 - thick) continue
+            val turn = (MatrixSpec.clockwiseAngle(x, y) / (2 * PI) - start).let { if (ccw) -it else it }
+            out[x, y] = level(((turn - floor(turn)) * ring.size).toInt().coerceIn(0, ring.size - 1))
         }
     }
 
     private fun levelFill(p: Map<String, String>, t: Long, ctx: RenderContext, out: MutableFrame) {
-        val pct = percent(p["value"], ctx)
+        val pct = percent(p, ctx)
         val wave = p["wave"] == "true"
-        for (x in 0 until MatrixSpec.SIZE) {
+        fun number(key: String, default: Double, most: Double) = p[key]?.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceIn(0.0, most) ?: default
+        val height = number("height", 1.0, 4.0)
+        val speed = number("speed", 1.0, 5.0)
+        val dim = number("dim", 0.0, 255.0).toInt()
+        val from = p["from"]
+        for (a in 0 until MatrixSpec.SIZE) {
             val surface = MatrixSpec.SIZE * pct / 100.0 +
-                if (wave && pct in 1..99) 0.55 * sin(x * 0.85 + t * 0.004) + 0.25 * sin(x * 1.7 - t * 0.0065) else 0.0
-            for (y in 0 until MatrixSpec.SIZE) {
+                if (wave && pct in 1..99) height * (0.55 * sin(a * 0.85 + t * 0.004 * speed) + 0.25 * sin(a * 1.7 - t * 0.0065 * speed)) else 0.0
+            for (b in 0 until MatrixSpec.SIZE) {
+                val (x, y) = when (from) {
+                    "top" -> a to b
+                    "left" -> b to a
+                    "right" -> MatrixSpec.SIZE - 1 - b to a
+                    else -> a to MatrixSpec.SIZE - 1 - b
+                }
                 if (!MatrixSpec.isLit(x, y)) continue
-                val rowFromBottom = MatrixSpec.SIZE - 1 - y
-                val cover = (surface - rowFromBottom).coerceIn(0.0, 1.0)
-                if (cover > 0) out[x, y] = (255 * cover).toInt()
+                val depth = if (from == "centre") kotlin.math.hypot(x - 6.0, y - 6.0) * 2 else b.toDouble()
+                val cover = (surface - depth).coerceIn(0.0, 1.0)
+                val v = maxOf((255 * cover).toInt(), dim)
+                if (v > 0) out[x, y] = v
             }
         }
     }
 
     private fun bigValue(p: Map<String, String>, ctx: RenderContext, out: MutableFrame) {
         val text = p["value"]?.let { Templates.resolve(it, ctx).trim() }?.toDoubleOrNull()?.toInt()?.coerceIn(0, 999)?.toString() ?: return
-        val font = if (text.length <= 2 && p["font"] != "3x5") PixelFont.DOT_5X7 else PixelFont.TINY_3X5
-        val x = (MatrixSpec.SIZE - font.measure(text)) / 2
-        val y = if (font == PixelFont.DOT_5X7) 3 else 4
+        val shown = text + p["unit"].orEmpty().take(2)
+        val wanted = p["font"]?.let(PixelFont::byId) ?: PixelFont.DOT_5X7
+        // The size asked for, or the small one when the number wouldn't fit.
+        val font = if (wanted.measure(shown) <= MatrixSpec.SIZE) wanted else PixelFont.TINY_3X5
+        val x = (MatrixSpec.SIZE - font.measure(shown)) / 2
+        val y = p["y"]?.toIntOrNull()?.coerceIn(-8, 12) ?: ((MatrixSpec.SIZE - font.height) / 2)
         val grow = if (p["grow"] == "1") 1 else 0
-        for (dy in -grow..grow) for (dx in -grow..grow) font.draw(out, text, x + dx, y + dy, 255)
+        for (dy in -grow..grow) for (dx in -grow..grow) font.draw(out, shown, x + dx, y + dy, 255)
     }
 
     private fun bar(p: Map<String, String>, ctx: RenderContext, out: MutableFrame) {
-        val pct = percent(p["value"], ctx)
-        val font = PixelFont.TINY_3X5
+        val pct = percent(p, ctx)
+        val font = p["font"]?.let(PixelFont::byId) ?: PixelFont.TINY_3X5
         val text = pct.toString()
-        if (p["part"] != "bar") font.draw(out, text, (MatrixSpec.SIZE - font.measure(text)) / 2, 2, 255)
+        val top = p["y"]?.toIntOrNull()?.coerceIn(0, 12) ?: 8
+        if (p["part"] != "bar" && p["number"] != "false") font.draw(out, text, (MatrixSpec.SIZE - font.measure(text)) / 2, top - 1 - font.height, 255)
         if (p["part"] == "number") return
         val cols = 1..11
-        val lit = (cols.count() * pct + 50) / 100
+        val lit = cols.count() * pct / 100.0
+        val dim = p["dim"]?.toIntOrNull()?.coerceIn(0, 255) ?: 30
         cols.forEachIndexed { i, x ->
-            val v = if (i < lit) 255 else 30
-            out[x, 8] = v
-            out[x, 9] = v
+            // The last LED glows in proportion, so every percent moves the bar.
+            val v = maxOf(dim, ((lit - i).coerceIn(0.0, 1.0) * 255).toInt())
+            for (k in 0 until (p["thick"]?.toIntOrNull()?.coerceIn(1, 8) ?: 2)) out[x, top + k] = v
         }
     }
 
     private fun dotFill(p: Map<String, String>, t: Long, ctx: RenderContext, out: MutableFrame) {
-        val pct = percent(p["value"], ctx)
-        val count = (BOTTOM_UP.size * pct + 50) / 100
-        for (i in 0 until BOTTOM_UP.size) {
-            val idx = BOTTOM_UP[i]
+        val order = FILL_ORDERS[p["order"]] ?: BOTTOM_UP
+        val count = (order.size * percent(p, ctx) + 50) / 100
+        val dim = p["dim"]?.toIntOrNull()?.coerceIn(0, 255) ?: 18
+        for (i in order.indices) {
+            val idx = order[i]
             val v = when {
                 i < count - 1 -> 200
                 i == count - 1 -> (110 + 145 * (0.5 + 0.5 * sin(t * 0.006))).toInt()
-                else -> 18
+                else -> dim
             }
             out[idx % MatrixSpec.SIZE, idx / MatrixSpec.SIZE] = v
         }
@@ -576,6 +661,14 @@ class WidgetRenderer {
     private fun percent(template: String?, ctx: RenderContext): Int =
         template?.let { Templates.resolve(it, ctx).trim().toDoubleOrNull()?.toInt() }?.coerceIn(0, 100) ?: 0
 
+    /** A gauge's value as 0..100, after mapping its own min..max range. */
+    private fun percent(p: Map<String, String>, ctx: RenderContext): Int {
+        val value = p["value"]?.let { Templates.resolve(it, ctx).trim().toDoubleOrNull() }?.takeIf { it.isFinite() } ?: return 0
+        val min = p["min"]?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
+        val max = p["max"]?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 100.0
+        return if (max == min) 0 else ((value - min) / (max - min) * 100).toInt().coerceIn(0, 100)
+    }
+
     companion object {
         const val FRAME_MS = 33L
         const val ROLL_MS = 420L
@@ -587,6 +680,13 @@ class WidgetRenderer {
         private val BOTTOM_UP: IntArray = MatrixSpec.ledIndices.sortedWith(
             compareByDescending<Int> { it / MatrixSpec.SIZE }.thenBy { it % MatrixSpec.SIZE },
         ).toIntArray()
+
+        private fun byRadius(i: Int) = kotlin.math.hypot(i % MatrixSpec.SIZE - 6.0, i / MatrixSpec.SIZE - 6.0)
+        private val FILL_ORDERS: Map<String?, IntArray> = mapOf(
+            "spiral" to MatrixSpec.ledIndices.sortedByDescending { byRadius(it).roundToInt() * 10 - MatrixSpec.clockwiseAngle(it % MatrixSpec.SIZE, it / MatrixSpec.SIZE) }.toIntArray(),
+            "centre" to MatrixSpec.ledIndices.sortedBy { byRadius(it) }.toIntArray(),
+            "scatter" to MatrixSpec.ledIndices.sortedBy { noise(7, it.toLong(), 1) }.toIntArray(),
+        )
     }
 }
 
@@ -613,6 +713,8 @@ private val PARAM_RANGES: Map<String, ClosedFloatingPointRange<Double>> = mapOf(
     "segments" to 1.0..32.0, "duty" to 0.0..1.0, "dim" to 0.0..255.0, "width" to 0.1..8.0, "rings" to 1.0..8.0,
     "min" to 0.0..255.0, "max" to 0.0..255.0, "ring" to 0.0..1.0, "density" to 0.0..1.0,
     "bars" to 1.0..13.0, "gap" to 0.0..6.0, "speed" to 0.01..50.0, "amp" to 0.0..1.0, "count" to 1.0..60.0, "spokes" to 1.0..32.0,
+    "rockets" to 1.0..5.0, "style" to 0.0..5.0, "spread" to 0.1..3.0, "gravity" to -2.0..3.0, "wind" to -2.0..2.0, "pile" to 0.0..6.0,
+    "bright" to 0.0..1.0, "contrast" to 0.2..4.0, "hole" to 0.0..7.0, "reach" to 0.0..9.0, "shiftX" to -12.0..12.0, "shiftY" to -12.0..12.0, "turn" to -360.0..360.0, "mirror" to 0.0..3.0,
 )
 
 internal fun sanitize(params: Map<String, Double>): Map<String, Double> {
@@ -632,6 +734,38 @@ internal fun msToNextHalfSecond(wallClockMs: Long): Long = 500 - Math.floorMod(w
 class GeneratorRenderer {
     fun render(source: GeneratorSource, t: Long, out: MutableFrame) {
         val p = sanitize(source.params)
+        if (p.keys.none { it in SHAPING }) return draw(source, p, t, out)
+        val raw = MutableFrame()
+        draw(source, p, t, raw)
+        shape(raw, p, out)
+    }
+
+    /** The adjustments every generator shares: where its light goes and how hard it is. */
+    private fun shape(raw: MutableFrame, p: Map<String, Double>, out: MutableFrame) {
+        val bright = p["bright"] ?: 1.0
+        val contrast = p["contrast"] ?: 1.0
+        val hole = p["hole"] ?: 0.0
+        val reach = p["reach"] ?: 9.0
+        val mirror = (p["mirror"] ?: 0.0).toInt()
+        val angle = (p["turn"] ?: 0.0) * PI / 180
+        val dx = p["shiftX"] ?: 0.0
+        val dy = p["shiftY"] ?: 0.0
+        for (i in MatrixSpec.ledIndices) {
+            var x = i % MatrixSpec.SIZE - 6.0
+            var y = i / MatrixSpec.SIZE - 6.0
+            if (hypot(x, y).let { it < hole || it > reach }) continue
+            if (mirror and 1 == 1) x = -abs(x)
+            if (mirror and 2 == 2) y = -abs(y)
+            x -= dx; y -= dy
+            val sx = (6 + x * cos(angle) + y * sin(angle)).roundToInt()
+            val sy = (6 - x * sin(angle) + y * cos(angle)).roundToInt()
+            val v = Math.pow(raw[sx, sy] / 255.0, contrast) * 255 * bright
+            if (v > 0) out[i % MatrixSpec.SIZE, i / MatrixSpec.SIZE] = v.roundToInt()
+        }
+    }
+
+    private fun draw(source: GeneratorSource, p: Map<String, Double>, t: Long, out: MutableFrame) {
+        if (moreParticles(source.kind, source.seed, p, t, out)) return
         when (source.kind) {
             GeneratorKind.GRAVITY, GeneratorKind.FOUNTAIN, GeneratorKind.HELIX,
             GeneratorKind.METEORS, GeneratorKind.AURORA, GeneratorKind.PULSAR,
@@ -815,6 +949,7 @@ class GeneratorRenderer {
                     }
                 }
             }
+            else -> Unit // handled above
         }
     }
 
@@ -834,6 +969,7 @@ class GeneratorRenderer {
     companion object {
         /** Generators are continuous; they are sampled at this interval (≈30 fps) and capped by the engine. */
         const val FRAME_MS: Long = 33
+        private val SHAPING = setOf("bright", "contrast", "hole", "reach", "shiftX", "shiftY", "turn", "mirror")
     }
 }
 

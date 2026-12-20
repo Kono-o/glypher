@@ -42,7 +42,7 @@ internal fun FullDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
-/** Shipped looks best suited to a moment first: made for it, then its kind, then the rest. */
+/** Shipped glyphs best suited to an event first: made for it, then its kind, then the rest. */
 internal fun ordered(scenes: List<Scene>, category: SceneCategory?, tag: String): List<Scene> {
     val order = BuiltInPresets.scenes.withIndex().associate { it.value.id to it.index }
     return scenes.sortedWith(
@@ -50,9 +50,9 @@ internal fun ordered(scenes: List<Scene>, category: SceneCategory?, tag: String)
     )
 }
 
-/** Pick any look at all: the suggested ones first, with search. */
+/** Pick any glyph at all: the suggested ones first, with search. */
 @Composable
-internal fun LookPickerDialog(runtime: GlypherRuntime, title: String, category: SceneCategory?, tag: String, selected: String?, onClose: () -> Unit, onPick: (Scene) -> Unit) = FullDialog(onClose) {
+internal fun GlyphPickerDialog(runtime: GlypherRuntime, title: String, category: SceneCategory?, tag: String, selected: String?, onClose: () -> Unit, onPick: (Scene) -> Unit) = FullDialog(onClose) {
     val scenes = LocalScenes.current
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableIntStateOf(0) }
@@ -67,8 +67,8 @@ internal fun LookPickerDialog(runtime: GlypherRuntime, title: String, category: 
     val ctx = rememberPreviewContext(runtime)
     Page(title, onClose, pinned = {
         Column(Modifier.fillMaxWidth()) {
-            SearchField("Search all looks", query) { query = it }
-            Choices(listOf("Suggested", "My looks", "Everything"), filter) { filter = it }
+            SearchField("Search all glyphs", query) { query = it }
+            Choices(listOf("Suggested", "My glyphs", "Everything"), filter) { filter = it }
         }
     }) {
         itemsIndexed(shown, key = { _, s -> s.id }) { i, s ->

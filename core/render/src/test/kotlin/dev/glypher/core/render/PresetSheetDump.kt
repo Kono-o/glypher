@@ -27,6 +27,10 @@ class PresetSheetDump {
                 val b = c.render(BuiltInPresets.charging, 2000, ctx)
                 (listOf("transition", k.name) + (0..7).map { Transitions.mix(k, a, b, it / 7f).toBase64() }).joinToString("|")
             }
+        val kinds = dev.glypher.core.model.GeneratorKind.entries.map { k -> (listOf("gen", k.name) + times.map { c.render(listOf(Kit.gen("x", k)), it, ctx).toBase64() }).joinToString("|") } +
+            dev.glypher.core.model.EffectKind.entries.map { k -> (listOf("effect", k.name) + (0..7).map { c.render(listOf(Kit.icon("x", Icons.HEART).copy(effects = listOf(dev.glypher.core.model.LayerEffect(k, 0.8f, 1400)))), it * 175L, ctx).toBase64() }).joinToString("|") } +
+            dev.glypher.core.matrix.PixelFont.ALL.map { font -> (listOf("font", font.id) + listOf("Ag", "Sam", "Rq", "08", "27", "Wi", "Éñ", "g@").map { w -> c.render(listOf(Kit.text("x", w, (13 - font.height) / 2, font = font.id)), 0, ctx).toBase64() }).joinToString("|") }
+        File("$out.kinds").writeText(kinds.joinToString("\n"))
         File("$out.frames").writeText(rows.joinToString("\n"))
     }
 }

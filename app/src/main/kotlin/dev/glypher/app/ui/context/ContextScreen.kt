@@ -1,5 +1,7 @@
 package dev.glypher.app.ui.context
 
+import dev.glypher.app.ui.ToggleRow
+import dev.glypher.app.ui.ChoiceRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,9 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.glypher.app.ui.Choices
 import dev.glypher.app.ui.GlyphContext
+import dev.glypher.app.ui.EffectPicker
 import dev.glypher.app.ui.Group
 import dev.glypher.app.ui.LocalScenes
-import dev.glypher.app.ui.Moment
+import dev.glypher.app.ui.GlyphEvent
 import dev.glypher.app.ui.NavRow
 import dev.glypher.app.ui.Navigator
 import dev.glypher.app.ui.NothingSwitch
@@ -42,10 +45,9 @@ import dev.glypher.app.ui.SequenceStrip
 import dev.glypher.app.ui.TransitionPicker
 import dev.glypher.app.ui.groupShape
 import dev.glypher.app.ui.rememberActiveProfile
-import dev.glypher.app.ui.rememberDeleteLook
+import dev.glypher.app.ui.rememberDeleteGlyph
 import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
-import dev.glypher.app.ui.studio.PillRow
 import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.SceneCategory
@@ -58,15 +60,15 @@ import dev.glypher.data.GlypherSettings
 import dev.glypher.engine.GlypherRuntime
 import kotlinx.coroutines.launch
 
-private enum class MomentTab(val label: String) { LOOKS("Looks"), MINE("My looks"), WHO("Apps & people"), EFFECTS("Start & end"), RULE("Rule") }
+private enum class EventTab(val label: String) { GLYPHS("Glyphs"), MINE("My glyphs"), WHO("Apps & people"), EFFECTS("Effects"), RULE("Rule") }
 
 internal val TURNS = listOf(
-    "Every time" to Shuffle.EVERY_TIME, "15 min" to 15, "Hour" to Shuffle.HOURLY, "6 hours" to 360, "Day" to Shuffle.DAILY, "Week" to Shuffle.WEEKLY,
+    "Every time" to Shuffle.EVERY_TIME, "Every 15 min" to 15, "Hourly" to Shuffle.HOURLY, "Every 6 hours" to 360, "Daily" to Shuffle.DAILY, "Weekly" to Shuffle.WEEKLY,
 )
 
 /**
- * One moment (Charging, Music, one of the user's rules…): a live preview of the whole sequence, and
- * below it the looks to choose from, who gets a different one, how it starts and ends, and when it applies.
+ * One event (Charging, Music, one of the user's rules…): a live preview of the whole sequence, and
+ * below it the glyphs to choose from, who gets a different one, how it starts and ends, and when it applies.
  */
 @Composable
 fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
@@ -74,38 +76,38 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
     val scope = rememberCoroutineScope()
     val active = rememberActiveProfile(runtime)
     val profile = active.profile
-    val moment = Moment.byKey(profile, key) ?: return Page("", nav::back) {}
+    val event = GlyphEvent.byKey(profile, key) ?: return Page("", nav::back) {}
     // Wait for both: rows added above a list that is already drawn would open it scrolled past them.
-    if (profile == null || scenes.isEmpty()) return Page(moment.title, nav::back) {}
+    if (profile == null || scenes.isEmpty()) return Page(event.title, nav::back) {}
     val t = rememberPreviewTime()
     val ctx = rememberPreviewContext(runtime)
     val settings by runtime.settings.settings.collectAsStateWithLifecycle(GlypherSettings())
 
     val byId = remember(scenes) { scenes.associateBy { it.id } }
-    val action = profile?.let(moment::action)
-    val on = profile?.let(moment::isOn) == true
-    val shuffle = profile?.let(moment::shuffle)
-    val selectedId = profile?.let(moment::sceneId)
+    val action = profile?.let(event::action)
+    val on = profile?.let(event::isOn) == true
+    val shuffle = profile?.let(event::shuffle)
+    val selectedId = profile?.let(event::sceneId)
     val selected = byId[selectedId]
     val intro = byId[action?.enterSceneId]
-    val outro = byId[action?.exitSceneId].takeIf { moment.canHaveOutro }
+    val outro = byId[action?.exitSceneId].takeIf { event.canHaveOutro }
 
     var slot by rememberSaveable { mutableStateOf(SequenceSlot.LOOP) }
-    var tab by rememberSaveable { mutableStateOf(MomentTab.LOOKS) }
-    /** Multi-select is on, even while fewer than two looks are ticked. */
+    var tab by rememberSaveable { mutableStateOf(EventTab.GLYPHS) }
+    /** Multi-select is on, even while fewer than two glyphs are ticked. */
     var taking by rememberSaveable(shuffle != null) { mutableStateOf(shuffle != null) }
     var livePhase by remember { mutableStateOf<Presenter.Phase?>(null) }
-    val delete = rememberDeleteLook(runtime)
+    val delete = rememberDeleteGlyph(runtime)
 
     fun save(f: (Profile) -> Profile) { profile?.let { active.save(f(it)) } }
     fun pick(id: String?) = when (slot) {
-        SequenceSlot.INTRO -> save { p -> moment.updateAction(p) { it.copy(enterSceneId = id) } }
-        SequenceSlot.OUTRO -> save { p -> moment.updateAction(p) { it.copy(exitSceneId = id) } }
-        SequenceSlot.LOOP -> if (id == null) Unit else if (!taking) save { moment.choose(it, id) } else {
+        SequenceSlot.INTRO -> save { p -> event.updateAction(p) { it.copy(enterSceneId = id) } }
+        SequenceSlot.OUTRO -> save { p -> event.updateAction(p) { it.copy(exitSceneId = id) } }
+        SequenceSlot.LOOP -> if (id == null) Unit else if (!taking) save { event.choose(it, id) } else {
             val now = shuffle?.sceneIds ?: listOfNotNull(selectedId)
             val next = if (id in now) now - id else now + id
-            // The last ticked look stays: a moment always has something to show.
-            if (next.isNotEmpty()) save { p -> moment.setShuffle(p, Shuffle(next, shuffle?.everyMinutes ?: Shuffle.DAILY)) } else Unit
+            // The last ticked glyph stays: an event always has something to show.
+            if (next.isNotEmpty()) save { p -> event.setShuffle(p, Shuffle(next, shuffle?.everyMinutes ?: if (event.repeats) Shuffle.EVERY_TIME else Shuffle.DAILY)) } else Unit
         }
     }
     val ticked = when (slot) {
@@ -116,113 +118,131 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
 
     val choices = remember(scenes, tab, slot, key) {
         val stage = slot != SequenceSlot.LOOP
-        val categories = if (stage) Moment.ONE_SHOTS + moment.category else moment.pickerCategories
-        ordered(scenes.filter { if (tab == MomentTab.MINE) !BuiltInPresets.isBuiltIn(it.id) else BuiltInPresets.isBuiltIn(it.id) && (it.category in categories || moment.tag.isNotEmpty() && moment.tag in it.tags) }, moment.category, moment.tag)
+        val categories = if (stage) GlyphEvent.ONE_SHOTS + event.category else event.pickerCategories
+        ordered(scenes.filter { if (tab == EventTab.MINE) !BuiltInPresets.isBuiltIn(it.id) else BuiltInPresets.isBuiltIn(it.id) && (it.category in categories || event.tag.isNotEmpty() && event.tag in it.tags) }, event.category, event.tag)
     }
-    val tabs = MomentTab.entries.filter {
+    val tabs = EventTab.entries.filter {
         when (it) {
-            MomentTab.LOOKS, MomentTab.MINE -> true
-            MomentTab.WHO -> moment.knowsApp || moment.knowsPerson
-            MomentTab.EFFECTS, MomentTab.RULE -> moment.hasSequence
+            EventTab.GLYPHS, EventTab.MINE -> true
+            EventTab.WHO -> event.knowsApp || event.knowsPerson
+            EventTab.EFFECTS, EventTab.RULE -> event.hasSequence
         }
     }
-    val whoLabel = if (moment.knowsApp && moment.knowsPerson) "Apps & people" else if (moment.knowsPerson) "People" else "Apps"
+    val whoLabel = if (event.knowsApp && event.knowsPerson) "Apps & people" else if (event.knowsPerson) "People" else "Apps"
 
-    Page(moment.title, nav::back, actions = {
-        Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Enable ${moment.title}" }) {
+    Page(event.title, nav::back, actions = {
+        Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Enable ${event.title}" }) {
             NothingSwitch(on, { enabled ->
                 if (!enabled) slot = SequenceSlot.LOOP
-                save { moment.setOn(it, enabled) }
+                save { event.setOn(it, enabled) }
             }, enabled = profile != null)
         }
     }, pinned = {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(moment.blurb, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
-            // With looks taking turns, the preview walks through all of them.
+            Text(event.blurb, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+            // With glyphs taking turns, the preview walks through all of them.
             val rotation = shuffle?.sceneIds?.mapNotNull(byId::get).orEmpty()
             val showing = if (rotation.size > 1) rotation[(t / 4_000 % rotation.size).toInt()] else selected
-            if (moment.hasSequence && action != null && on) {
+            if (event.hasSequence && action != null && on) {
                 SequencePreview(
                     intro, showing, outro, action.transition.takeIf { it != Transition.AUTO } ?: settings.transition,
                     settings.transitionMs.toLong(), t, ctx, 144.dp, leave = action.exitTransition,
                 ) { livePhase = it }
-                SequenceStrip(intro, showing, outro, moment.canHaveOutro, slot, livePhase, t, ctx) {
+                SequenceStrip(intro, showing, outro, event.canHaveOutro, slot, livePhase, t, ctx) {
                     slot = it
-                    if (tab.ordinal > MomentTab.MINE.ordinal) tab = MomentTab.LOOKS
+                    if (tab.ordinal > EventTab.MINE.ordinal) tab = EventTab.GLYPHS
                 }
             } else {
                 ScenePreview(showing, t, ctx, 152.dp)
-                Text(if (on) showing?.name.orEmpty() else "Off · Choose a look to turn on", style = MaterialTheme.typography.titleMedium)
+                Text(if (on) showing?.name.orEmpty() else "Off · Choose a glyph to turn on", style = MaterialTheme.typography.titleMedium)
             }
         }
-        Choices(tabs.map { if (it == MomentTab.WHO) whoLabel else it.label }, tabs.indexOf(tab).coerceAtLeast(0)) { tab = tabs[it] }
+        Choices(tabs.map { if (it == EventTab.WHO) whoLabel else it.label }, tabs.indexOf(tab).coerceAtLeast(0)) { tab = tabs[it] }
     }, section = tab to slot) {
         when (tab) {
-            MomentTab.WHO -> item("who") {
-                VariantsPanel(runtime, moment, action?.variants.orEmpty()) { v -> save { p -> moment.updateAction(p) { it.copy(variants = v) } } }
+            EventTab.WHO -> item("who") {
+                VariantsPanel(runtime, event, action?.variants.orEmpty()) { v -> save { p -> event.updateAction(p) { it.copy(variants = v) } } }
             }
-            MomentTab.EFFECTS -> item("effects") {
+            EventTab.EFFECTS -> item("effects") {
                 SectionHeader("Starts with")
                 TransitionPicker(action?.transition ?: Transition.AUTO, t, ctx, settings.transitionMs.toLong(), includeDefault = true, defaultKind = settings.transition, to = selected) { kind ->
-                    save { p -> moment.updateAction(p) { it.copy(transition = kind) } }
+                    save { p -> event.updateAction(p) { it.copy(transition = kind) } }
                 }
                 SectionHeader("Ends with")
                 val clock = byId[profile?.idleSceneId]
                 TransitionPicker(
                     action?.exitTransition ?: Transition.AUTO, t, ctx, settings.transitionMs.toLong(), includeDefault = true, defaultKind = settings.transition,
-                    from = selected ?: clock, to = clock, autoLabel = "Next look's",
-                ) { kind -> save { p -> moment.updateAction(p) { it.copy(exitTransition = kind) } } }
+                    from = selected ?: clock, to = clock, autoLabel = "Next glyph's",
+                ) { kind -> save { p -> event.updateAction(p) { it.copy(exitTransition = kind) } } }
+                SectionHeader("All the way through")
+                EffectPicker(
+                    action?.effects?.firstOrNull(), t, ctx, selected ?: BuiltInPresets.clock, includeDefault = true, isDefault = action?.effects == null, default = settings.effect,
+                    onDefault = { save { p -> event.updateAction(p) { it.copy(effects = null) } } },
+                ) { e -> save { p -> event.updateAction(p) { it.copy(effects = listOfNotNull(e)) } } }
                 Text(
-                    "The end effect plays when this moment is over. If something more important cuts in, that look's own start effect is used.",
+                    "The end effect plays when this event is over. If something more important cuts in, that glyph's own start effect is used.",
                     Modifier.padding(horizontal = 24.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
                 )
                 Group(listOf { shape: Shape -> NavRow(shape, "Connections", "Different effects for particular neighbours") { nav.go(Routes.FLOW) } })
             }
-            MomentTab.RULE -> item("rule") {
-                profile?.let(moment::rule)?.let { rule ->
-                    RulePanel(rule, moment.custom, { f -> save { moment.updateRule(it, f) } }) {
+            EventTab.RULE -> item("rule") {
+                profile?.let(event::rule)?.let { rule ->
+                    RulePanel(rule, event.custom, { f -> save { event.updateRule(it, f) } }) {
                         save { p -> p.copy(rules = p.rules.filterNot { it.id == rule.id }, routes = (p.routes - rule.id).mapValues { it.value - rule.id }.filterValues { it.isNotEmpty() }) }
                         nav.back()
                     }
                 }
             }
             else -> {
-                if (moment == GlyphContext.CLOCK) item("format") {
-                    PaddedPills(listOf("12-hour" to ClockFormat.H12, "24-hour" to ClockFormat.H24, "Like the phone" to ClockFormat.SYSTEM), settings.clockFormat) { f ->
-                        scope.launch { runtime.settings.update { it.copy(clockFormat = f) } }
+                // Everything there is to set about these glyphs, in one block above the list of them.
+                item("settings") {
+                    val rows = mutableListOf<@Composable (Shape) -> Unit>()
+                    if (event == GlyphContext.CLOCK) rows += { shape ->
+                        ChoiceRow(shape, "Time format", listOf("12-hour" to ClockFormat.H12, "24-hour" to ClockFormat.H24, "Auto" to ClockFormat.SYSTEM), settings.clockFormat) { f ->
+                            scope.launch { runtime.settings.update { it.copy(clockFormat = f) } }
+                        }
                     }
-                }
-                if (slot == SequenceSlot.LOOP && on) item("turns") {
-                    PaddedPills(listOf("One look" to false, "Take turns" to true), taking) { multi ->
-                        taking = multi
-                        if (!multi) save { moment.setShuffle(it, null) }
-                    }
-                    if (taking) {
+                    if (slot == SequenceSlot.LOOP && on) {
                         val count = shuffle?.sceneIds?.size ?: 1
-                        Text(
-                            if (count < 2) "Tick two or more looks." else "$count looks, shuffled. Everyone gets a turn, never the same one twice in a row. Change every…",
-                            Modifier.padding(horizontal = 24.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
-                        )
-                        if (count > 1) PaddedPills(TURNS, shuffle?.everyMinutes) { m -> save { p -> moment.setShuffle(p, shuffle?.copy(everyMinutes = m)) } }
+                        rows += { shape ->
+                            ToggleRow(
+                                shape, "Take turns",
+                                when {
+                                    !taking -> if (event.repeats) "Play a different glyph every time" else "Swap between several glyphs"
+                                    count < 2 -> "Tick two or more below"
+                                    else -> "$count glyphs, shuffled, never the same twice in a row"
+                                },
+                                taking,
+                            ) { multi ->
+                                taking = multi
+                                if (!multi) save { event.setShuffle(it, null) }
+                            }
+                        }
+                        if (taking && count > 1) rows += { shape ->
+                            ChoiceRow(shape, "A new one", TURNS, shuffle?.everyMinutes) { m -> save { p -> event.setShuffle(p, shuffle?.copy(everyMinutes = m)) } }
+                        }
+                        val made = choices.filter { event.tag.isNotEmpty() && event.tag in it.tags || event.tag.isEmpty() && it.category == event.category }.map { it.id }
+                        if (taking && made.size > 1 && shuffle?.sceneIds?.containsAll(made) != true) rows += { shape ->
+                            NavRow(shape, "Tick all ${made.size} made for this") {
+                                save { p -> event.setShuffle(p, Shuffle((shuffle?.sceneIds.orEmpty() + made).distinct(), shuffle?.everyMinutes ?: if (event.repeats) Shuffle.EVERY_TIME else Shuffle.DAILY)) }
+                            }
+                        }
                     }
+                    byId[ticked.lastOrNull()]?.takeIf { it in choices && !taking }?.let { current ->
+                        val preset = BuiltInPresets.isBuiltIn(current.id)
+                        rows += { shape -> NavRow(shape, "${if (preset) "Remix" else "Edit"} “${current.name}”", if (preset) "Opens a copy you can take apart" else null) { nav.go(Routes.studioEdit(current.id)) } }
+                    }
+                    if (rows.isNotEmpty()) Group(rows, Modifier.padding(top = 4.dp, bottom = 14.dp))
                 }
                 if (slot != SequenceSlot.LOOP && on) item("none") {
                     Group(listOf { shape: Shape ->
-                        RadioRow(shape, "None", if (slot == SequenceSlot.INTRO) "Start with the main look" else "Go straight to the next moment", ticked.isEmpty(), leading = {}) { pick(null) }
+                        RadioRow(shape, "None", if (slot == SequenceSlot.INTRO) "Start with the main glyph" else "Go straight to the next event", ticked.isEmpty(), leading = {}) { pick(null) }
                     }, Modifier.padding(bottom = 6.dp))
                 }
-                if (tab == MomentTab.MINE) item("create") {
+                if (tab == EventTab.MINE) item("create") {
                     Group(listOf { shape: Shape ->
-                        NavRow(shape, "Create a look", "Start from scratch in Studio") { nav.go(Routes.studioNew(if (slot == SequenceSlot.LOOP) moment.category else SceneCategory.SUCCESS)) }
+                        NavRow(shape, "Create a glyph", "Start from scratch in Studio") { nav.go(Routes.studioNew(if (slot == SequenceSlot.LOOP) event.category else SceneCategory.SUCCESS)) }
                     }, Modifier.padding(bottom = 6.dp))
-                }
-                byId[ticked.lastOrNull()]?.takeIf { it in choices }?.let { current ->
-                    item("edit") {
-                        Group(listOf { shape: Shape ->
-                            val preset = BuiltInPresets.isBuiltIn(current.id)
-                            NavRow(shape, "${if (preset) "Remix" else "Edit"} “${current.name}”", if (preset) "Opens a copy you can take apart" else null) { nav.go(Routes.studioEdit(current.id)) }
-                        }, Modifier.padding(bottom = 6.dp))
-                    }
                 }
                 itemsIndexed(choices, key = { _, scene -> scene.id }) { index, scene ->
                     Box(Modifier.padding(horizontal = 16.dp, vertical = 1.dp)) {
@@ -237,7 +257,3 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
         }
     }
 }
-
-@Composable
-private fun <T> PaddedPills(options: List<Pair<String, T>>, selected: T?, onSelect: (T) -> Unit) =
-    Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PillRow(options, selected, onSelect) }

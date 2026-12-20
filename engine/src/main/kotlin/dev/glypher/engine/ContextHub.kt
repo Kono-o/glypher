@@ -33,6 +33,9 @@ class ContextHub(private val monotonicClock: () -> Long) {
     private val _dismissals = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val dismissals: SharedFlow<String> = _dismissals.asSharedFlow()
 
+    /** What the phone itself reports, whatever the simulator pretends. */
+    fun real(key: ContextKey): Boolean = real.value.isActive(key)
+
     val simulatorOverrides: StateFlow<Map<ContextKey, Boolean>> = simulated.asStateFlow()
 
     fun setActive(key: ContextKey, active: Boolean) {

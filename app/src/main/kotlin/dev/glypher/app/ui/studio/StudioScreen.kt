@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import dev.glypher.app.ui.IconTap
 import dev.glypher.app.ui.LocalScenes
 import dev.glypher.app.ui.TrashIcon
-import dev.glypher.app.ui.rememberDeleteLook
+import dev.glypher.app.ui.rememberDeleteGlyph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,12 +45,12 @@ import dev.glypher.core.render.BuiltInPresets
 import dev.glypher.engine.GlypherRuntime
 
 /**
- * Studio: every look (presets and yours) playing live, filterable by moment, and a layer editor
+ * Studio: every glyph (presets and yours) playing live, filterable by event, and a layer editor
  * with a timeline. Presets can only be remixed: that opens a copy, and the preset itself never changes.
  */
 @Composable
 fun StudioScreen(runtime: GlypherRuntime, nav: Navigator, openSceneId: String? = null, newCategory: SceneCategory? = null) {
-    // Opened straight into the editor from a moment: closing goes back to that moment.
+    // Opened straight into the editor from an event: closing goes back to that event.
     val direct = openSceneId != null || newCategory != null
     var editing by remember { mutableStateOf<Pair<Scene, Boolean>?>(newCategory?.let { newScene(it) to true }) }
     /** Name of the preset a remix started from. */
@@ -69,14 +69,14 @@ fun StudioScreen(runtime: GlypherRuntime, nav: Navigator, openSceneId: String? =
     }
 }
 
-/** Presets open as a fresh copy; your own looks open as themselves. */
+/** Presets open as a fresh copy; your own glyphs open as themselves. */
 private fun open(scene: Scene): Pair<Scene, Boolean> =
     if (BuiltInPresets.isBuiltIn(scene.id)) copyOf(scene) to true else scene to false
 
 @Composable
 private fun Library(runtime: GlypherRuntime, nav: Navigator, onOpen: (Scene) -> Unit, onNew: () -> Unit) {
     val scenes = LocalScenes.current
-    val delete = rememberDeleteLook(runtime)
+    val delete = rememberDeleteGlyph(runtime)
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(0) }
     val order = remember { BuiltInPresets.scenes.map { it.id } }
@@ -89,15 +89,15 @@ private fun Library(runtime: GlypherRuntime, nav: Navigator, onOpen: (Scene) -> 
         }.sortedWith(compareBy({ BuiltInPresets.isBuiltIn(it.id) }, { order.indexOf(it.id) }, { it.name }))
     }
 
-    Page("Studio", null, actions = { Pill("+ New look", primary = true, onClick = onNew) }) {
-        item("search") { SearchField("Search by look or moment", query) { query = it } }
-        item("filters") { Choices(listOf("All", "My looks", "Presets"), filter) { filter = it } }
+    Page("Studio", null, actions = { Pill("+ New glyph", primary = true, onClick = onNew) }) {
+        item("search") { SearchField("Search by glyph or event", query) { query = it } }
+        item("filters") { Choices(listOf("All", "My glyphs", "Presets"), filter) { filter = it } }
         item("hint") {
             Text(
                 when {
-                    shown.isEmpty() && query.isNotBlank() -> "No matching looks"
-                    shown.isEmpty() -> "Create your first look, or remix a preset."
-                    filter == 1 -> "Tap a look to edit it, or the bin to delete it."
+                    shown.isEmpty() && query.isNotBlank() -> "No matching glyphs"
+                    shown.isEmpty() -> "Create your first glyph, or remix a preset."
+                    filter == 1 -> "Tap a glyph to edit it, or the bin to delete it."
                     else -> "Tap a preset to remix it. You get your own copy, taken apart into layers; the preset stays as it is."
                 }, Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp),
                 style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
@@ -117,11 +117,11 @@ private fun Library(runtime: GlypherRuntime, nav: Navigator, onOpen: (Scene) -> 
                         ScenePreview(scene, t, ctx, 112.dp)
                         Text(scene.name, Modifier.padding(top = 10.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (!mine) "${categoryTitle(scene.category)} · Remix" else "My look",
+                            if (!mine) "${categoryTitle(scene.category)} · Remix" else "My glyph",
                             style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted, textAlign = TextAlign.Center,
                         )
                     }
-                    // Only your own looks can be deleted; presets never show this.
+                    // Only your own glyphs can be deleted; presets never show this.
                     if (mine) Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { IconTap("Delete ${scene.name}", { delete(scene) }) { TrashIcon() } }
                     }
                 }

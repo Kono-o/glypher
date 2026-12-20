@@ -2,6 +2,7 @@ package dev.glypher.app.ui
 
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,10 +29,15 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import dev.glypher.app.ui.context.ContextScreen
 import dev.glypher.app.ui.context.NewRuleScreen
 import dev.glypher.app.ui.home.HomeScreen
-import dev.glypher.app.ui.home.MomentsScreen
+import dev.glypher.app.ui.toys.ToyScreen
+import dev.glypher.app.ui.toys.ToysScreen
+import dev.glypher.app.ui.update.Celebration
+import dev.glypher.app.ui.update.UpdateScreen
+import dev.glypher.app.update.Updater
 import dev.glypher.app.ui.flow.FlowScreen
 import dev.glypher.app.ui.settings.SettingsScreen
 import dev.glypher.app.ui.simulator.SimulatorScreen
@@ -41,13 +47,15 @@ import dev.glypher.engine.GlypherRuntime
 
 /** Screens are plain route strings so the back stack survives rotation. */
 object Routes {
-    const val MOMENTS = "moments"
+    const val TOYS = "toys"
+    const val UPDATE = "update"
+    fun toy(id: String) = "toy/$id"
     const val HOME = "home"
     const val STUDIO = "studio"
     const val SIMULATOR = "simulator"
     const val FLOW = "flow"
     const val SETTINGS = "settings"
-    fun context(c: Moment) = "context/${c.key}"
+    fun context(c: GlyphEvent) = "context/${c.key}"
     const val NEW_RULE = "rule/new"
     fun studioNew(category: dev.glypher.core.model.SceneCategory) = "studio/new/${category.name}"
     fun studioEdit(sceneId: String) = "studio/edit/$sceneId"
@@ -86,6 +94,11 @@ private fun Navigation(runtime: GlypherRuntime) {
     }
     val nav = Navigator(stack)
     BackHandler(enabled = stack.size > 1) { nav.back() }
+    val updater = LocalContext.current.let { remember { Updater.get(it) } }
+    LaunchedEffect(Unit) {
+        updater.justUpdatedFrom()?.let { from -> Celebration.from = from; nav.go(Routes.UPDATE) }
+        updater.checkQuietly()
+    }
 
     val saved = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize().background(GlypherColors.Black).systemBarsPadding().imePadding()) {
@@ -105,7 +118,9 @@ private fun Navigation(runtime: GlypherRuntime) {
         ) { (_, route) ->
             saved.SaveableStateProvider(route) {
                 when {
-                    route == Routes.MOMENTS -> MomentsScreen(runtime, nav)
+                    route == Routes.TOYS -> ToysScreen(runtime, nav)
+                    route.startsWith("toy/") -> ToyScreen(runtime, route.removePrefix("toy/"), nav)
+                    route == Routes.UPDATE -> UpdateScreen(runtime, nav)
                     route == Routes.HOME -> HomeScreen(runtime, nav)
                     route.startsWith("context/") -> ContextScreen(runtime, route.removePrefix("context/"), nav)
                     route == Routes.NEW_RULE -> NewRuleScreen(runtime, nav)

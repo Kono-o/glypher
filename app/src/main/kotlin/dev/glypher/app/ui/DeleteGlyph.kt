@@ -14,16 +14,16 @@ import dev.glypher.engine.GlypherRuntime
 import kotlinx.coroutines.launch
 
 /**
- * Asks before deleting one of the user's own looks, saying which moments use it. Presets are
+ * Asks before deleting one of the user's own glyphs, saying which events use it. Presets are
  * refused here and again in the repository.
  */
 @Composable
-fun rememberDeleteLook(runtime: GlypherRuntime): (Scene) -> Unit {
+fun rememberDeleteGlyph(runtime: GlypherRuntime): (Scene) -> Unit {
     var asking by remember { mutableStateOf<Scene?>(null) }
     val scope = rememberCoroutineScope()
     val profile = rememberActiveProfile(runtime).profile
     asking?.let { scene ->
-        val users = if (profile == null) emptyList() else Moment.all(profile).filter { c ->
+        val users = if (profile == null) emptyList() else GlyphEvent.all(profile).filter { c ->
             scene.id == c.sceneId(profile) || scene.id in c.action(profile)?.sceneIds.orEmpty() || scene.id in c.shuffle(profile)?.sceneIds.orEmpty()
         }
         AlertDialog(
@@ -32,7 +32,7 @@ fun rememberDeleteLook(runtime: GlypherRuntime): (Scene) -> Unit {
             text = {
                 Text(
                     if (users.isEmpty()) "This can't be undone."
-                    else "Used by ${users.joinToString { it.title }}, which will carry on with another look. This can't be undone.",
+                    else "Used by ${users.joinToString { it.title }}, which will carry on with another glyph. This can't be undone.",
                 )
             },
             confirmButton = {
