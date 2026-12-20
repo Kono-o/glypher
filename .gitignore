@@ -21,3 +21,4 @@ app/libs/*.aar
 captures/
 .externalNativeBuild/
 .cxx/
+__pycache__/
