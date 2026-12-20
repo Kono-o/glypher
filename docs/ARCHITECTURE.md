@@ -87,7 +87,7 @@ compose visible rows lazily. The simulator and Home observe the same director an
 | `GlypherNotificationListener` | `NotificationListenerService` | while notification access granted | Notification events, dismissals, caller name, calls in apps, live progress, media sessions |
 | `MainActivity` | activity | while on screen | Also holds the engine, for the live preview only. No output unless the toy is bound |
 | `Director` | coroutine on a single-thread dispatcher | while engine runs | Evaluate → render → submit → schedule |
-| `ToyHost` | coroutine, 30 fps | while a toy is open | Registers only the sensors the toy asks for, filters them, steps the toy, plays its vibrations. Its frame replaces the director's |
+| `ToyHost` | coroutine, 30 fps | while a toy is open | Registers only the sensors the toy asks for, filters them, steps the toy, plays its vibrations. Its frame replaces the director's. `RuleGame` (`:core:rules`) opens and closes it for rules with a `toyId` |
 | `Updater` | process singleton in `:app` | process | GitHub release check, download, checksum, `PackageInstaller` session (Android enforces the signing key) |
 | `NothingMatrixDriver` | `HandlerThread` | ref-counted | All SDK calls, conflation, dedupe, reconnect |
 

@@ -132,6 +132,19 @@ class GlypherRuntime private constructor(context: Context) {
                 safely("tidy faces") { Faces.keepOnly(appContext, names) }
             }
         }
+        // A rule can start a game: opened when the rule takes over, put away when it's over.
+        scope.launch {
+            val game = dev.glypher.core.rules.RuleGame()
+            val rules = combine(library.profiles, settings.settings) { profiles, s -> (profiles.firstOrNull { it.id == s.activeProfileId } ?: profiles.firstOrNull())?.rules.orEmpty() to s.enabled }
+            combine(director.state, toys.state, rules, _toyBound) { d, t, r, bound -> Triple(d.decision?.base?.ruleId, t, r.first to (r.second && bound)) }.collect { (base, toy, rb) ->
+                val (r, allowed) = rb
+                when (val step = game.step(r, base, toy?.info?.id, toy?.finished != null, allowed, SystemClock.elapsedRealtime())) {
+                    is dev.glypher.core.rules.RuleGame.Step.Open -> safely("start a rule's game") { toys.open(step.toyId, settings.toys.first()[step.toyId]?.options.orEmpty()) }
+                    dev.glypher.core.rules.RuleGame.Step.Close -> toys.close()
+                    dev.glypher.core.rules.RuleGame.Step.Stay -> Unit
+                }
+            }
+        }
         scope.launch { library.profiles.collect { list -> hub.wantsText = list.any { p -> p.who.any { it.enabled && it.isReady && it.words.isNotEmpty() } } } }
         scope.launch {
             safely("seed built-ins") {

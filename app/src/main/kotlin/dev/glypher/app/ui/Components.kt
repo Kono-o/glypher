@@ -46,6 +46,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,7 +86,11 @@ fun Page(
     Column(modifier.fillMaxSize().background(GlypherColors.Black)) {
         PageHeader(title, onBack, actions)
         BoxWithConstraints(Modifier.weight(1f)) {
-            val pin = maxHeight >= 540.dp
+            // Decided by the tallest the page has been, not the room left over: the keyboard coming
+            // up must not move a search field into the list, which would drop focus and close it.
+            var tallest by remember { mutableStateOf(0.dp) }
+            if (maxHeight > tallest) tallest = maxHeight
+            val pin = tallest >= 540.dp
             Column {
                 if (pin) pinned?.invoke()
                 key(section) {

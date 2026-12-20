@@ -357,6 +357,12 @@ data class RuleAction(
     val variants: List<LookVariant> = emptyList(),
     /** Finishing effects laid over the whole picture. Null uses the app-wide one; empty means none. */
     val effects: List<LayerEffect>? = null,
+    /**
+     * A toy or game (by its id in the toy box) to start when the rule takes over, instead of only
+     * showing [sceneId]. A rule held by a state plays it for as long as the state lasts; one started
+     * by an event plays one round.
+     */
+    val toyId: String? = null,
 ) {
     /** Every look this action can show, main look first. */
     val sceneIds: List<String> get() = (listOf(sceneId) + shuffle?.sceneIds.orEmpty() + variants.mapNotNull { it.sceneId } + listOfNotNull(enterSceneId, exitSceneId)).distinct()

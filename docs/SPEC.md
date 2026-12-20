@@ -218,7 +218,10 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
   be added to either list, "Other apps" decides for the rest (default on), and Reset goes back to the
   shipped lists (`MediaPlayers`). Choices are app-wide settings. A player that isn't allowed doesn't
   count as playing at all, so its title doesn't reach `{media.title}` either.
-- **Custom rules**: any trigger can have rules of the user's own, which they can rename and delete.
+- **Custom rules**: any trigger can have rules of the user's own, which they can rename and delete
+  (bin in the rule's header, or hold it on Home; always after a confirmation). Built-in events can
+  only be switched off. People & apps rules are deleted the same way, and connections the user made
+  in Flow have a Remove button.
 - **Hand-overs per pair**: the profile can name an effect for one source → destination (e.g. Clock →
   Charging = Zap, and something else on the way back). It beats the rule's own transition.
 - **Priority** = order in the list; drag to reorder. Highest active takeover wins; up to 2 overlays
@@ -295,8 +298,15 @@ rule trace, event log; export as text).
 
 ### 6.13 Toys and tools
 
-Opened from the app, never by an event. While one is open its frames go to the matrix even if
-another Always-on toy is selected, because the user asked for it; closing it hands the matrix back.
+Opened from the app, or by a rule the user set up to start one. While one opened from the app is
+open its frames go to the matrix even if another Always-on toy is selected, because the user asked
+for it; closing it hands the matrix back.
+
+- **Started by a rule** ("Start a game" on any rule): only while Glypher is the Always-on Glyph Toy,
+  and never over a toy that is already open. A rule held by a state (face down, charging…) plays it
+  while the state lasts; one started by an event (a shake, a flip) plays one round and goes back a
+  few seconds after it ends. A game the user closes or swaps is left alone, and none runs past 15
+  minutes. It starts with the options last chosen for that toy.
 
 - **Input**: tilt, shake, tap, swipe, the volume keys, heading, light, magnetic field and loudness.
   Every sensor only runs while a toy that uses it is open. Readings are smoothed with a filter that

@@ -244,7 +244,7 @@ private fun AppsDialog(chosen: List<String>, onClose: () -> Unit, change: (List<
         value = withContext(Dispatchers.IO) { installedApps(context) }.sortedBy { a -> (if (a.id in chosen) -1 else CHAT_APPS.indexOf(a.id).takeIf { it >= 0 } ?: CHAT_APPS.size) }
     }
     var query by remember { mutableStateOf("") }
-    val shown = apps.filter { it.name.contains(query.trim(), true) }
+    val shown = apps.filter { it.name.contains(query.trim(), true) || it.id.contains(query.trim(), true) }
     Page("Apps", onClose, actions = { Pill("Done", primary = true, onClick = onClose) }, pinned = { Box(Modifier.padding(bottom = 12.dp)) { SearchField("Search apps", query) { query = it } } }) {
         itemsIndexed(shown, key = { _, a -> a.id }) { i, app ->
             Box(Modifier.padding(horizontal = 16.dp, vertical = 1.dp)) {

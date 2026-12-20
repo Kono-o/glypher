@@ -134,8 +134,9 @@ internal fun AppPickerDialog(onClose: () -> Unit, onPick: (InstalledApp) -> Unit
     val context = LocalContext.current
     val apps by produceState(emptyList<InstalledApp>()) { value = withContext(Dispatchers.IO) { installedApps(context) } }
     var query by remember { mutableStateOf("") }
-    val shown = apps.filter { it.name.contains(query.trim(), true) }
+    val shown = apps.filter { it.name.contains(query.trim(), true) || it.id.contains(query.trim(), true) }
     Page("Choose an app", onClose, pinned = { Box(Modifier.padding(bottom = 12.dp)) { SearchField("Search apps", query) { query = it } } }) {
+        if (shown.isEmpty()) item("none") { Text(if (apps.isEmpty()) "Finding your apps…" else "No app called that.", Modifier.padding(24.dp), color = GlypherColors.Muted) }
         itemsIndexed(shown, key = { _, a -> a.id }) { i, app ->
             Box(Modifier.padding(horizontal = 16.dp, vertical = 1.dp)) {
                 NavRow(groupShape(i, shown.size), app.name, leading = { Image(app.icon, null, Modifier.size(40.dp)) }) { onPick(app) }

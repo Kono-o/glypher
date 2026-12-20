@@ -120,6 +120,8 @@ internal fun RulePanel(rule: Rule, custom: Boolean, update: ((Rule) -> Rule) -> 
         Modifier.padding(horizontal = 24.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
     )
 
+    RuleGameRow(rule, update)
+
     SectionHeader("Only if")
     Column(Modifier.padding(horizontal = 16.dp)) {
         Card {
