@@ -61,10 +61,11 @@ class MediaDump {
             },
         )
         // People & apps: pictures, and the phone-style signals.
-        for ((file, ids) in listOf("people" to PEOPLE, "signals" to SIGNALS)) File(out, file).writeText(
+        for ((file, ids) in listOf("people" to PEOPLE, "animals" to ANIMALS, "signals" to SIGNALS)) File(out, file).writeText(
             ids.joinToString("\n") { id ->
                 // Short ones play again and again, with a moment of dark in between.
-                val round = (scenes.getValue(id).layers.single().source as dev.glypher.core.model.FramesSource).frames.sumOf { it.durationMs } + 350L
+                val duration = (scenes.getValue(id).layers.single().source as dev.glypher.core.model.FramesSource).frames.sumOf { it.durationMs }
+                val round = duration + if (id.startsWith("notification.")) 350L else 0L
                 (listOf(id) + (0 until WALL_FRAMES).map { look(id, it * 70L % round).toBase64() }).joinToString("|")
             },
         )
@@ -96,11 +97,19 @@ class MediaDump {
                 "ambient.snake+ambient.plasma bluetooth.atom+bluetooth.waves unlock.door+lock.snap fun.cool+camera.smile " +
                 "nav.radar+nav.pin battery.crown+battery.skull ambient.moon+ambient.fireflies torch.sunrise+screenshot"
             ).split(" ").map { it.substringBefore('+') to it.substringAfter('+') }
+        val ANIMALS = (
+            "cat dog rabbit mouse pig chicken duck " +
+                "fish crab pufferfish angelfish stingray seahorse lobster " +
+                "whale shark octopus jellyfish squid starfish seal " +
+                "cat-face puppy panda bear fox monkey koala " +
+                "bird owl penguin butterfly bee bat spider " +
+                "elephant turtle snail snake frog dino unicorn"
+            ).split(" ").map { "portrait.animals.$it" }
         val PEOPLE = (
-            "animals.cat animals.dog animals.bird animals.fish animals.frog animals.octopus animals.bee animals.crab " +
+            "apps.whatsapp apps.discord apps.instagram apps.telegram apps.signal apps.messenger apps.snapchat apps.github " +
                 "faces.laughing faces.wink faces.in-love faces.cool faces.ghost faces.robot faces.alien faces.ninja " +
                 "people.running people.dancing people.jumping people.lifting people.kicking people.waving people.superhero people.family " +
-                "apps.whatsapp apps.discord apps.instagram apps.telegram symbols.heart-beat objects.rocket-launch objects.gift-box objects.bomb"
+                "symbols.heart-beat symbols.infinity objects.rocket-launch objects.gift-box objects.bomb objects.rain-cloud objects.campfire objects.saturn"
             ).split(" ").map { "portrait.$it" }
         val SIGNALS = (
             "call.signal.stroll call.signal.rotary call.signal.cradle call.signal.doors call.signal.puddle call.signal.propeller call.signal.pinball call.signal.eclipse " +

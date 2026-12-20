@@ -16,6 +16,8 @@
 <p align="center">
   <a href="#install"><b>Install</b></a> ·
   <a href="#events">Events</a> ·
+  <a href="#people--apps">People &amp; apps</a> ·
+  <a href="#animals">Animals</a> ·
   <a href="#toys">Toys</a> ·
   <a href="#studio">Studio</a> ·
   <a href="#flow">Flow</a> ·
@@ -31,7 +33,7 @@ with liquid, every photo you take develops in its own way. Then it lets you draw
 
 <table align="center">
   <tr align="center">
-    <td><h3>675</h3>glyphs</td>
+    <td><h3>687</h3>glyphs</td>
     <td><h3>57</h3>events</td>
     <td><h3>53</h3>toys, games, tools</td>
     <td><h3>44</h3>effects</td>
@@ -49,12 +51,35 @@ has several glyphs and can take turns between them, so no two photos look the sa
 
 ## People & apps
 
-Like Nothing's Essential Notifications: give a friend, a group chat or an app its own glyph for messages and for
-calls, in WhatsApp, Discord, Instagram, Telegram or any other app. Choose from 163 moving pictures (animals, faces,
-people, app logos, symbols) and 64 ringtone and notification glyphs drawn in the style of the phone's own.
+Give a friend, a group chat or an app its own lights. A cat can greet you when Sam writes on WhatsApp,
+a rocket can launch when Sam calls, and a little robot can watch over your Discord server.
 
-<p align="center"><img src="docs/media/people.gif" alt="Thirty-two moving pictures: animals, faces, people, app logos and objects" width="100%"></p>
-<p align="center"><img src="docs/media/signals.gif" alt="Sixteen ringtone and notification glyphs, every LED fully on or off" width="100%"></p>
+Open **Home → People & apps → + New**. Pick a contact, choose a recent sender or type the name as it appears
+in the notification. Choose the apps, then pick separate glyphs for messages and calls. Turn on **Stay lit until seen**
+to keep the glyph on the matrix until you dismiss the matching notifications.
+
+Glypher uses the names and call details that apps share in their notifications. If an app hides the sender,
+you can still set a glyph for the whole app.
+
+### Moving pictures
+
+Choose from **175 pictures** across seven shelves. Here are some app icons, faces, people, symbols and objects.
+
+<p align="center"><img src="docs/media/people.gif" alt="32 animated pictures including WhatsApp, Discord, Instagram, Telegram, a waving figure and a launching rocket" width="100%"></p>
+
+### Animals
+
+All **42 animals** in the picker, from the cat flicking its tail to the pufferfish inflating.
+Look for the snapping crab and the stingray in the second row.
+
+<p align="center"><img src="docs/media/animals.gif" alt="42 animated animal glyphs including a seated cat and dog, two rows of sea creatures, birds, insects and a dinosaur" width="100%"></p>
+
+### Calls and notifications
+
+Pick from **32 ringtone animations** and **32 notification animations**. Calls loop while the phone rings.
+Message alerts finish in the dark so you can tell two quick messages apart. Your sounds stay the same.
+
+<p align="center"><img src="docs/media/signals.gif" alt="Eight looping call animations above eight short alerts including Drip, Jackpot and Sprout" width="100%"></p>
 
 ## Toys
 

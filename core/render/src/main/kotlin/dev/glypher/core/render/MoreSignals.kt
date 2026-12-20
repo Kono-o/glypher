@@ -55,13 +55,19 @@ internal object MoreSignals {
             t < 3.6 && (shell || reel(3.0) || reel(9.0))
         },
         call("cradle", "Cradle", "Three balls on strings pass a push along", 3.6) { x, y, t ->
-            val s = t % 1.2
-            val swing = sin(s / 1.2 * 2 * PI)
+            // The outer bob can travel only two columns before it hits the circular mask.
+            val swing = sin(t * 2 * PI / 1.2)
             (0..2).any { n ->
-                val a = if (n == 0 && swing < 0) swing * 0.75 else if (n == 2 && swing > 0) swing * 0.75 else 0.0
-                val hang = 3.0 + n * 3
-                val bx = hang + 7.2 * sin(a); val by = 1.5 + 7.2 * cos(a)
-                far(x, y, bx, by) < 1.25 || y % 2 == 0 && y > 1 && y < by - 1 && abs(x - (hang + (y - 1.5) * kotlin.math.tan(a))) < 0.5
+                val pivot = 3 + n * 3
+                val arc = when (n) {
+                    0 -> minOf(swing, 0.0)
+                    2 -> maxOf(swing, 0.0)
+                    else -> 0.0
+                }
+                val bx = pivot + (2 * arc).roundToInt()
+                val by = 8 - (arc * arc).roundToInt()
+                val string = y in 2..5 && y % 2 == 1 && x == pivot + ((bx - pivot) * (y - 1.0) / (by - 1)).roundToInt()
+                y == 1 && x == pivot || string || abs(x - bx) + abs(y - by) <= 1
             }
         },
         call("doors", "Lift", "Ping. The doors open, somebody waves, and they close", 4.4) { x, y, t ->
@@ -211,7 +217,17 @@ internal object MoreSignals {
 
     val notes = listOf(
         note("drip", "Drip", "One drop, one ring", 1.1) { x, y, t ->
-            t < 0.3 && x == 6 && abs(y - (t / 0.3) * 7 + 1) < 1.1 || t in 0.3..0.4 && y == 6 && abs(x - 6) < 2 || t in 0.35..0.85 && ring(x, y, (t - 0.3) * 12) || t in 0.5..0.6 && x == 6 && y == 3
+            val dx = abs(x - 6)
+            val impact = t - 0.35
+            if (impact < 0) {
+                val tip = (7 * (t / 0.35) * (t / 0.35)).roundToInt()
+                return@note x == 6 && y in tip - 2..tip || dx == 1 && y == tip - 1
+            }
+            val splash = hump(impact / 0.35)
+            val spray = impact < 0.35 && dx == 1 + (impact * 12).roundToInt() && y == 7 - (4 * splash).roundToInt()
+            val ripple = hypot(dx.toDouble(), (y - 8) * 2.0)
+            spray || impact < 0.55 && abs(ripple - impact * 13) < 0.7 ||
+                impact in 0.25..0.55 && abs(ripple - (impact - 0.25) * 10) < 0.6
         },
         note("zip", "Zip", "Opens all the way down", 1.1) { x, y, t ->
             val pull = t / 0.5 * 13
@@ -268,11 +284,20 @@ internal object MoreSignals {
             pips || face != 0 && k < 5 && k % 2 == 0 && box(x, y) == 6
         },
         note("jackpot", "Jackpot", "Three reels, one line", 1.3) { x, y, t ->
-            val reel = when (x) { in 1..3 -> 0; in 5..7 -> 1; in 9..11 -> 2; else -> return@note false }
-            val stop = 0.25 + reel * 0.18
-            val u = x - 2 - reel * 4
-            if (t < stop) (y + (t * 40).toInt() + reel * 2) % 4 < 2 && (u == 0 || (y + (t * 40).toInt()) % 4 == 0)
-            else t < 0.75 && abs(y - 6) < 2 && (abs(u) + abs(y - 6) < 2) || t in 0.82..0.92 && y == 6 || t in 1.0..1.1 && y == 6
+            val reel = (x - 1) / 4
+            val column = x - 1 - reel * 4
+            if (column !in 0..2 || y !in 3..9 || t >= 1.1) return@note false
+            // Scroll the same strip of sevens to a stop, one reel at a time.
+            val steps = (6 + 4 * reel - (t * 20).toInt()).coerceAtLeast(0)
+            val row = (y - 4 + steps).mod(7)
+            val seven = when (row) {
+                0 -> true
+                1 -> column == 2
+                2 -> column == 1
+                3, 4 -> column == 0
+                else -> false
+            }
+            if (t in 0.85..0.95) !seven else seven
         },
         note("orbit", "Lap", "Once round the edge, as fast as it can", 1.0) { x, y, t ->
             val head = ease(t / 0.6) * 1.0
@@ -310,12 +335,19 @@ internal object MoreSignals {
             }
         },
         note("sprout", "Sprout", "Something grew", 1.3) { x, y, t ->
-            val tall = ease(t / 0.4) * 7
-            val stem = x == 6 && y <= 11 && y > 11 - tall
-            val leaf = ease((t - 0.35) / 0.25) * 4.5
-            val lu = abs(x - 6); val lv = 5 - y
-            val leaves = leaf > 0.5 && lu in 1..leaf.toInt() && (lv == lu / 2 + 1 || lv == lu / 2 || lu in 2..3 && lv == 3)
-            t < 0.95 && (stem || leaves || y == 11 && lu < 3) || t in 1.02..1.12 && leaves
+            val dx = abs(x - 6)
+            val tip = 10 - (5 * ease(t / 0.4)).roundToInt()
+            val shoot = x == 6 && y in tip..10
+            val soil = y == 11 && dx <= 3
+            val growth = ease((t - if (x < 6) 0.25 else 0.4) / 0.3)
+            val leaf = dx in 1..(4 * growth).roundToInt() && when (dx) {
+                1 -> y in 5..6
+                2 -> y in 4..6
+                3 -> y in 3..5
+                else -> y in 3..4
+            }
+            val spark = t in 0.7..0.95 && abs(y - 1) + dx == (if (t < 0.8) 0 else 1)
+            t < 1.1 && (soil || shoot || leaf || spark)
         },
         note("static", "Static", "Noise, then one clear dot", 1.1) { x, y, t ->
             val k = (t / 0.05).toInt()

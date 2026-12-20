@@ -271,7 +271,7 @@ rule trace, event log; export as text).
 - 32 ringtone and 32 notification glyphs in the manner of the phone's own (tag `signal`): every LED
   fully on or off, shades as dot patterns, symmetric, snappy, with dark pauses. They are original
   drawings, not copies of Nothing's. Notification ones end dark so two in a row read as two knocks.
-- 163 pictures for people and apps (category `PORTRAIT`) on seven shelves: animals, faces, people,
+- 175 pictures for people and apps (category `PORTRAIT`) on seven shelves: animals, faces, people,
   apps, symbols, objects, shapes. Each is one to six drawings plus a script of moves (shift, squash,
   lean, turn, wave, glint, sparks…) giving at least four different frames. The picture picker shows
   them by shelf, then the event's own glyphs, the user's and everything.

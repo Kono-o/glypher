@@ -96,15 +96,15 @@ internal object PortraitMoves {
     )
 
     private const val SCRIPT = """
-Cat @240 a b a b as bs ak b
+Cat @145 a:450 b c d:300 e f e d c b
 Cat face @200 a:800 b:130 a:250 ak:260 a aj:260
-Dog @140 a b a^ b a b as:200 b
+Dog @105 a:330 b c d e f e d c b a b c b
 Puppy @220 a:600 b:140 a ak b aj
 Rabbit @160 a:500 b:200 a b as a^ a^:90 as
 Bird @110 a b^ a^ b a< b^ a b>
 Duck @220 a b a^ b> a> b^
-Fish @150 a az1 b> bz2 a< az3
-Whale @300 a b a^ b^ az1 b
+Fish @150 a b c d e f
+Whale @115 a:440 b c d e f:180 a
 Shark @170 a az1 b> bz2 a az3
 Octopus @190 a b as b^ a^ bs
 Jellyfish @220 a as b^ b a^ bs
@@ -123,9 +123,21 @@ Butterfly @110 a b an b^ a^ b
 Bee @90 a b a^ b^ a> b> a b<
 Bat @110 a b^ a^ b a b^
 Spider @190 a b a^ b^ av bv
-Crab @170 a b a> b> a b a< b<
+Crab @135 a:320 b a c a d e f e d
 Dino @180 a b a^ bk a b as
 Unicorn @180 a ak a*1 a*2 a*3 aj
+Pufferfish @125 a:400 b c d:350 c b
+Angelfish @170 a b c b a d
+Stingray @180 a b c^ d^ c b
+Seahorse @200 a b c d c b
+Lobster @130 a b a c a d e d
+Squid @150 a b c^ d^ e d
+Starfish @190 a b c d c b
+Seal @170 a:360 b c d:200 c b
+Koala @160 a:450 b c:240 b a d:110
+Pig @160 a:460 b c b a d:100
+Mouse @150 a:450 b c b a d:120
+Chicken @140 a:330 b c d c b
 Happy @180 a:900 b:130 a a[:350 a a]:350
 Laughing @110 a b a{ b a} b{ a b}
 Wink @180 a:700 a[:200 a b:350 b]:200 a{
@@ -138,11 +150,11 @@ Cool @190 a:800 b ag1:90 ag2:90 ag3:90 ag4:90 b}
 Cheeky @170 a b a[ b[ a] b]
 Nerd @190 a:700 b a[:300 b a]:300 a{
 Dead @260 a b a{ b} a[ a]
-Robot @190 a b a[ b] a^ b
+Robot @110 a:450 b c d c b a e:100
 Alien @220 a:600 b:140 a ak b^ aj
 Ninja @190 a:700 b:130 a[:300 a:130 a]:300 a{
 Pirate @220 a:600 b:200 ah a ak aj
-Ghost @190 a az1 b^ bz2 a^ az3
+Ghost @160 a:280 b c^ d^:260 e^ f
 Pumpkin @120 a b a{ b ag2 b
 Moustache @200 a b a^ b ak aj
 Running @85 a b c d e f
@@ -166,10 +178,10 @@ Thumbs up @150 a b a^ b^ a^*1 b*2 a*3
 Peace @190 a:500 ak a aj a*1 a*2
 Rock on @140 a b ak bk aj bj
 Muscle @170 a:300 b b^ b*1 b*2 b*3 a
-WhatsApp @90 a:500 a[ b a] b{ a[ b a]
-Instagram @130 a:500 b ag1 ag2 ag3 ag4 ag5
-Discord @180 a:600 b:130 a ak a^ aj
-Telegram @130 a b a^> b^ a< b*1 a*2
+WhatsApp @95 a:680 b c b a:220 d e d
+Instagram @90 a:720 b c d:110 c b a:210 e
+Discord @140 a:520 b:320 a c:320 a d:100 e:70 d:90
+Telegram @95 a:600 a< b^> c^> d^> e^> a^> a^
 Messenger @150 a b a^ bs a{ b}
 Signal @170 a b ar1 br1 a^ b
 Snapchat @190 a az1 a^ ak aj as
@@ -225,7 +237,7 @@ Cube @170 a an b bn a^ b
 Spiral @110 a b ar6 br6 ar12 br12 ar18 br18
 Moire @130 a b ak bk aj bj
 Wave @110 a b c d a^ c^
-Rocket launch @110 a b^ a< b^2 a> b a^
+Rocket launch @95 a b c^ d^ e^ f^
 Balloon @260 a ak b^ b aj a^
 Birthday @150 a b a^ b a*1 b*2 a*3
 Cheers @180 a:300 b b*1 b*2 a< a
@@ -258,6 +270,6 @@ Mushroom @220 a:500 b as a^ ak aj
 Lightning @70 a:130 ai b:200 ad b a:200 au3 au1
 Saturn @190 a ak b bk aj bj
 Campfire @110 a b aw1 bw2 a*1 b*2 aw3
-Rain cloud @130 a b a> b> as b^
+Rain cloud @115 a b c d e f
 """
 }
