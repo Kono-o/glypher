@@ -1,5 +1,7 @@
 package dev.glypher.app.ui.studio
 
+import dev.glypher.app.ui.Tiles
+import dev.glypher.app.ui.Deed
 import dev.glypher.app.ui.Segments
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -241,24 +243,32 @@ private fun FramesInspector(state: EditorState, layer: Layer, src: FramesSource)
                 }
             }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("+ Blank") { state.editFrames { it.add(state.frameIndex + 1, FrameData(Frame.BLANK.toBase64(), it[state.frameIndex].durationMs)) }; state.selectFrame(state.frameIndex + 1) }
-            Pill("Duplicate") { state.editFrames { it.add(state.frameIndex + 1, it[state.frameIndex]) }; state.selectFrame(state.frameIndex + 1) }
-            Pill("◀") { val i = state.frameIndex; if (i > 0) { state.editFrames { l -> l.add(i - 1, l.removeAt(i)) }; state.selectFrame(i - 1) } }
-            Pill("▶") { val i = state.frameIndex; if (i < src.frames.lastIndex) { state.editFrames { l -> l.add(i + 1, l.removeAt(i)) }; state.selectFrame(i + 1) } }
-            Pill("Copy") { state.copied = src.frames.getOrNull(state.frameIndex)?.pixels }
-            state.copied?.let { px -> Pill("Paste") { state.editFrames { it[state.frameIndex] = it[state.frameIndex].copy(pixels = px) } } }
-            if (src.frames.size > 1) {
-                Pill("Blend to next") { state.blendToNext() }
-                Pill("Reverse all") { state.editFrames { it.reverse() } }
-                Pill("Delete") { state.editFrames { if (it.size > 1) it.removeAt(state.frameIndex) } }
-            }
-        }
+        val at = state.frameIndex
+        val many = src.frames.size > 1
+        Tiles(
+            listOf(
+                Deed("New") { state.editFrames { it.add(at + 1, FrameData(Frame.BLANK.toBase64(), it[at].durationMs)) }; state.selectFrame(at + 1) },
+                Deed("Duplicate") { state.editFrames { it.add(at + 1, it[at]) }; state.selectFrame(at + 1) },
+                Deed("Copy") { state.copied = src.frames.getOrNull(at)?.pixels },
+                Deed("Paste", state.copied != null) { state.copied?.let { px -> state.editFrames { it[at] = it[at].copy(pixels = px) } } },
+                Deed("Earlier", at > 0) { state.editFrames { l -> l.add(at - 1, l.removeAt(at)) }; state.selectFrame(at - 1) },
+                Deed("Later", at < src.frames.lastIndex) { state.editFrames { l -> l.add(at + 1, l.removeAt(at)) }; state.selectFrame(at + 1) },
+                Deed("Blend on", many) { state.blendToNext() },
+                Deed("Delete", many) { state.editFrames { if (it.size > 1) it.removeAt(at) } },
+            ),
+            4, Modifier.padding(top = 6.dp),
+        )
         src.frames.getOrNull(state.frameIndex)?.let { f ->
             CommitSlider("Frame length", f.durationMs.toFloat(), 30f..2000f, { "${it.roundToInt()}ms" }) { v ->
                 state.editFrames { it[state.frameIndex] = it[state.frameIndex].copy(durationMs = v.roundToInt()) }
             }
-            if (src.frames.size > 1) Pill("Use this length for every frame", fill = GlypherColors.Outline) { state.editFrames { l -> l.indices.forEach { i -> l[i] = l[i].copy(durationMs = f.durationMs) } } }
+            if (many) Tiles(
+                listOf(
+                    Deed("Same for every frame") { state.editFrames { l -> l.indices.forEach { i -> l[i] = l[i].copy(durationMs = f.durationMs) } } },
+                    Deed("Reverse the order") { state.editFrames { it.reverse() } },
+                ),
+                2,
+            )
         }
         Text("Playback", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
         PillRow(listOf("Loop" to LoopMode.LOOP, "Once" to LoopMode.ONCE, "Bounce" to LoopMode.PING_PONG), src.loop) { m ->
@@ -275,18 +285,26 @@ private fun FramesInspector(state: EditorState, layer: Layer, src: FramesSource)
         CommitSlider("Brightness", state.brush, 16f..255f, { "${(it * 100 / 255).roundToInt()}%" }) { state.brush = it }
         ToggleLine("Onion skin", "Show the previous frame faintly", state.onion) { state.onion = it }
         if (src.frames.size > 1) ToggleLine("Change every frame", "Moves, flips, stamps and clears apply to the whole animation", state.everyFrame) { state.everyFrame = it }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("←") { state.reshape { m -> shift(m, -1, 0) } }
-            Pill("↑") { state.reshape { m -> shift(m, 0, -1) } }
-            Pill("↓") { state.reshape { m -> shift(m, 0, 1) } }
-            Pill("→") { state.reshape { m -> shift(m, 1, 0) } }
-            Pill("Flip ↔") { state.reshape { m -> remap(m) { x, y -> 12 - x to y } } }
-            Pill("Flip ↕") { state.reshape { m -> remap(m) { x, y -> x to 12 - y } } }
-            Pill("Turn 90°") { state.reshape { m -> remap(m) { x, y -> y to 12 - x } } }
-            Pill("Dim") { state.reshape { m -> val c = m.toFrame(); for (y in 0 until 13) for (x in 0 until 13) m[x, y] = c[x, y] * 2 / 3 } }
-            Pill("Invert") { state.reshape { it.invert() } }
-            Pill("Clear") { state.reshape { it.clear() } }
-        }
+        Tiles(
+            listOf(
+                Deed("←") { state.reshape { m -> shift(m, -1, 0) } },
+                Deed("↑") { state.reshape { m -> shift(m, 0, -1) } },
+                Deed("↓") { state.reshape { m -> shift(m, 0, 1) } },
+                Deed("→") { state.reshape { m -> shift(m, 1, 0) } },
+            ),
+            4,
+        )
+        Tiles(
+            listOf(
+                Deed("Flip ↔") { state.reshape { m -> remap(m) { x, y -> 12 - x to y } } },
+                Deed("Flip ↕") { state.reshape { m -> remap(m) { x, y -> x to 12 - y } } },
+                Deed("Turn 90°") { state.reshape { m -> remap(m) { x, y -> y to 12 - x } } },
+                Deed("Dim") { state.reshape { m -> val c = m.toFrame(); for (y in 0 until 13) for (x in 0 until 13) m[x, y] = c[x, y] * 2 / 3 } },
+                Deed("Invert") { state.reshape { it.invert() } },
+                Deed("Clear") { state.reshape { it.clear() } },
+            ),
+            3,
+        )
         Text("Stamp an icon", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White, modifier = Modifier.padding(top = 8.dp))
         IconShelves { icon ->
             state.reshape { m -> for (i in 0 until MatrixSpec.CELLS) if (icon.frame[i] > 0) m[i % 13, i / 13] = maxOf(m[i % 13, i / 13], icon.frame[i] * state.brush.toInt() / 255) }

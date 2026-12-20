@@ -1,5 +1,9 @@
 package dev.glypher.app.ui.studio
 
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.glypher.app.ui.LocalPillFill
+import dev.glypher.app.ui.Tiles
+import dev.glypher.app.ui.Deed
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -236,14 +240,24 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
                             }
                             IconTap(if (layer.visible) "Hide ${layer.name}" else "Show ${layer.name}", { state.updateLayer(layer.id) { it.copy(visible = !it.visible) } }) { EyeIcon(layer.visible) }
                         }
-                        if (sel) Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Pill("Edit", primary = true) { panel = 1 }
-                            IconTap("Move up", { state.moveSelected(1) }) { ArrowIcon(up = true, enabled = layer != state.scene.layers.last()) }
-                            IconTap("Move down", { state.moveSelected(-1) }) { ArrowIcon(up = false, enabled = layer != state.scene.layers.first()) }
-                            if (remember(layer) { LayerParts.split(layer) != null }) Pill("Split into parts", fill = GlypherColors.Outline) { state.splitSelected() }
-                            if (layer.source !is FramesSource || layer.effects.isNotEmpty() || layer.keyframes.isNotEmpty()) Pill("Turn into drawing", fill = GlypherColors.Outline) { state.drawSelected(compositor, ctx) }
-                            Pill("Duplicate", fill = GlypherColors.Outline) { state.duplicateSelected() }
-                            Pill("Delete", fill = GlypherColors.Outline) { state.deleteSelected() }
+                        if (sel) CompositionLocalProvider(LocalPillFill provides GlypherColors.Outline) {
+                            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Pill("Edit", Modifier.weight(1f), primary = true) { panel = 1 }
+                                    IconTap("Move up", { state.moveSelected(1) }) { ArrowIcon(up = true, enabled = layer != state.scene.layers.last()) }
+                                    IconTap("Move down", { state.moveSelected(-1) }) { ArrowIcon(up = false, enabled = layer != state.scene.layers.first()) }
+                                }
+                                Tiles(
+                                    listOfNotNull(
+                                        Deed("Split into parts") { state.splitSelected() }.takeIf { remember(layer) { LayerParts.split(layer) != null } },
+                                        Deed("Turn into drawing") { state.drawSelected(compositor, ctx) }
+                                            .takeIf { layer.source !is FramesSource || layer.effects.isNotEmpty() || layer.keyframes.isNotEmpty() },
+                                        Deed("Duplicate") { state.duplicateSelected() },
+                                        Deed("Delete") { state.deleteSelected() },
+                                    ),
+                                    2,
+                                )
+                            }
                         }
                     }
                 }
@@ -264,10 +278,9 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
             val scene = state.scene
             InspectorSection("Length") {
                 CommitSlider("One round", state.length.toFloat(), 300f..15_000f, { "%.1fs".format(it / 1000f) }) { v -> state.setLength(((v / 100f).roundToInt() * 100).toLong(), stretch) }
-                Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Half", fill = GlypherColors.Outline) { state.setLength(state.length / 2, stretch) }
-                    Pill("Double", fill = GlypherColors.Outline) { state.setLength(state.length * 2, stretch) }
-                }
+                Tiles(
+                    listOf(Deed("Half") { state.setLength(state.length / 2, stretch) }, Deed("Double") { state.setLength(state.length * 2, stretch) }), 2,
+                )
                 ToggleLine("Stretch everything", if (stretch) "Every layer speeds up or slows down to fit" else "Layers keep their timing; only the end moves", stretch) { stretch = it }
                 Text("For one-time events (like Paired) the glyph plays once for this long. Otherwise it repeats.", style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted)
             }

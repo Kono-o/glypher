@@ -1,5 +1,7 @@
 package dev.glypher.app.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.Role
@@ -114,6 +116,28 @@ fun <T> ChoiceRow(shape: Shape, title: String, options: List<Pair<String, T>>, s
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = C.White, modifier = Modifier.padding(bottom = 4.dp))
                 Segments(options, selected, onSelect)
+            }
+        }
+    }
+}
+
+/** One thing to do, for [Tiles]. */
+class Deed(val label: String, val enabled: Boolean = true, val run: () -> Unit)
+
+/** A keypad of actions: equal tiles in rows, so nothing hides past the edge and fingers learn the places. */
+@Composable
+fun Tiles(deeds: List<Deed>, columns: Int, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        deeds.chunked(columns).forEach { line ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                line.forEach { deed ->
+                    Box(
+                        Modifier.weight(1f).press(RoundedCornerShape(14.dp), LocalPillFill.current, enabled = deed.enabled, onClick = deed.run).heightIn(min = 50.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(deed.label, style = MaterialTheme.typography.bodyMedium, color = if (deed.enabled) C.White else C.Faint, textAlign = TextAlign.Center) }
+                }
+                // The last row keeps the same tile width.
+                repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

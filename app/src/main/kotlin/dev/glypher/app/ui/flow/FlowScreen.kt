@@ -1,5 +1,9 @@
 package dev.glypher.app.ui.flow
 
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.glypher.app.ui.LocalPillFill
+import dev.glypher.app.ui.Tiles
+import dev.glypher.app.ui.Deed
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -379,9 +383,14 @@ private fun StopSheet(runtime: GlypherRuntime, view: FlowView, key: String, save
                 if (rank < profile.rules.lastIndex) "Covers ${view.title(profile.rules[rank + 1].id)}${if (rank < profile.rules.lastIndex - 1) " and everything after it" else ""}." else "Covers only the clock.",
             Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
         )
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (rank > 0) Pill("More important", fill = GlypherColors.Outline) { save(profile.moveRule(rule.id, rank - 1)) }
-            if (rank < profile.rules.lastIndex) Pill("Less important", fill = GlypherColors.Outline) { save(profile.moveRule(rule.id, rank + 1)) }
+        CompositionLocalProvider(LocalPillFill provides GlypherColors.Outline) {
+            Tiles(
+                listOf(
+                    Deed("More important", rank > 0) { save(profile.moveRule(rule.id, rank - 1)) },
+                    Deed("Less important", rank < profile.rules.lastIndex) { save(profile.moveRule(rule.id, rank + 1)) },
+                ),
+                2, Modifier.padding(horizontal = 16.dp),
+            )
         }
     }
     if (!Stories.handsOver(profile, key)) {

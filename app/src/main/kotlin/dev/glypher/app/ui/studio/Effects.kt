@@ -1,5 +1,6 @@
 package dev.glypher.app.ui.studio
 
+import dev.glypher.app.ui.Segments
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -96,7 +97,7 @@ internal fun EffectsInspector(state: EditorState, layer: Layer, ctx: RenderConte
 
     InspectorSection("Speed") {
         CommitSlider("This layer runs at", layer.speed, 0.1f..4f, { "%.2f×".format(it) }) { v -> set { it.copy(speed = if (v in 0.93f..1.07f) 1f else v) } }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(0.5f, 1f, 2f).forEach { k -> Pill(if (k == 0.5f) "½×" else "${k.toInt()}×", selected = layer.speed == k, fill = GlypherColors.Outline) { set { it.copy(speed = k) } } } }
+        Segments(listOf("½×" to 0.5f, "1×" to 1f, "2×" to 2f), layer.speed) { k -> set { it.copy(speed = k) } }
     }
 }
 
