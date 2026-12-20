@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +53,7 @@ import dev.glypher.app.ui.NavRow
 import dev.glypher.app.ui.Navigator
 import dev.glypher.app.ui.Page
 import dev.glypher.app.ui.Pill
+import dev.glypher.app.ui.Routes
 import dev.glypher.app.ui.ScenePreview
 import dev.glypher.app.ui.SectionHeader
 import dev.glypher.app.ui.ToggleRow
@@ -79,6 +83,37 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
+/** Only Home presents automatic offers. Manual checks already show the same notes in Updates. */
+@Composable
+internal fun UpdatePrompt(updater: Updater, nav: Navigator) {
+    val state by updater.state.collectAsStateWithLifecycle()
+    val offer = (state as? UpdateState.Available)?.takeIf { it.prompt } ?: return
+    val release = offer.release
+    val later = { updater.dismissPrompt(offer) }
+    AlertDialog(
+        onDismissRequest = later,
+        containerColor = GlypherColors.Card,
+        titleContentColor = GlypherColors.White,
+        title = { Text("Update to Glypher ${release.version}?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val size = if (release.size > 0) "  ·  ${megabytes(release.size)}" else ""
+                Text("Installed ${updater.installed}$size", color = GlypherColors.Muted)
+                Text("What's new", style = MaterialTheme.typography.titleMedium, color = GlypherColors.White)
+                Notes(release.notes.ifBlank { "No release notes were provided." })
+            }
+        },
+        dismissButton = { Pill("Later") { later() } },
+        confirmButton = {
+            Pill("Update", primary = true) {
+                later()
+                nav.go(Routes.UPDATE)
+                updater.download(release)
+            }
+        },
+    )
+}
+
 /** Looking for, fetching and installing a new version; and the party after it. */
 @Composable
 fun UpdateScreen(runtime: GlypherRuntime, nav: Navigator) {
@@ -91,6 +126,7 @@ fun UpdateScreen(runtime: GlypherRuntime, nav: Navigator) {
     var asking by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         Celebration.from = null
+        (state as? UpdateState.Available)?.let(updater::dismissPrompt)
         if (came == null && (state is UpdateState.Idle || state is UpdateState.Latest)) updater.check()
     }
     // Back from Android's "allow from this source" page: carry on with what was asked for.
@@ -159,7 +195,7 @@ fun UpdateScreen(runtime: GlypherRuntime, nav: Navigator) {
             item("settings") {
                 SectionHeader("Automatically")
                 Group(listOf<@Composable (Shape) -> Unit>(
-                    { shape -> ToggleRow(shape, "Keep Glypher up to date", "Looks once a day when you open it and downloads on Wi-Fi. Installing is always your tap.", settings.autoUpdate) { on -> scope.launch { runtime.settings.update { it.copy(autoUpdate = on) } } } },
+                    { shape -> ToggleRow(shape, "Check for updates", "Checks once a day when you open Glypher. You choose when to download and install.", settings.autoUpdate) { on -> scope.launch { runtime.settings.update { it.copy(autoUpdate = on) } } } },
                     { shape -> NavRow(shape, "All releases", "On GitHub, with the source") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${Updater.PAGE}/releases"))) } },
                 ))
             }

@@ -111,7 +111,7 @@ fun SettingsScreen(runtime: GlypherRuntime, nav: Navigator) {
         }
         item(key = "updates") {
             SectionHeader("Updates")
-            Group(listOf { shape: Shape -> NavRow(shape, "Glypher ${BuildConfig.VERSION_NAME}", if (s.autoUpdate) "Updates itself from GitHub" else "Automatic updates are off", leading = { GitHubIcon() }) { nav.go(Routes.UPDATE) } })
+            Group(listOf { shape: Shape -> NavRow(shape, "Glypher ${BuildConfig.VERSION_NAME}", if (s.autoUpdate) "Checks GitHub for updates" else "Automatic checks are off", leading = { GitHubIcon() }) { nav.go(Routes.UPDATE) } })
         }
         item(key = "diag") {
             SectionHeader("Diagnostics")

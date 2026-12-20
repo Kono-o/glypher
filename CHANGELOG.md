@@ -3,6 +3,10 @@
 Versions follow [semantic versioning](https://semver.org). The notes of each GitHub release are
 what the app shows on its Updates page.
 
+## Unreleased
+
+- Home now asks before downloading an update and shows the changelog, version and size. Choose Later to keep using Glypher.
+
 ## 0.0.2 (2026-12-21)
 
 - **People & apps** lets you choose different glyphs for a friend's messages and calls. Match contacts, recent senders, group chats, apps or keywords. Keep a glyph lit until you dismiss the matching notifications.

@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
@@ -39,7 +38,7 @@ sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
     data object Latest : UpdateState
-    data class Available(val release: Release) : UpdateState
+    data class Available(val release: Release, val prompt: Boolean = false) : UpdateState
     data class Downloading(val release: Release, val bytes: Long) : UpdateState {
         val part: Float get() = if (release.size > 0) (bytes.toFloat() / release.size).coerceIn(0f, 1f) else 0f
     }
@@ -62,28 +61,34 @@ class Updater private constructor(private val context: Context, private val scop
     private var job: Job? = null
     private val folder get() = File(context.cacheDir, "updates")
 
-    /** Called when the app opens: looks once a day, and on unmetered networks fetches what it finds. */
+    /** Check on foreground entry, without interrupting an update already in progress. */
     fun checkQuietly() {
-        if (job?.isActive == true || _state.value is UpdateState.Ready) return
+        if (job?.isActive == true || state.value is UpdateState.Ready || state.value is UpdateState.Installing) return
         job = scope.launch(Dispatchers.IO) {
-            if (!settings.settings.first().autoUpdate) return@launch
-            val now = System.currentTimeMillis()
-            val last = settings.note(LAST_CHECK)?.toLongOrNull() ?: 0
-            if (now - last in 0 until DAY_MS) return@launch
-            val found = try { latest() } catch (e: IOException) { return@launch }
-            settings.setNote(LAST_CHECK, now.toString())
-            if (found == null || found.version <= installed) return@launch
-            _state.value = UpdateState.Available(found)
-            val metered = context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered != false
-            if (!metered) fetch(found)
+            try {
+                if (!settings.settings.first().autoUpdate) return@launch
+                val last = settings.note(LAST_CHECK)?.toLongOrNull()
+                if (!checkDue(last, System.currentTimeMillis())) return@launch
+                val found = latest()
+                currentCoroutineContextActive()
+                if (!settings.settings.first().autoUpdate) return@launch
+                settings.setNote(LAST_CHECK, System.currentTimeMillis().toString())
+                _state.value = releaseResult(installed, found, automatic = true)
+            } catch (_: IOException) {
+                // Leave the current offer intact and retry on the next foreground entry.
+            }
         }
+    }
+
+    fun dismissPrompt(offer: UpdateState.Available) {
+        _state.compareAndSet(offer, offer.copy(prompt = false))
     }
 
     fun check() = start {
         _state.value = UpdateState.Checking
         val found = latest()
         settings.setNote(LAST_CHECK, System.currentTimeMillis().toString())
-        _state.value = if (found == null || found.version <= installed) UpdateState.Latest else UpdateState.Available(found)
+        _state.value = releaseResult(installed, found, automatic = false)
     }
 
     fun download(release: Release) = start { fetch(release) }
@@ -227,7 +232,11 @@ class Updater private constructor(private val context: Context, private val scop
         private const val TAG = "GlypherUpdate"
         private const val LAST_CHECK = "update_checked"
         private const val SEEN = "version_seen"
-        private const val DAY_MS = 86_400_000L
+        internal fun checkDue(last: Long?, now: Long) = last == null || now - last !in 0 until 86_400_000L
+
+        internal fun releaseResult(installed: Version, found: Release?, automatic: Boolean): UpdateState =
+            if (found == null || found.version <= installed) UpdateState.Latest
+            else UpdateState.Available(found, prompt = automatic)
 
         @Volatile private var instance: Updater? = null
         fun get(context: Context): Updater = instance ?: synchronized(this) {

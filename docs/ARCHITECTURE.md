@@ -304,7 +304,9 @@ audio ──MediaExtractor/MediaCodec decode──▶ PCM ──MediaCodec Opus 
 ## 15. Privacy and security
 
 - `INTERNET` is used by `Updater` alone: one request to the GitHub releases API a day (or on demand) and the
-  APK download. No identifiers are sent. An APK signed with another key is refused.
+  user-initiated APK download. On resume, a successful automatic check marks a newer release
+  as pending in `UpdateState.Available`. Home presents the changelog and consumes that prompt
+  on dismissal or acceptance. Manual checks do not queue a prompt. No identifiers are sent. An APK signed with another key is refused.
 - The microphone is open only while the sound meter is on screen; samples become one loudness number.
 - Notification listener stores package + key for events; caller name, media title/artist and
   progress live only in memory while relevant. A notification's sender, chat and title are

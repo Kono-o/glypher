@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.glypher.core.model.Scene
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,7 @@ import dev.glypher.app.ui.toys.ToyScreen
 import dev.glypher.app.ui.toys.ToysScreen
 import dev.glypher.app.ui.update.Celebration
 import dev.glypher.app.ui.update.UpdateScreen
+import dev.glypher.app.ui.update.UpdatePrompt
 import dev.glypher.app.update.Updater
 import dev.glypher.app.ui.flow.FlowScreen
 import dev.glypher.app.ui.settings.SettingsScreen
@@ -101,8 +103,12 @@ private fun Navigation(runtime: GlypherRuntime) {
     val updater = LocalContext.current.let { remember { Updater.get(it) } }
     LaunchedEffect(Unit) {
         updater.justUpdatedFrom()?.let { from -> Celebration.from = from; nav.go(Routes.UPDATE) }
-        updater.checkQuietly()
     }
+    LifecycleResumeEffect(updater) {
+        if (nav.current != Routes.UPDATE) updater.checkQuietly()
+        onPauseOrDispose {}
+    }
+    if (nav.current == Routes.HOME) UpdatePrompt(updater, nav)
 
     val saved = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize().background(GlypherColors.Black).systemBarsPadding().imePadding()) {

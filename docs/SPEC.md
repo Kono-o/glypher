@@ -295,8 +295,11 @@ another Always-on toy is selected, because the user asked for it; closing it han
 
 ### 6.14 Updates
 
-Glypher asks GitHub for the newest release once a day (can be switched off) and on demand. The user
-sees the notes, downloads with a progress bar and installs through Android's package installer.
+On opening or resuming the app, Glypher checks GitHub at most once a day after a successful check.
+Automatic checks can be disabled. A newer release prompts on Home with its version, download size and
+scrollable changelog. Later leaves the Home row available and defers the prompt until the next daily check.
+Update starts the download and opens the progress screen. Installation requires a separate tap.
+Manual checks show the release directly in Updates.
 An update is accepted only if it carries the same signing key as the installed app.
 
 ### 6.12 Onboarding (P0)

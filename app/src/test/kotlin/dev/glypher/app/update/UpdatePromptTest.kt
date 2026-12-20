@@ -1,0 +1,33 @@
+package dev.glypher.app.update
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UpdatePromptTest {
+    private val installed = Version(0, 0, 2)
+    private val next = Release(Version(0, 0, 3), "- Faster previews", "https://example.com/app.apk", 4000, null)
+
+    @Test
+    fun `only automatic checks prompt and preserve the changelog`() {
+        assertEquals(UpdateState.Available(next, prompt = true), Updater.releaseResult(installed, next, automatic = true))
+        assertEquals(UpdateState.Available(next, prompt = false), Updater.releaseResult(installed, next, automatic = false))
+    }
+
+    @Test
+    fun `no prompt for missing current or older releases`() {
+        for (release in listOf(null, next.copy(version = installed), next.copy(version = Version(0, 0, 1)))) {
+            assertEquals(UpdateState.Latest, Updater.releaseResult(installed, release, automatic = true))
+        }
+    }
+
+    @Test
+    fun `daily checks tolerate clock changes and repeated resumes`() {
+        assertTrue(Updater.checkDue(null, 100))
+        assertFalse(Updater.checkDue(100, 100))
+        assertFalse(Updater.checkDue(100, 86_400_099))
+        assertTrue(Updater.checkDue(100, 86_400_100))
+        assertTrue(Updater.checkDue(100, 99))
+    }
+}
