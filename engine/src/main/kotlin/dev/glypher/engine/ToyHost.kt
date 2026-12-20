@@ -20,6 +20,7 @@ import dev.glypher.core.matrix.Frame
 import dev.glypher.core.matrix.MutableFrame
 import dev.glypher.core.toys.Buzz
 import dev.glypher.core.toys.Sense
+import dev.glypher.core.toys.Sides
 import dev.glypher.core.toys.Smoother
 import dev.glypher.core.toys.Toy
 import dev.glypher.core.toys.ToyBox
@@ -47,7 +48,7 @@ data class ToyState(
     val readout: String = "",
     /** Set once a round is over. */
     val finished: Int? = null,
-    /** The phone is face down, so the matrix is what's being looked at. */
+    /** The phone was turned over, so the matrix is what's being looked at. */
     val faceDown: Boolean = false,
 )
 
@@ -189,6 +190,7 @@ class ToyHost(
         @Volatile private var jolt = 0.0
         private val calmX = Smoother(); private val calmY = Smoother(); private val calmZ = Smoother()
         private var gravityAt = 0L
+        private var sides = Sides()
         @Volatile private var heading: Double? = null
         @Volatile private var lux: Double? = null
         @Volatile private var magnet: Double? = null
@@ -198,6 +200,8 @@ class ToyHost(
         private var lastBuzz = 0L
 
         fun start(senses: Set<Sense>) {
+            sides = Sides()
+            faceDown = false
             val handler = Handler(HandlerThread("toy-sensors").also { it.start(); thread = it }.looper)
             fun listen(type: Int) = sensors.getDefaultSensor(type)?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME, handler) }
             listen(Sensor.TYPE_GRAVITY)
@@ -235,8 +239,7 @@ class ToyHost(
                     val dt = (e.timestamp - gravityAt) / 1e9
                     gravityAt = e.timestamp
                     gx = calmX.next(-e.values[0] / G, dt); gy = calmY.next(-e.values[1] / G, dt); gz = calmZ.next(-e.values[2] / G, dt)
-                    // Either side stays "the one being looked at" until the phone is clearly turned over.
-                    if (gz > 0.4) faceDown = true else if (gz < -0.4) faceDown = false
+                    faceDown = sides.next(gz, e.timestamp / 1e9)
                 }
                 Sensor.TYPE_LINEAR_ACCELERATION -> {
                     // The motor shakes the sensor too; don't let a toy set itself off.

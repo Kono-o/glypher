@@ -257,7 +257,9 @@ another Always-on toy is selected, because the user asked for it; closing it han
   Every sensor only runs while a toy that uses it is open. Readings are smoothed with a filter that
   is heavy at rest and light in motion, and numbers and marks have hysteresis, so nothing flickers
   in a still hand.
-- **Face down** the screen goes dark and left and right swap, so toys can be played on the matrix.
+- **Turned over**, the screen dims and left and right swap, so toys can be played on the matrix. However
+  the phone is held when a toy opens counts as looking at the screen, also overhead in bed; only
+  turning it over within a moment switches sides.
 - **Feel**: five vibration patterns (tick, click, thud, win, lose), off switch in Settings.
 - **Look**: shapes sit on whole LEDs and blend only while crossing between two.
 - Each toy remembers its options; games remember the best score.

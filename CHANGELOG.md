@@ -3,6 +3,10 @@
 Versions follow [semantic versioning](https://semver.org). The notes of each GitHub release are
 what the app shows on its Updates page.
 
+## Unreleased
+
+- **Toys** no longer open to a black screen, or swap left and right, when you hold the phone above you
+
 ## 0.0.1 (2026-12-21)
 
 The first public release, for the Nothing Phone (4a) Pro.

@@ -31,3 +31,26 @@ internal class Sticky(private val step: Double = 1.0, private val grip: Double =
         return at!! * step
     }
 }
+
+/**
+ * Which side of the phone is being looked at.
+ *
+ * Gravity alone can't say: held overhead in bed, the screen points at the floor just as it does when
+ * the phone is turned over to play on the matrix. So however it is held at first counts as looking
+ * at the screen, and only turning it over within a moment changes that.
+ */
+class Sides {
+    /** True once the phone has been turned over, until the screen points up again. */
+    var back = false
+        private set
+    private var upAt = Double.NEGATIVE_INFINITY
+
+    /** [down] is the pull of gravity out of the screen, in g: 1 with the screen to the floor. [now] is in seconds. */
+    fun next(down: Double, now: Double): Boolean {
+        if (down < -0.25) upAt = now
+        if (back) { if (down < -0.4) back = false } else if (down > 0.5 && now - upAt < TURN_S) back = true
+        return back
+    }
+
+    private companion object { const val TURN_S = 1.5 }
+}

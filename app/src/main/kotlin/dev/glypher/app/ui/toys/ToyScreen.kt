@@ -103,8 +103,8 @@ fun ToyScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
         }
     }
 
-    // Face down, the screen goes dark and leaves the light to the matrix.
-    val shade by animateFloatAsState(if (state?.faceDown == true) 0f else 1f, tween(250), label = "shade")
+    // Turned over, the screen dims and leaves the light to the matrix. Never to black: that looks broken if it's ever wrong.
+    val shade by animateFloatAsState(if (state?.faceDown == true) 0.3f else 1f, tween(250), label = "shade")
     Column(Modifier.fillMaxSize().background(GlypherColors.Black).alpha(shade)) {
         PageHeader(info.name, nav::back) {
             if (info.options.isNotEmpty()) Pill("Options", selected = tuning) { tuning = !tuning }
