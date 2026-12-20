@@ -60,7 +60,7 @@ notifications). One install replaces a drawer of single-purpose glyph toys.
 | **Context** | A phone state (charging, call ringing, camera in use, …) or event (notification, missed call, …). |
 | **Rule** | "When ⟨trigger⟩ [and ⟨conditions⟩] show ⟨scene⟩ as ⟨takeover/overlay⟩ for ⟨duration⟩." |
 | **Profile** | An ordered rule list (order = priority) + an idle scene. One is active at a time. |
-| **Takeover / Overlay** | Takeover replaces lower-priority content; an overlay draws on top of the current base scene. |
+| **Takeover / Overlay** | Takeover replaces lower-priority content; an overlay draws on top of the current base scene. Every event with a rule has a "Transition in / Play on top" switch under its preview, on every tab; on top, the preview draws the glyph over the clock and intros and outros are skipped. People & apps pictures always transition in. |
 | **Glyphtone** | A ringtone file (Ogg) carrying a light track for the matrix. |
 | **`.glyph` file** | JSON document with scenes and/or profiles; Glypher's sharing and storage format. |
 

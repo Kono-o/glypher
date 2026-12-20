@@ -3,6 +3,7 @@ package dev.glypher.app.ui.context
 import dev.glypher.app.ui.theme.DotStyle
 import androidx.compose.ui.unit.sp
 import dev.glypher.app.ui.ToggleRow
+import dev.glypher.app.ui.Pill
 import dev.glypher.app.ui.ChoiceRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +56,7 @@ import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.core.model.ContextKey
+import dev.glypher.core.model.DisplayMode
 import dev.glypher.core.model.EventKey
 import dev.glypher.core.model.OnEvent
 import dev.glypher.core.model.WhileContext
@@ -164,7 +166,8 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
             // With glyphs taking turns, the preview walks through all of them.
             val rotation = shuffle?.sceneIds?.mapNotNull(byId::get).orEmpty()
             val showing = if (rotation.size > 1) rotation[(t / 4_000 % rotation.size).toInt()] else selected
-            if (event.hasSequence && action != null && on) {
+            val onTop = action?.mode == DisplayMode.OVERLAY
+            if (event.hasSequence && action != null && on && !onTop) {
                 SequencePreview(
                     intro, showing, outro, action.transition.takeIf { it != Transition.AUTO } ?: settings.transition,
                     settings.transitionMs.toLong(), t, ctx, 144.dp, leave = action.exitTransition,
@@ -174,9 +177,22 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
                     slot = it
                     if (tab.ordinal > EventTab.MINE.ordinal) tab = EventTab.GLYPHS
                 }
+            } else if (on && onTop && showing != null) {
+                // Played on top: drawn over the clock, the way it will look over whatever is showing.
+                val under = byId[profile.idleSceneId]
+                ScenePreview(if (under == null) showing else showing.copy(layers = under.layers + showing.layers), t, ctx, 152.dp)
+                Text(showing.name, Modifier.padding(top = 8.dp), style = DotStyle.copy(fontSize = 19.sp))
             } else {
                 ScenePreview(showing, t, ctx, 152.dp)
                 Text(if (on) showing?.name.orEmpty() else "Off · Choose a glyph to turn on", Modifier.padding(top = 8.dp), style = if (on) DotStyle.copy(fontSize = 19.sp) else MaterialTheme.typography.titleMedium)
+            }
+            // Whether it takes the matrix over, transitioning in, or is drawn over what was already showing.
+            if (event.hasSequence && action != null && on) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("Transition in", selected = !onTop, fill = GlypherColors.Outline) { save { p -> event.updateAction(p) { it.copy(mode = DisplayMode.TAKEOVER) } } }
+                Pill("Play on top", selected = onTop, fill = GlypherColors.Outline) {
+                    slot = SequenceSlot.LOOP
+                    save { p -> event.updateAction(p) { it.copy(mode = DisplayMode.OVERLAY) } }
+                }
             }
         }
         Choices(tabs.map { if (it == EventTab.WHO) whoLabel else it.label }, tabs.indexOf(tab).coerceAtLeast(0)) { tab = tabs[it] }

@@ -181,9 +181,9 @@ internal fun RulePanel(rule: Rule, custom: Boolean, update: ((Rule) -> Rule) -> 
                 CommitSlider("Then rest for", rule.action.cooldownMs / 1000f, 0f..60f, { if (it < 0.5f) "no rest" else "${it.roundToInt()} s" }) { v -> update { it.copy(action = it.action.copy(cooldownMs = v.roundToInt() * 1_000L)) } }
             }
             Text("With other glyphs", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
-            PillRow(listOf("Take over" to DisplayMode.TAKEOVER, "Play on top" to DisplayMode.OVERLAY), rule.action.mode) { m -> update { it.copy(action = it.action.copy(mode = m)) } }
+            PillRow(listOf("Transition in" to DisplayMode.TAKEOVER, "Play on top" to DisplayMode.OVERLAY), rule.action.mode) { m -> update { it.copy(action = it.action.copy(mode = m)) } }
             Text(
-                if (rule.action.mode == DisplayMode.OVERLAY) "Drawn over whatever is showing." else "Replaces what is showing, then hands back.",
+                if (rule.action.mode == DisplayMode.OVERLAY) "Drawn over whatever is showing, which keeps playing underneath. Intros and outros are skipped." else "Transitions from what is showing into this, then hands back.",
                 style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted,
             )
         }
