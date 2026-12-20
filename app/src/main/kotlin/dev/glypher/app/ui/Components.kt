@@ -10,6 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -172,6 +174,7 @@ fun Modifier.press(
     pressedColor: Color = GlypherColors.CardPressed,
     enabled: Boolean = true,
     role: Role = Role.Button,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier {
     val view = LocalView.current
@@ -183,11 +186,20 @@ fun Modifier.press(
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .clip(shape)
         .background(fill)
-        .clickable(source, indication = null, enabled = enabled, role = role) {
-            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-            onClick()
-        }
+        .then(
+            if (onLongClick == null) Modifier.clickable(source, indication = null, enabled = enabled, role = role) {
+                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                onClick()
+            } else Modifier.longPressable(source, enabled, role, onLongClick) {
+                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                onClick()
+            },
+        )
 }
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.longPressable(source: MutableInteractionSource, enabled: Boolean, role: Role, onLongClick: () -> Unit, onClick: () -> Unit) =
+    combinedClickable(source, indication = null, enabled = enabled, role = role, onLongClick = onLongClick, onClick = onClick)
 
 @Composable
 fun RowSurface(
@@ -195,12 +207,13 @@ fun RowSurface(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     minHeight: Dp = 76.dp,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.press(shape, GlypherColors.Card, onClick = onClick) else Modifier.clip(shape).background(GlypherColors.Card))
+            .then(if (onClick != null) Modifier.press(shape, GlypherColors.Card, onLongClick = onLongClick, onClick = onClick) else Modifier.clip(shape).background(GlypherColors.Card))
             .heightIn(min = minHeight)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -270,9 +283,9 @@ fun RadioRow(shape: Shape, title: String, subtitle: String?, selected: Boolean, 
 
 /** An event in a list: live preview, name, chosen glyph, on/off. Tapping opens its glyphs. */
 @Composable
-fun EventRow(shape: Shape, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, leading: @Composable () -> Unit, onClick: () -> Unit) {
+fun EventRow(shape: Shape, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, leading: @Composable () -> Unit, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val ink by animateColorAsState(if (checked) GlypherColors.White else GlypherColors.Faint, tween(200), label = "ink")
-    RowSurface(shape, onClick = onClick, minHeight = 80.dp) {
+    RowSurface(shape, onClick = onClick, minHeight = 80.dp, onLongClick = onLongClick) {
         leading()
         Spacer(Modifier.width(18.dp))
         Column(Modifier.weight(1f)) {

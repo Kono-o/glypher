@@ -346,6 +346,7 @@ private fun LinkSheet(view: FlowView, link: Focus.Link, save: (Profile) -> Unit,
     TransitionPicker(own, view.t, view.ctx, view.settings.transitionMs.toLong(), includeDefault = true, defaultKind = fallback, from = view.scene(from), to = view.scene(to)) { save(profile.withRoute(from, to, it)) }
     Row(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pill("Use the same on the way back", fill = GlypherColors.Outline) { save(profile.withRoute(to, from, own)) }
+        if (own != Transition.AUTO) Pill("Remove", fill = GlypherColors.Outline) { save(profile.withRoute(from, to, null)); close() }
         Pill("Done", primary = true, onClick = close)
     }
 }

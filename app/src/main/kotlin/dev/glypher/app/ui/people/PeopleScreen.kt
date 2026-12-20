@@ -41,6 +41,7 @@ import dev.glypher.app.ui.Routes
 import dev.glypher.app.ui.ScenePreview
 import dev.glypher.app.ui.press
 import dev.glypher.app.ui.rememberActiveProfile
+import dev.glypher.app.ui.rememberConfirmDelete
 import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.DotStyle
@@ -90,10 +91,11 @@ fun PeopleScreen(runtime: GlypherRuntime, nav: Navigator) {
     val scenes = LocalScenes.current.associateBy { it.id }
     val t = rememberPreviewTime()
     val ctx = rememberPreviewContext(runtime)
+    val confirm = rememberConfirmDelete()
     Page("People & apps", nav::back, actions = { Pill("+ New", primary = true) { nav.go(Routes.who(java.util.UUID.randomUUID().toString())) } }) {
         item("about") {
             Text(
-                "Give a friend, a group chat or an app its own glyph, for messages and for calls. It works in any app that sends notifications: WhatsApp, Discord, Instagram, Telegram and the rest.",
+                "Give a friend, a group chat or an app its own glyph, for messages and for calls. It works in any app that sends notifications: WhatsApp, Discord, Instagram, Telegram and the rest. Hold a rule to delete it.",
                 Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
             )
         }
@@ -110,9 +112,12 @@ fun PeopleScreen(runtime: GlypherRuntime, nav: Navigator) {
             }
         }
         items(rules, key = { it.id }) { rule ->
+            val title = ruleTitle(rule)
             Column(
                 Modifier.animateItem().padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth()
-                    .press(RoundedCornerShape(28.dp), GlypherColors.Card) { nav.go(Routes.who(rule.id)) }.padding(18.dp),
+                    .press(RoundedCornerShape(28.dp), GlypherColors.Card, onLongClick = {
+                        confirm(title, "Their messages and calls go back to the usual glyphs.") { profile?.let { p -> active.save(p.copy(who = p.who.filterNot { it.id == rule.id })) } }
+                    }) { nav.go(Routes.who(rule.id)) }.padding(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(ruleTitle(rule), Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.titleLarge, color = GlypherColors.White, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -46,3 +46,22 @@ fun rememberDeleteGlyph(runtime: GlypherRuntime): (Scene) -> Unit {
     }
     return { scene -> if (!BuiltInPresets.isBuiltIn(scene.id)) asking = scene }
 }
+
+/**
+ * Asks before deleting something the user made: a rule, a People & apps rule, a connection. The
+ * returned function takes what is being deleted (shown in the title) and what to do once confirmed.
+ */
+@Composable
+fun rememberConfirmDelete(): (name: String, detail: String?, onConfirm: () -> Unit) -> Unit {
+    var asking by remember { mutableStateOf<Triple<String, String?, () -> Unit>?>(null) }
+    asking?.let { (name, detail, confirm) ->
+        AlertDialog(
+            onDismissRequest = { asking = null },
+            title = { Text("Delete “$name”?") },
+            text = { Text(listOfNotNull(detail, "This can't be undone.").joinToString(" ")) },
+            confirmButton = { Pill("Delete", primary = true) { asking = null; confirm() } },
+            dismissButton = { Pill("Cancel") { asking = null } },
+        )
+    }
+    return { name, detail, confirm -> asking = Triple(name, detail, confirm) }
+}

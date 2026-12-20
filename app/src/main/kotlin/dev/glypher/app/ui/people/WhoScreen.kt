@@ -52,6 +52,7 @@ import dev.glypher.app.ui.context.installedApps
 import dev.glypher.app.ui.groupShape
 import dev.glypher.app.ui.press
 import dev.glypher.app.ui.rememberActiveProfile
+import dev.glypher.app.ui.rememberConfirmDelete
 import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.studio.Field
@@ -95,7 +96,13 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
         active.save(profile.copy(who = if (profile.who.any { it.id == id }) profile.who.map { if (it.id == id) next else it } else profile.who + next))
     }
 
-    Page(ruleTitle(rule), nav::back) {
+    val confirm = rememberConfirmDelete()
+    val saved = profile.who.any { it.id == id }
+    val title = ruleTitle(rule)
+    fun deleteRule() = confirm(title, "Their messages and calls go back to the usual glyphs.") {
+        active.save(profile.copy(who = profile.who.filterNot { it.id == id })); nav.back()
+    }
+    Page(title, nav::back, actions = { if (saved) IconTap("Delete $title", ::deleteRule) { TrashIcon() } }) {
         item("sentence") {
             Box(Modifier.padding(horizontal = 16.dp)) {
                 Card {
@@ -138,9 +145,7 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
                 ),
             )
             TryIt(runtime, rule)
-            if (profile.who.any { it.id == id }) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Pill("Delete rule") { active.save(profile.copy(who = profile.who.filterNot { it.id == id })); nav.back() }
-            }
+            if (saved) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Pill("Delete rule", onClick = ::deleteRule) }
         }
     }
 

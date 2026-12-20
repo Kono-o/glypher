@@ -48,6 +48,9 @@ import dev.glypher.app.ui.TransitionPicker
 import dev.glypher.app.ui.groupShape
 import dev.glypher.app.ui.rememberActiveProfile
 import dev.glypher.app.ui.rememberDeleteGlyph
+import dev.glypher.app.ui.rememberConfirmDelete
+import dev.glypher.app.ui.IconTap
+import dev.glypher.app.ui.TrashIcon
 import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.GlypherColors
@@ -106,8 +109,17 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
     var taking by rememberSaveable(shuffle != null) { mutableStateOf(shuffle != null) }
     var livePhase by remember { mutableStateOf<Presenter.Phase?>(null) }
     val delete = rememberDeleteGlyph(runtime)
+    val confirm = rememberConfirmDelete()
 
     fun save(f: (Profile) -> Profile) { profile?.let { active.save(f(it)) } }
+    /** Only rules the user made can go; the built-in events can just be switched off. */
+    fun deleteRule() {
+        val rule = profile?.let(event::rule)?.takeIf { event.custom } ?: return
+        confirm(event.title, null) {
+            save { p -> p.copy(rules = p.rules.filterNot { it.id == rule.id }, routes = (p.routes - rule.id).mapValues { it.value - rule.id }.filterValues { it.isNotEmpty() }) }
+            nav.back()
+        }
+    }
     fun pick(id: String?) = when (slot) {
         SequenceSlot.INTRO -> save { p -> event.updateAction(p) { it.copy(enterSceneId = id) } }
         SequenceSlot.OUTRO -> save { p -> event.updateAction(p) { it.copy(exitSceneId = id) } }
@@ -139,6 +151,7 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
     val whoLabel = if (event.knowsApp && event.knowsPerson) "Apps & people" else if (event.knowsPerson) "People" else "Apps"
 
     Page(event.title, nav::back, actions = {
+        if (event.custom) IconTap("Delete ${event.title}", ::deleteRule) { TrashIcon() }
         Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Enable ${event.title}" }) {
             NothingSwitch(on, { enabled ->
                 if (!enabled) slot = SequenceSlot.LOOP
@@ -200,10 +213,7 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
             }
             EventTab.RULE -> item("rule") {
                 profile?.let(event::rule)?.let { rule ->
-                    RulePanel(rule, event.custom, { f -> save { event.updateRule(it, f) } }) {
-                        save { p -> p.copy(rules = p.rules.filterNot { it.id == rule.id }, routes = (p.routes - rule.id).mapValues { it.value - rule.id }.filterValues { it.isNotEmpty() }) }
-                        nav.back()
-                    }
+                    RulePanel(rule, event.custom, { f -> save { event.updateRule(it, f) } }, ::deleteRule)
                 }
             }
             else -> {

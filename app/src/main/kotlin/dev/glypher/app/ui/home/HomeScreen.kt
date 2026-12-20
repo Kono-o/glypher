@@ -48,6 +48,7 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
     val settings by runtime.settings.settings.collectAsStateWithLifecycle(GlypherSettings())
     val scenes = LocalScenes.current
     val active = rememberActiveProfile(runtime)
+    val confirm = rememberConfirmDelete()
     val profile = active.profile
     val sceneById = remember(scenes) { scenes.associateBy { it.id } }
 
@@ -125,6 +126,14 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
                     EventRow(
                         groupShape(i, events.size), e.title, about, on, { v -> profile?.let { active.save(e.setOn(it, v)) } },
                         leading = { EventPreview(turns?.let { rememberDeck(it, sceneById, on) } ?: scene, on, rememberPreviewContext(runtime), 54.dp) },
+                        // Rules the user made can be deleted from here with a long press; built-in events only switch off.
+                        onLongClick = if (!e.custom) null else ({
+                            confirm(e.title, null) {
+                                profile?.let(e::rule)?.let { rule ->
+                                    profile.let { p -> active.save(p.copy(rules = p.rules.filterNot { it.id == rule.id }, routes = (p.routes - rule.id).mapValues { it.value - rule.id }.filterValues { it.isNotEmpty() })) }
+                                }
+                            }
+                        }),
                     ) { nav.go(Routes.context(e)) }
                 }
             }
