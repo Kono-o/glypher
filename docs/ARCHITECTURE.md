@@ -134,7 +134,8 @@ keys, previous `EngineState`, monotonic `now`. Output: `Decision`, new `EngineSt
      `ForMillis(n)` → n; `Loops(k)` → k × scene cycle; `WhileActive` → 5 s default;
      `UntilDismissed` → no expiry, ended by dismissal.
    The engine runs `Profile.expanded()`: each `WhoRule` (People & apps) becomes a message rule
-   (`OnEvent(NOTIFICATION)`, `FromWho`, exclusive, `UntilDismissed` when it stays) placed before the
+   (`OnEvent(NOTIFICATION)`, `FromWho`, exclusive; a TAKEOVER whose intro is the notification
+   animation and whose main glyph is the picture, `Loops(2)` or `UntilDismissed`) placed before the
    first general notification rule, and a call rule (`WhileContext(CALL_RINGING)`) before the first
    ringing rule, each copying that rule's conditions and timing. `WhoMatcher` does the matching.
 3. **Base** = highest-priority active `TAKEOVER`; else the profile's idle scene; else off.

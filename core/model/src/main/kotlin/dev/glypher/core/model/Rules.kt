@@ -80,21 +80,34 @@ data class WhoRule(
     val names: List<String> = emptyList(),
     /** At least one of these must be in the message. Calls have no text, so they ignore this. */
     val words: List<String> = emptyList(),
-    /** Null = the usual glyph. */
+    /** The picture a message turns into after its notification animation. Null = none: just the animation. */
     val messageSceneId: String? = null,
+    /** The notification animation for their messages. Null = the one chosen for notifications in Events. */
+    val signalSceneId: String? = null,
+    /** Null = the usual ringing glyph. */
     val callSceneId: String? = null,
-    /** Keep the glyph lit until the notification is gone, instead of playing it once. */
-    val stay: Boolean = true,
+    /** Keep the picture up until the notification is gone, instead of a few seconds. */
+    val stay: Boolean = false,
 ) {
     /** It says who or where, and shows something. Otherwise it would claim every notification. */
-    val isReady: Boolean get() = (apps.isNotEmpty() || names.isNotEmpty() || words.isNotEmpty()) && (messageSceneId != null || callSceneId != null)
+    val isReady: Boolean get() = (apps.isNotEmpty() || names.isNotEmpty() || words.isNotEmpty()) && (messageSceneId != null || signalSceneId != null || callSceneId != null)
 
-    fun mapScenes(swap: (String) -> String?) = copy(messageSceneId = messageSceneId?.let(swap), callSceneId = callSceneId?.let(swap))
+    fun mapScenes(swap: (String) -> String?) = copy(messageSceneId = messageSceneId?.let(swap), signalSceneId = signalSceneId?.let(swap), callSceneId = callSceneId?.let(swap))
 
-    internal fun messageRule(like: Rule?): Rule? = messageSceneId?.let { scene ->
-        val usual = like?.action ?: RuleAction(scene, duration = DurationPolicy.Loops(2))
-        rule("message", OnEvent(EventKey.NOTIFICATION), like, FromWho(apps.toSet(), names, words), plain(usual, scene).copy(duration = if (stay) DurationPolicy.UntilDismissed else usual.duration))
-            .copy(exclusive = true)
+    /**
+     * Their message: the notification animation plays as the intro, hands over to the picture with the
+     * usual transitions, and the picture stays for two rounds (or until the notification is gone when it
+     * [stay]s), after which whatever was showing comes back. Without a picture it is just the animation,
+     * shown the way the usual notification is.
+     */
+    internal fun messageRule(like: Rule?): Rule? {
+        if (messageSceneId == null && signalSceneId == null) return null
+        val usual = like?.action ?: RuleAction(signalSceneId ?: messageSceneId!!, duration = DurationPolicy.Loops(2))
+        val signal = signalSceneId ?: usual.sceneId
+        val action = if (messageSceneId == null) plain(usual, signal) else plain(usual, messageSceneId).copy(
+            mode = DisplayMode.TAKEOVER, enterSceneId = signal, duration = if (stay) DurationPolicy.UntilDismissed else DurationPolicy.Loops(2),
+        )
+        return rule("message", OnEvent(EventKey.NOTIFICATION), like, FromWho(apps.toSet(), names, words), action).copy(exclusive = true)
     }
 
     /** With only words to go by there is no telling whose call it is. */

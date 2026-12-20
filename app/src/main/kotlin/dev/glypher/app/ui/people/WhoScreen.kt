@@ -58,6 +58,7 @@ import dev.glypher.app.ui.studio.Field
 import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.EventKey
+import dev.glypher.core.model.OnEvent
 import dev.glypher.core.model.Scene
 import dev.glypher.core.model.SceneCategory
 import dev.glypher.core.model.WhoRule
@@ -68,7 +69,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Asking { PEOPLE, APPS, WORDS, NAME, MESSAGE, CALL }
+private enum class Asking { PEOPLE, APPS, WORDS, NAME, SIGNAL, MESSAGE, CALL }
 
 /** Apps people talk in, offered first. */
 private val CHAT_APPS = listOf(
@@ -99,10 +100,19 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
             Box(Modifier.padding(horizontal = 16.dp)) {
                 Card {
                     Text(sentence(rule), style = MaterialTheme.typography.headlineSmall, color = GlypherColors.White)
-                    Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlyphSlot("Messages", scenes[rule.messageSceneId], t, ctx, Modifier.weight(1f)) { asking = Asking.MESSAGE }
-                        GlyphSlot("Calls", scenes[rule.callSceneId], t, ctx, Modifier.weight(1f)) { asking = Asking.CALL }
+                    // What their message plays: the notification animation, then their picture.
+                    val usual = profile.rules.firstOrNull { it.trigger == OnEvent(EventKey.NOTIFICATION) && !it.id.startsWith(WhoRule.PREFIX) }?.action?.sceneId
+                    Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GlyphSlot("Notification", scenes[rule.signalSceneId ?: usual], rule.signalSceneId == null, "Usual", t, ctx, Modifier.weight(1f)) { asking = Asking.SIGNAL }
+                        GlyphSlot("Then", scenes[rule.messageSceneId], rule.messageSceneId == null, "No picture", t, ctx, Modifier.weight(1f)) { asking = Asking.MESSAGE }
+                        GlyphSlot("Calls", scenes[rule.callSceneId], rule.callSceneId == null, "Usual", t, ctx, Modifier.weight(1f)) { asking = Asking.CALL }
                     }
+                    Text(
+                        if (rule.messageSceneId == null) "Their messages play this notification animation instead of the usual one."
+                        else if (rule.stay) "Their messages play the notification animation, then turn into the picture until you've seen them."
+                        else "Their messages play the notification animation, turn into the picture for a few seconds, then go back to what was showing.",
+                        Modifier.padding(top = 14.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
+                    )
                 }
             }
         }
@@ -122,7 +132,7 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
             Group(
                 listOf(
                     { s -> ToggleRow(s, "On", checked = rule.enabled) { change(rule.copy(enabled = it)) } },
-                    { s -> ToggleRow(s, "Stay lit until seen", "The message glyph stays until its notification is gone", rule.stay) { change(rule.copy(stay = it)) } },
+                    { s -> ToggleRow(s, "Linger until seen", "Keep the picture up until the notification is gone", rule.stay, enabled = rule.messageSceneId != null) { change(rule.copy(stay = it)) } },
                     { s -> NavRow(s, "Name", rule.name.ifBlank { "Named after who it's for" }) { asking = Asking.NAME } },
                 ),
             )
@@ -141,7 +151,8 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
             change(rule.copy(words = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }))
         }
         Asking.NAME -> TextDialog("Rule name", "", rule.name, close) { change(rule.copy(name = it.trim())) }
-        Asking.MESSAGE -> PicturePickerDialog(runtime, "When they write", SceneCategory.NOTIFICATION, "signal", rule.messageSceneId, close, "Usual") { change(rule.copy(messageSceneId = it?.id)); close() }
+        Asking.SIGNAL -> PicturePickerDialog(runtime, "Their notification", SceneCategory.NOTIFICATION, "signal", rule.signalSceneId, close, "Usual", animations = true) { change(rule.copy(signalSceneId = it?.id)); close() }
+        Asking.MESSAGE -> PicturePickerDialog(runtime, "Then their picture", SceneCategory.NOTIFICATION, "signal", rule.messageSceneId, close, "None") { change(rule.copy(messageSceneId = it?.id)); close() }
         Asking.CALL -> PicturePickerDialog(runtime, "When they call", SceneCategory.CALL, "signal", rule.callSceneId, close, "Usual") { change(rule.copy(callSceneId = it?.id)); close() }
         null -> Unit
     }
@@ -155,20 +166,20 @@ private fun sentence(rule: WhoRule): String {
     val about = if (rule.words.isEmpty()) "" else " mentioning ${few(rule.words.map { "“$it”" }, "or")}"
     return when {
         rule.names.isEmpty() && apps.isEmpty() && rule.words.isEmpty() -> "Choose people or apps, then a glyph for them."
-        rule.messageSceneId == null && rule.callSceneId == null -> "When $who writes or calls$where$about… choose a glyph."
+        rule.messageSceneId == null && rule.signalSceneId == null && rule.callSceneId == null -> "When $who writes or calls$where$about… choose a glyph."
         rule.callSceneId == null -> "When $who sends a message$where$about, this lights up."
-        rule.messageSceneId == null -> "When $who calls$where, this lights up."
+        rule.messageSceneId == null && rule.signalSceneId == null -> "When $who calls$where, this lights up."
         else -> "When $who sends a message$where$about, or calls, these light up."
     }
 }
 
 @Composable
-private fun GlyphSlot(label: String, scene: Scene?, t: Long, ctx: dev.glypher.core.render.RenderContext, modifier: Modifier, onClick: () -> Unit) = Column(
+private fun GlyphSlot(label: String, scene: Scene?, inherited: Boolean, none: String, t: Long, ctx: dev.glypher.core.render.RenderContext, modifier: Modifier, onClick: () -> Unit) = Column(
     modifier.press(RoundedCornerShape(24.dp), GlypherColors.Outline, onClick = onClick).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Text(label, style = MaterialTheme.typography.titleMedium, color = GlypherColors.White)
-    ScenePreview(scene, t, ctx, 104.dp, Modifier.padding(vertical = 10.dp))
-    Text(scene?.name ?: "Usual glyph", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    ScenePreview(scene, t, ctx, 78.dp, Modifier.padding(vertical = 10.dp))
+    Text(if (inherited) none else scene?.name ?: none, style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
 }
 
 /** Plays the rule as if it had just happened, on the matrix and on Home. */
@@ -177,8 +188,8 @@ private fun TryIt(runtime: GlypherRuntime, rule: WhoRule) {
     val scope = rememberCoroutineScope()
     if (!rule.isReady || !rule.enabled) return
     Row(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (rule.messageSceneId != null) Pill("Try a message", primary = true) { runtime.scope.launch { runtime.pretendMessage(rule); delay(TRY_MS); runtime.hub.dismiss(TRY_KEY) } }
-        if (rule.callSceneId != null && (rule.apps.isNotEmpty() || rule.names.isNotEmpty())) Pill("Try a call", primary = rule.messageSceneId == null) {
+        if (rule.messageSceneId != null || rule.signalSceneId != null) Pill("Try a message", primary = true) { runtime.scope.launch { runtime.pretendMessage(rule); delay(TRY_MS); runtime.hub.dismiss(TRY_KEY) } }
+        if (rule.callSceneId != null && (rule.apps.isNotEmpty() || rule.names.isNotEmpty())) Pill("Try a call", primary = rule.messageSceneId == null && rule.signalSceneId == null) {
             scope.launch {
                 try {
                     runtime.hub.simulate(ContextKey.CALL_RINGING, true, rule.callValues())
@@ -192,7 +203,7 @@ private fun TryIt(runtime: GlypherRuntime, rule: WhoRule) {
 }
 
 private const val TRY_KEY = "glypher.try"
-private const val TRY_MS = 5_000L
+private const val TRY_MS = 8_000L
 
 internal fun GlypherRuntime.pretendMessage(rule: WhoRule) = hub.emitNow { now ->
     ContextEvent(

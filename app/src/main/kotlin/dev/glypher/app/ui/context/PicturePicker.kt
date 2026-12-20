@@ -48,12 +48,14 @@ private const val COLUMNS = 4
  */
 @Composable
 internal fun PicturePickerDialog(
-    runtime: GlypherRuntime, title: String, category: SceneCategory, tag: String, selected: String?, onClose: () -> Unit, none: String? = null, onPick: (Scene?) -> Unit,
+    runtime: GlypherRuntime, title: String, category: SceneCategory, tag: String, selected: String?, onClose: () -> Unit, none: String? = null,
+    /** Open on the notification or ringtone animations instead of the pictures. */
+    animations: Boolean = false, onPick: (Scene?) -> Unit,
 ) = FullDialog(onClose) {
     val scenes = LocalScenes.current
     val made = if (category == SceneCategory.CALL) "Ringtones" else "Notifications"
     val tabs = listOf("All pictures") + PortraitPresets.shelves + listOf(made, "My glyphs", "Everything")
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(if (animations) tabs.indexOf(made) else 0) }
     var query by remember { mutableStateOf("") }
     val shown = remember(scenes, tab, query) {
         val words = query.trim()

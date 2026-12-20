@@ -55,8 +55,9 @@ Give a friend, a group chat or an app its own lights. A cat can greet you when S
 a rocket can launch when Sam calls, and a little robot can watch over your Discord server.
 
 Open **Home → People & apps → + New**. Pick a contact, choose a recent sender or type the name as it appears
-in the notification. Choose the apps, then pick separate glyphs for messages and calls. Turn on **Stay lit until seen**
-to keep the glyph on the matrix until you dismiss the matching notifications.
+in the notification. Choose the apps, then pick a notification animation, the picture it turns into, and a glyph for
+calls. The picture stays a few seconds and hands back to whatever was showing; turn on **Linger until seen** to keep it
+until you dismiss the matching notifications.
 
 Glypher uses the names and call details that apps share in their notifications. If an app hides the sender,
 you can still set a glyph for the whole app.

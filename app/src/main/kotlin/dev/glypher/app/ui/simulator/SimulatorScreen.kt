@@ -240,7 +240,7 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
                 val shown = events.filter { if (tab == 1) it.trigger is WhileContext else it.trigger is OnEvent }.distinctBy { it.trigger }
                 if (tab == 2) {
                     val variants = events.filter { it.trigger == OnEvent(EventKey.NOTIFICATION) }.flatMap { m -> profile?.let(m::action)?.variants.orEmpty() }
-                    val people = profile?.who.orEmpty().filter { it.enabled && it.isReady && it.messageSceneId != null }
+                    val people = profile?.who.orEmpty().filter { it.enabled && it.isReady && (it.messageSceneId != null || it.signalSceneId != null) }
                     if (variants.isNotEmpty() || people.isNotEmpty()) item("who") {
                         Text("A notification from…", Modifier.padding(start = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

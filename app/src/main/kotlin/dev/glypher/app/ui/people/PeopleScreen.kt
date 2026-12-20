@@ -130,7 +130,7 @@ fun PeopleScreen(runtime: GlypherRuntime, nav: Navigator) {
                     color = if (rule.isReady) GlypherColors.Muted else GlypherColors.Red, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOfNotNull(rule.messageSceneId, rule.callSceneId).distinct().forEach { ScenePreview(scenes[it], if (rule.enabled) t else 0, ctx, 56.dp) }
+                    listOfNotNull(rule.messageSceneId ?: rule.signalSceneId, rule.callSceneId).distinct().forEach { ScenePreview(scenes[it], if (rule.enabled) t else 0, ctx, 56.dp) }
                     Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(36.dp).background(GlypherColors.Outline))
                     Faces(rule)
                 }

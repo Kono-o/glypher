@@ -74,6 +74,7 @@ class WhoTest {
 
     @Test
     fun `it stays until every message is gone`() {
+        val sam = sam.copy(stay = true)
         val one = run(listOf(sam), listOf(message("discord", "Sam", "a")))
         val two = run(listOf(sam), listOf(message("whatsapp", "Sam", "b")), state = one.state, now = 10)
         val later = run(listOf(sam), emptyList(), state = two.state, now = 900_000)
@@ -81,8 +82,27 @@ class WhoTest {
         val oneLeft = run(listOf(sam), emptyList(), state = later.state, now = 900_001, gone = setOf("b"))
         assertEquals("cat", oneLeft.decision.base?.sceneId)
         assertEquals("clock", run(listOf(sam), emptyList(), state = oneLeft.state, now = 900_002, gone = setOf("a")).decision.base?.sceneId)
-        // Or it plays as long as the usual one.
-        assertEquals(3_000L, run(listOf(sam.copy(stay = false)), listOf(message("discord", "Sam"))).state.activations.getValue("who.message.1").expiresAt)
+        // Or the picture stays two rounds after the notification animation.
+        assertEquals(3_000L, run(listOf(this.sam), listOf(message("discord", "Sam"))).state.activations.getValue("who.message.1").expiresAt)
+    }
+
+    @Test
+    fun `the notification animation leads into the picture, full screen`() {
+        val rule = { w: WhoRule -> base.copy(who = listOf(w)).expanded().rules.first { it.id == "who.message.1" }.action }
+        rule(sam).let {
+            assertEquals("envelope", it.enterSceneId)
+            assertEquals("cat", it.sceneId)
+            assertEquals(dev.glypher.core.model.DisplayMode.TAKEOVER, it.mode)
+            assertEquals(DurationPolicy.Loops(2), it.duration)
+        }
+        assertEquals("ping", rule(sam.copy(signalSceneId = "ping")).enterSceneId)
+        assertEquals(DurationPolicy.UntilDismissed, rule(sam.copy(stay = true)).duration)
+        // Only an animation of their own: it plays like the usual one.
+        rule(sam.copy(messageSceneId = null, signalSceneId = "ping")).let {
+            assertEquals("ping", it.sceneId)
+            assertNull(it.enterSceneId)
+            assertEquals(DurationPolicy.Loops(3), it.duration)
+        }
     }
 
     @Test

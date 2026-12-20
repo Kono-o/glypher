@@ -185,9 +185,13 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
   People win over apps; everyone else gets the usual glyph.
 - **People & apps rules** (Home › People & apps), after Nothing's Essential Notifications: a card per
   rule ("From Sam and 2 more in Discord and WhatsApp"), with a switch. A rule names any number of
-  people or chats, apps and words (each list empty = any), a glyph for their messages and one for
-  their calls (either may be the usual one), and whether the message glyph stays lit until its
-  notification is gone (default on; several messages keep it lit until all are gone). People are typed
+  people or chats, apps and words (each list empty = any), and what their messages and calls show.
+  A message plays a notification animation (their own, or the one chosen for Notification in Events),
+  then hands over with the usual transitions to their picture, full screen, which stays for two rounds
+  and hands back to whatever was showing. "Linger until seen" (default off) keeps the picture until
+  the notification is gone; several messages keep it until all are gone. Without a picture, their
+  messages just play their animation the way the usual notification does. Calls get their own
+  ringing glyph (or the usual one). People are typed
   in, taken from contacts in Android's own picker, or picked from senders seen since the app started.
   Names match whole, ignoring case, emoji and punctuation ("sam" = "Sam 🌸", not "Sam Lee"); a name
   starting with `#` matches a channel inside a longer chat title; an app that doesn't say who wrote

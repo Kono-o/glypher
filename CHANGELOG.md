@@ -5,6 +5,7 @@ what the app shows on its Updates page.
 
 ## Unreleased
 
+- **People & apps**: a message now plays its notification animation, then turns into the person's picture with the usual transitions and goes back after a few seconds, instead of drawing the picture on top. Choose the animation and the picture separately, and turn on Linger to keep the picture until you've seen the message
 - **Music playing** only lights up for music apps such as Spotify and YouTube Music, not YouTube, Instagram or TikTok. Choose your own in the event's Apps tab
 - Home now asks before downloading an update and shows the changelog, version and size. Choose Later to keep using Glypher.
 
