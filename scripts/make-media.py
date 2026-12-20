@@ -278,6 +278,8 @@ if __name__ == "__main__":
         story(list(rows(source, "story")))
         grid("glyphs.gif", list(rows(source, "wall")), 8)
         grid("toys.gif", list(rows(source, "toys")), 8, ms=50)
+        grid("people.gif", list(rows(source, "people")), 8)
+        grid("signals.gif", list(rows(source, "signals")), 8)
         montage(list(rows(source, "every")))
     # Screen recordings, if there are any: home.mp4, studio.mp4 and so on (adb shell screenrecord).
     for name, start, end in (

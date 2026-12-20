@@ -22,6 +22,8 @@ data class Profile(
     val routes: Map<String, Map<String, Transition>> = emptyMap(),
     /** Looks taking turns as the idle scene. */
     val idleShuffle: Shuffle? = null,
+    /** Glyphs for particular people and apps. They become rules of their own in [expanded]. */
+    val who: List<WhoRule> = emptyList(),
 ) {
     fun route(from: String, to: String): Transition? = routes[to]?.get(from)
 
@@ -31,8 +33,85 @@ data class Profile(
         return copy(routes = if (into.isEmpty()) routes - to else routes + (to to into))
     }
 
+    /**
+     * The profile as the engine runs it: every [WhoRule] turned into ordinary rules, placed just above
+     * the general rule for the same thing, so they beat it but never, say, an alarm.
+     */
+    fun expanded(): Profile {
+        val ready = who.filter { it.enabled && it.isReady }
+        if (ready.isEmpty()) return this
+        val notification = OnEvent(EventKey.NOTIFICATION)
+        val ringing = WhileContext(ContextKey.CALL_RINGING)
+        val messages = { like: Rule? -> ready.mapNotNull { it.messageRule(like) } }
+        val calls = { like: Rule? -> ready.mapNotNull { it.callRule(like) } }
+        val firstMessage = rules.indexOfFirst { it.trigger == notification }
+        val firstCall = rules.indexOfFirst { it.trigger == ringing }
+        return copy(
+            rules = buildList {
+                if (firstCall < 0) addAll(calls(null))
+                if (firstMessage < 0) addAll(messages(null))
+                rules.forEachIndexed { i, rule ->
+                    if (i == firstCall) addAll(calls(rule))
+                    if (i == firstMessage) addAll(messages(rule))
+                    add(rule)
+                }
+            },
+        )
+    }
+
     companion object {
         const val IDLE_KEY = "idle"
+    }
+}
+
+/**
+ * "When Sam or Alex writes to me in WhatsApp or Discord mentioning 'urgent', show the cat; when they
+ * call, show the running person." An empty list means "any".
+ */
+@Serializable
+data class WhoRule(
+    val id: String,
+    /** What the user calls it; blank = described by who and where. */
+    val name: String = "",
+    val enabled: Boolean = true,
+    /** Package names. */
+    val apps: List<String> = emptyList(),
+    /** People or chats, as the apps show them. */
+    val names: List<String> = emptyList(),
+    /** At least one of these must be in the message. Calls have no text, so they ignore this. */
+    val words: List<String> = emptyList(),
+    /** Null = the usual glyph. */
+    val messageSceneId: String? = null,
+    val callSceneId: String? = null,
+    /** Keep the glyph lit until the notification is gone, instead of playing it once. */
+    val stay: Boolean = true,
+) {
+    /** It says who or where, and shows something. Otherwise it would claim every notification. */
+    val isReady: Boolean get() = (apps.isNotEmpty() || names.isNotEmpty() || words.isNotEmpty()) && (messageSceneId != null || callSceneId != null)
+
+    fun mapScenes(swap: (String) -> String?) = copy(messageSceneId = messageSceneId?.let(swap), callSceneId = callSceneId?.let(swap))
+
+    internal fun messageRule(like: Rule?): Rule? = messageSceneId?.let { scene ->
+        val usual = like?.action ?: RuleAction(scene, duration = DurationPolicy.Loops(2))
+        rule("message", OnEvent(EventKey.NOTIFICATION), like, FromWho(apps.toSet(), names, words), plain(usual, scene).copy(duration = if (stay) DurationPolicy.UntilDismissed else usual.duration))
+            .copy(exclusive = true)
+    }
+
+    /** With only words to go by there is no telling whose call it is. */
+    internal fun callRule(like: Rule?): Rule? = callSceneId?.takeIf { apps.isNotEmpty() || names.isNotEmpty() }?.let { scene ->
+        rule("call", WhileContext(ContextKey.CALL_RINGING), like, FromWho(apps.toSet(), names), plain(like?.action ?: RuleAction(scene), scene))
+    }
+
+    private fun plain(usual: RuleAction, scene: String) =
+        usual.copy(sceneId = scene, enterSceneId = null, exitSceneId = null, shuffle = null, variants = emptyList(), cooldownMs = 0)
+
+    private fun rule(kind: String, trigger: Trigger, like: Rule?, who: Condition, action: RuleAction) = Rule(
+        "$PREFIX$kind.$id", name.ifBlank { names.firstOrNull() ?: "People & apps" }, trigger, action,
+        conditions = like?.conditions?.let { AllOf(listOf(it, who)) } ?: who,
+    )
+
+    companion object {
+        const val PREFIX = "who."
     }
 }
 
@@ -48,6 +127,8 @@ data class Rule(
     val action: RuleAction,
     val conditions: Condition? = null,
     val enabled: Boolean = true,
+    /** An event that starts this rule is not passed on to the rules below. */
+    val exclusive: Boolean = false,
 )
 
 @Serializable
@@ -203,6 +284,11 @@ data class ContextIs(val context: ContextKey, val active: Boolean = true) : Cond
 @Serializable
 @SerialName("app")
 data class FromApp(val packages: Set<String>) : Condition
+
+/** Matches who a message or call is from, through which app, and what it mentions. Empty = any. */
+@Serializable
+@SerialName("who")
+data class FromWho(val apps: Set<String> = emptySet(), val names: List<String> = emptyList(), val words: List<String> = emptyList()) : Condition
 
 /** Matches an event or snapshot attribute, e.g. key "custom.name" equals "washer". */
 @Serializable

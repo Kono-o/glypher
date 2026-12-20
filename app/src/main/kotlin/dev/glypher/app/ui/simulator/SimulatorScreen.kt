@@ -55,6 +55,8 @@ import dev.glypher.app.ui.rememberActiveProfile
 import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.GlypherColors
+import dev.glypher.app.ui.people.pretendMessage
+import dev.glypher.app.ui.people.ruleTitle
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.EventKey
 import dev.glypher.core.model.LookVariant
@@ -238,9 +240,11 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
                 val shown = events.filter { if (tab == 1) it.trigger is WhileContext else it.trigger is OnEvent }.distinctBy { it.trigger }
                 if (tab == 2) {
                     val variants = events.filter { it.trigger == OnEvent(EventKey.NOTIFICATION) }.flatMap { m -> profile?.let(m::action)?.variants.orEmpty() }
-                    if (variants.isNotEmpty()) item("who") {
+                    val people = profile?.who.orEmpty().filter { it.enabled && it.isReady && it.messageSceneId != null }
+                    if (variants.isNotEmpty() || people.isNotEmpty()) item("who") {
                         Text("A notification from…", Modifier.padding(start = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            people.forEach { w -> Pill(ruleTitle(w)) { runtime.pretendMessage(w) } }
                             variants.forEach { v ->
                                 Pill(v.label) { if (v.match == LookVariant.Match.APP) runtime.fire(EventKey.NOTIFICATION, v.value) else runtime.fire(EventKey.NOTIFICATION, person = v.value) }
                             }

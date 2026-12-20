@@ -183,6 +183,24 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
   and the same one never shows twice in a row. Turns survive a restart.
 - **Apps & people**: notifications and calls can show a different glyph for an app or a person.
   People win over apps; everyone else gets the usual glyph.
+- **People & apps rules** (Home › People & apps), after Nothing's Essential Notifications: a card per
+  rule ("From Sam and 2 more in Discord and WhatsApp"), with a switch. A rule names any number of
+  people or chats, apps and words (each list empty = any), a glyph for their messages and one for
+  their calls (either may be the usual one), and whether the message glyph stays lit until its
+  notification is gone (default on; several messages keep it lit until all are gone). People are typed
+  in, taken from contacts in Android's own picker, or picked from senders seen since the app started.
+  Names match whole, ignoring case, emoji and punctuation ("sam" = "Sam 🌸", not "Sam Lee"); a name
+  starting with `#` matches a channel inside a longer chat title; an app that doesn't say who wrote
+  has the name looked for in its title. Words are whole words in the message or title. Calls ignore
+  words; a rule with only words has no call glyph. A rule needs someone or something to match and a
+  glyph, otherwise it does nothing. Rules run just above the general notification and ringing rules,
+  in list order, so they beat those but not an alarm; a message a rule claims doesn't also start the
+  general notification rule. "Try a message" and "Try a call" play the rule. The simulator lists them.
+- **Calls from apps**: WhatsApp, Discord, Instagram, Telegram and any app that posts a call
+  notification (`CATEGORY_CALL`) ring and hold calls like phone calls: ringing for incoming call
+  notifications (call type, or a full-screen intent without a running timer), in a call for the
+  ongoing ones, with the caller's name and the app. When the notification goes away the call ends or,
+  if it was never answered, is missed (after 1.5 s, since apps swap notifications when answering).
 - **Custom rules**: any trigger can have rules of the user's own, which they can rename and delete.
 - **Hand-overs per pair**: the profile can name an effect for one source → destination (e.g. Clock →
   Charging = Zap, and something else on the way back). It beats the rule's own transition.
@@ -247,6 +265,16 @@ Master switch; global brightness; clock format (12-hour, 24-hour, like the phone
 preview-only mode; keep animating with screen off (P1, warns about battery); quiet hours (P1;
 optionally follow Nothing's Glyph bedtime); diagnostics (link status, frames sent, last error,
 rule trace, event log; export as text).
+
+### 6.15 Signals and pictures
+
+- 32 ringtone and 32 notification glyphs in the manner of the phone's own (tag `signal`): every LED
+  fully on or off, shades as dot patterns, symmetric, snappy, with dark pauses. They are original
+  drawings, not copies of Nothing's. Notification ones end dark so two in a row read as two knocks.
+- 163 pictures for people and apps (category `PORTRAIT`) on seven shelves: animals, faces, people,
+  apps, symbols, objects, shapes. Each is one to six drawings plus a script of moves (shift, squash,
+  lean, turn, wave, glint, sparks…) giving at least four different frames. The picture picker shows
+  them by shelf, then the event's own glyphs, the user's and everything.
 
 ### 6.13 Toys and tools
 

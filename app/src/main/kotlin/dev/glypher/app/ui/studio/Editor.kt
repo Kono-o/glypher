@@ -348,7 +348,7 @@ fun categoryOptions(): List<Pair<String, SceneCategory>> {
     GlyphContext.entries.forEach { seen.putIfAbsent(it.category, it.title) }
     listOf(
         SceneCategory.SUCCESS to "Success", SceneCategory.FAILURE to "Failed", SceneCategory.CONNECTED to "Connected",
-        SceneCategory.DISCONNECTED to "Disconnected", SceneCategory.ALERT to "Alert", SceneCategory.AMBIENT to "Fun", SceneCategory.GENERAL to "Other",
+        SceneCategory.DISCONNECTED to "Disconnected", SceneCategory.ALERT to "Alert", SceneCategory.PORTRAIT to "People & apps", SceneCategory.AMBIENT to "Fun", SceneCategory.GENERAL to "Other",
     ).forEach { (c, t) -> seen.putIfAbsent(c, t) }
     return seen.map { (c, t) -> t to c }
 }

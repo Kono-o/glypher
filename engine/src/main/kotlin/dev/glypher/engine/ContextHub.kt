@@ -1,6 +1,10 @@
 package dev.glypher.engine
 
+import android.os.Handler
+import android.os.Looper
 import dev.glypher.core.model.ContextKey
+import dev.glypher.core.model.EventKey
+import dev.glypher.core.rules.CallDesk
 import dev.glypher.core.rules.ContextEvent
 import dev.glypher.core.rules.ContextSnapshot
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -32,6 +36,38 @@ class ContextHub(private val monotonicClock: () -> Long) {
 
     private val _dismissals = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val dismissals: SharedFlow<String> = _dismissals.asSharedFlow()
+
+    private val main = Handler(Looper.getMainLooper())
+
+    /** Calls from telephony and from apps, joined into the call contexts. Use on the main thread. */
+    val calls = CallDesk(
+        onState = { s ->
+            // The name first, so a person's own ringtone glyph is right from the first frame.
+            setValues(mapOf("call.name" to s.name, "call.app" to s.app))
+            setActive(ContextKey.CALL_ACTIVE, s.active)
+            setActive(ContextKey.CALL_RINGING, s.ringing)
+        },
+        onOver = { answered, name, app ->
+            emitNow { ContextEvent(if (answered) EventKey.CALL_ENDED else EventKey.CALL_MISSED, it, app, attributes = name?.let { n -> mapOf(ContextEvent.PERSON to n) }.orEmpty()) }
+        },
+        later = { ms, run -> main.postDelayed(run, ms) },
+    )
+
+    /** Telephony tells us about phone calls; otherwise the phone app's notification has to do. */
+    @Volatile var telephonyHeard = false
+
+    /** Some rule looks for words, so notification events have to carry their text. */
+    @Volatile var wantsText = false
+
+    /** Somebody who wrote or called lately. */
+    data class Sender(val name: String, val app: String)
+
+    private val _senders = MutableStateFlow<List<Sender>>(emptyList())
+
+    /** Offered when choosing people, newest first. In memory only; gone when the app is closed. */
+    val senders: StateFlow<List<Sender>> = _senders.asStateFlow()
+
+    fun met(name: String, app: String) = _senders.update { list -> (listOf(Sender(name, app)) + list.filterNot { it.name == name && it.app == app }).take(MAX_SENDERS) }
 
     /** What the phone itself reports, whatever the simulator pretends. */
     fun real(key: ContextKey): Boolean = real.value.isActive(key)
@@ -112,4 +148,6 @@ class ContextHub(private val monotonicClock: () -> Long) {
             values = if (battery == null) values else values + ("battery.level" to battery.toString()),
         )
     }
+
+    private companion object { const val MAX_SENDERS = 40 }
 }

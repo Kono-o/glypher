@@ -55,9 +55,9 @@ import dev.glypher.engine.GlypherRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private class InstalledApp(val id: String, val name: String, val icon: ImageBitmap)
+internal class InstalledApp(val id: String, val name: String, val icon: ImageBitmap)
 
-private fun installedApps(context: Context): List<InstalledApp> {
+internal fun installedApps(context: Context): List<InstalledApp> {
     val pm = context.packageManager
     return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
         .distinctBy { it.activityInfo.packageName }.filter { it.activityInfo.packageName != context.packageName }
@@ -122,8 +122,8 @@ internal fun VariantsPanel(runtime: GlypherRuntime, event: GlyphEvent, variants:
         choosing = LookVariant(LookVariant.Match.PERSON, name, name, null)
     }
     choosing?.let { v ->
-        GlyphPickerDialog(runtime, "Glyph for ${v.label}", event.category, event.tag, v.sceneId, { choosing = null }) { scene ->
-            put(v.copy(sceneId = scene.id))
+        PicturePickerDialog(runtime, "Glyph for ${v.label}", event.category, event.tag, v.sceneId, { choosing = null }) { scene ->
+            put(v.copy(sceneId = scene?.id))
             choosing = null
         }
     }

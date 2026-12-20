@@ -60,6 +60,14 @@ class MediaDump {
                 (listOf("$id~${s.name}") + (0 until 50).map { look(id, 400 + it * 70L).toBase64() }).joinToString("|")
             },
         )
+        // People & apps: pictures, and the phone-style signals.
+        for ((file, ids) in listOf("people" to PEOPLE, "signals" to SIGNALS)) File(out, file).writeText(
+            ids.joinToString("\n") { id ->
+                // Short ones play again and again, with a moment of dark in between.
+                val round = (scenes.getValue(id).layers.single().source as dev.glypher.core.model.FramesSource).frames.sumOf { it.durationMs } + 350L
+                (listOf(id) + (0 until WALL_FRAMES).map { look(id, it * 70L % round).toBase64() }).joinToString("|")
+            },
+        )
         File(out, "story").writeText(
             STORY.indices.joinToString("\n") { k ->
                 val (caption, id, kind) = STORY[k]
@@ -88,6 +96,16 @@ class MediaDump {
                 "ambient.snake+ambient.plasma bluetooth.atom+bluetooth.waves unlock.door+lock.snap fun.cool+camera.smile " +
                 "nav.radar+nav.pin battery.crown+battery.skull ambient.moon+ambient.fireflies torch.sunrise+screenshot"
             ).split(" ").map { it.substringBefore('+') to it.substringAfter('+') }
+        val PEOPLE = (
+            "animals.cat animals.dog animals.bird animals.fish animals.frog animals.octopus animals.bee animals.crab " +
+                "faces.laughing faces.wink faces.in-love faces.cool faces.ghost faces.robot faces.alien faces.ninja " +
+                "people.running people.dancing people.jumping people.lifting people.kicking people.waving people.superhero people.family " +
+                "apps.whatsapp apps.discord apps.instagram apps.telegram symbols.heart-beat objects.rocket-launch objects.gift-box objects.bomb"
+            ).split(" ").map { "portrait.$it" }
+        val SIGNALS = (
+            "call.signal.stroll call.signal.rotary call.signal.cradle call.signal.doors call.signal.puddle call.signal.propeller call.signal.pinball call.signal.eclipse " +
+                "notification.signal.capsule notification.signal.drip notification.signal.aperture notification.signal.dart notification.signal.dice notification.signal.jackpot notification.signal.sprout notification.signal.stack"
+            ).split(" ")
         val STORY = listOf(
             Triple("It's 23:33", "clock.flip", Transition.STARDUST),
             Triple("A message lands", "notification.letter", Transition.DISSOLVE),

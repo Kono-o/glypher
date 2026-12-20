@@ -51,6 +51,10 @@ import dev.glypher.app.ui.rememberDeleteGlyph
 import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.GlypherColors
+import dev.glypher.core.model.ContextKey
+import dev.glypher.core.model.EventKey
+import dev.glypher.core.model.OnEvent
+import dev.glypher.core.model.WhileContext
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.SceneCategory
 import dev.glypher.core.model.Shuffle
@@ -163,6 +167,9 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
     }, section = tab to slot) {
         when (tab) {
             EventTab.WHO -> item("who") {
+                if (event.trigger == OnEvent(EventKey.NOTIFICATION) || event.trigger == WhileContext(ContextKey.CALL_RINGING)) {
+                    Group(listOf { shape -> NavRow(shape, "People & apps", "Rules for several people, apps and words at once") { nav.go(Routes.PEOPLE) } }, Modifier.padding(vertical = 8.dp))
+                }
                 VariantsPanel(runtime, event, action?.variants.orEmpty()) { v -> save { p -> event.updateAction(p) { it.copy(variants = v) } } }
             }
             EventTab.EFFECTS -> item("effects") {

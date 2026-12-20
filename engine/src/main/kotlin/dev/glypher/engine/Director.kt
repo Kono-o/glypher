@@ -175,7 +175,7 @@ class Director(
     /** One evaluation + render. Returns the monotonic time of the next needed wake-up, or null. */
     private fun tick(now: Long): Long? {
         val s = currentSettings
-        val profile = profileList.firstOrNull { it.id == s.activeProfileId } ?: profileList.firstOrNull()
+        val profile = (profileList.firstOrNull { it.id == s.activeProfileId } ?: profileList.firstOrNull())?.expanded()
         if (!s.enabled || profile == null) {
             if (showing && !playing) { driver.clear(MatrixChannel.APP); showing = false }
             pendingEvents.clear(); pendingDismissals.clear()

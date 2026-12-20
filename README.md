@@ -31,7 +31,7 @@ with liquid, every photo you take develops in its own way. Then it lets you draw
 
 <table align="center">
   <tr align="center">
-    <td><h3>448</h3>glyphs</td>
+    <td><h3>675</h3>glyphs</td>
     <td><h3>57</h3>events</td>
     <td><h3>53</h3>toys, games, tools</td>
     <td><h3>44</h3>effects</td>
@@ -46,6 +46,15 @@ Calls, messages, charging, the camera, music, alarms, focus modes, earphones, Wi
 has several glyphs and can take turns between them, so no two photos look the same.
 
 <p align="center"><img src="docs/media/glyphs.gif" alt="A wall of forty-eight glyphs, each turning into another and back" width="100%"></p>
+
+## People & apps
+
+Like Nothing's Essential Notifications: give a friend, a group chat or an app its own glyph for messages and for
+calls, in WhatsApp, Discord, Instagram, Telegram or any other app. Choose from 163 moving pictures (animals, faces,
+people, app logos, symbols) and 64 ringtone and notification glyphs drawn in the style of the phone's own.
+
+<p align="center"><img src="docs/media/people.gif" alt="Thirty-two moving pictures: animals, faces, people, app logos and objects" width="100%"></p>
+<p align="center"><img src="docs/media/signals.gif" alt="Sixteen ringtone and notification glyphs, every LED fully on or off" width="100%"></p>
 
 ## Toys
 

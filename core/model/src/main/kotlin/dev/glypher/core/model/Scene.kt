@@ -39,6 +39,8 @@ enum class SceneCategory {
     DISCONNECTED,
     /** One-shot heads-ups: battery low, missed call, silent mode, Do Not Disturb, airplane mode. */
     ALERT,
+    /** A picture standing for a person or an app. */
+    PORTRAIT,
 }
 
 @Serializable

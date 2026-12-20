@@ -33,6 +33,8 @@ import androidx.compose.ui.platform.LocalContext
 import dev.glypher.app.ui.context.ContextScreen
 import dev.glypher.app.ui.context.NewRuleScreen
 import dev.glypher.app.ui.home.HomeScreen
+import dev.glypher.app.ui.people.PeopleScreen
+import dev.glypher.app.ui.people.WhoScreen
 import dev.glypher.app.ui.toys.ToyScreen
 import dev.glypher.app.ui.toys.ToysScreen
 import dev.glypher.app.ui.update.Celebration
@@ -48,6 +50,8 @@ import dev.glypher.engine.GlypherRuntime
 /** Screens are plain route strings so the back stack survives rotation. */
 object Routes {
     const val TOYS = "toys"
+    const val PEOPLE = "people"
+    fun who(id: String) = "people/$id"
     const val UPDATE = "update"
     fun toy(id: String) = "toy/$id"
     const val HOME = "home"
@@ -118,6 +122,8 @@ private fun Navigation(runtime: GlypherRuntime) {
         ) { (_, route) ->
             saved.SaveableStateProvider(route) {
                 when {
+                    route == Routes.PEOPLE -> PeopleScreen(runtime, nav)
+                    route.startsWith("people/") -> WhoScreen(runtime, route.removePrefix("people/"), nav)
                     route == Routes.TOYS -> ToysScreen(runtime, nav)
                     route.startsWith("toy/") -> ToyScreen(runtime, route.removePrefix("toy/"), nav)
                     route == Routes.UPDATE -> UpdateScreen(runtime, nav)

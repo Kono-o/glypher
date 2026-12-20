@@ -76,7 +76,11 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
             }, Modifier.padding(top = 8.dp))
         }
         item("flow") {
-            Group(listOf { shape -> NavRow(shape, "Flow", "How one glyph leads to the next") { nav.go(Routes.FLOW) } }, Modifier.padding(top = 8.dp))
+            val people = profile?.who.orEmpty().count { it.enabled && it.isReady }
+            Group(listOf(
+                { shape -> NavRow(shape, "People & apps", if (people == 0) "Their own glyph when they write or call" else if (people == 1) "1 rule on" else "$people rules on") { nav.go(Routes.PEOPLE) } },
+                { shape -> NavRow(shape, "Flow", "How one glyph leads to the next") { nav.go(Routes.FLOW) } },
+            ), Modifier.padding(top = 8.dp))
         }
         item("events") {
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -175,7 +179,7 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
             null -> null
             "idle" -> GlyphContext.CLOCK.title
             else -> GlyphContext.entries.firstOrNull { it.ruleId == p.key }?.title
-                ?: profile?.rules?.firstOrNull { it.id == p.key }?.name
+                ?: profile?.expanded()?.rules?.firstOrNull { it.id == p.key }?.name
         }
         val stage = when (p.phase) {
             Presenter.Phase.ENTER -> "Intro"

@@ -21,6 +21,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.EventKey
+import dev.glypher.core.rules.CallDesk
 import dev.glypher.core.rules.ContextEvent
 import dev.glypher.engine.ContextHub
 import dev.glypher.engine.safely
@@ -212,22 +213,16 @@ class CallSource : ContextSource {
             return
         }
         val tm = context.getSystemService(TelephonyManager::class.java) ?: return
-        var last = TelephonyManager.CALL_STATE_IDLE
-        var answered = false
         val cb = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
-            override fun onCallStateChanged(state: Int) {
-                hub.setActive(ContextKey.CALL_RINGING, state == TelephonyManager.CALL_STATE_RINGING)
-                hub.setActive(ContextKey.CALL_ACTIVE, state == TelephonyManager.CALL_STATE_OFFHOOK)
-                if (state == TelephonyManager.CALL_STATE_OFFHOOK) answered = true
-                if (state == TelephonyManager.CALL_STATE_IDLE && last != TelephonyManager.CALL_STATE_IDLE) {
-                    val who = hub.snapshot.value.values["call.name"]?.let { mapOf(ContextEvent.PERSON to it) }.orEmpty()
-                    hub.emitNow { ContextEvent(if (answered) EventKey.CALL_ENDED else EventKey.CALL_MISSED, it, attributes = who) }
-                    hub.setValues(mapOf("call.name" to null))
-                    answered = false
-                }
-                last = state
-            }
+            override fun onCallStateChanged(state: Int) = hub.calls.phone(
+                when (state) {
+                    TelephonyManager.CALL_STATE_RINGING -> CallDesk.Phase.RINGING
+                    TelephonyManager.CALL_STATE_OFFHOOK -> CallDesk.Phase.ACTIVE
+                    else -> CallDesk.Phase.IDLE
+                },
+            )
         }
+        hub.telephonyHeard = true
         callback = cb
         tm.registerTelephonyCallback(ContextCompat.getMainExecutor(context), cb)
     }

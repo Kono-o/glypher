@@ -93,6 +93,7 @@ class LibraryRepository(
             val profile = decodeProfile(entity.json) ?: return@forEach
             val repaired = profile.copy(
                 idleSceneId = profile.idleSceneId?.let { if (it == id) preset.idleSceneId else it },
+                who = profile.who.map { w -> w.mapScenes { s -> s.takeIf { s != id } } },
                 idleShuffle = profile.idleShuffle?.let { s -> s.copy(sceneIds = s.sceneIds - id) }?.takeIf { it.sceneIds.size > 1 },
                 // A custom rule whose only look is gone has nothing to show: drop it.
                 rules = profile.rules.mapNotNull { rule ->
@@ -114,6 +115,7 @@ class LibraryRepository(
                 id = if (BuiltInPresets.isBuiltIn(p.id)) newId() else p.id,
                 idleSceneId = p.idleSceneId?.let { idMap[it] ?: it },
                 idleShuffle = p.idleShuffle?.let { s -> s.copy(sceneIds = s.sceneIds.map { idMap[it] ?: it }) },
+                who = p.who.map { w -> w.mapScenes { idMap[it] ?: it } },
                 rules = p.rules.map { r -> r.copy(action = r.action.mapScenes { idMap[it] ?: it } ?: r.action) },
             )
             saveProfile(remapped, position = 100 + i)

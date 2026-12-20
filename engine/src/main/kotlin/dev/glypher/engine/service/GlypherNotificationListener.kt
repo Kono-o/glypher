@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.telecom.TelecomManager
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.EventKey
 import dev.glypher.core.rules.ContextEvent
@@ -19,12 +20,14 @@ import dev.glypher.engine.safely
 /**
  * Notification access powers four contexts without any other permission:
  * - NOTIFICATION events (package, dismiss key) for per-app rules,
- * - the caller's name from the dialer's CallStyle notification,
+ * - the caller's name from the dialer's CallStyle notification, and calls in apps like WhatsApp,
  * - live progress (ongoing notifications with a progress bar, e.g. deliveries),
  * - media sessions (MediaSessionManager requires an enabled listener component).
  *
  * Privacy: notification titles/text are never stored or logged. Only values that a scene can show
- * (caller name, media title/artist, progress) are kept in memory, and only while relevant.
+ * (caller name, media title/artist, progress) are kept in memory, and only while relevant. The names of
+ * the last few senders are also held in memory, to be offered when choosing people. A message's text
+ * is read only while some rule looks for words in it, and is dropped once the rules have been checked.
  */
 class GlypherNotificationListener : NotificationListenerService() {
 
@@ -51,6 +54,7 @@ class GlypherNotificationListener : NotificationListenerService() {
         controllers.forEach { (c, cb) -> c.unregisterCallback(cb) }
         controllers.clear()
         GlypherRuntime.get(this).hub.apply {
+            calls.forgetApps()
             setActive(ContextKey.MEDIA_PLAYING, false)
             setActive(ContextKey.LIVE_PROGRESS, false)
             setActive(ContextKey.ALARM_RINGING, false)
@@ -69,6 +73,7 @@ class GlypherNotificationListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         val hub = GlypherRuntime.get(this).hub
         hub.dismiss(sbn.key)
+        hub.calls.gone(sbn.key)
         if (sbn.key == latestKey) hub.setValues(mapOf("notif.person" to null, "notif.app" to null))
         count(hub)
         if (sbn.key == progressKey) endProgress(hub)
@@ -115,18 +120,41 @@ class GlypherNotificationListener : NotificationListenerService() {
         hub.setValues(mapOf("notif.count" to waiting.toString()))
     }
 
+    private fun isPhoneApp(name: String) = name in PHONE_APPS || name == runCatching { getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
+
+    /** A call in the phone app or in any other. Returns false when it only looks like one (e.g. "Missed call"). */
+    private fun call(hub: dev.glypher.engine.ContextHub, sbn: StatusBarNotification): Boolean {
+        val n = sbn.notification
+        val extras = n.extras
+        val type = extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
+        val ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0
+        val named = extras.getParcelable(Notification.EXTRA_CALL_PERSON, android.app.Person::class.java)?.name?.toString()?.takeIf { it.isNotBlank() }
+        if (hub.telephonyHeard && isPhoneApp(sbn.packageName)) {
+            hub.calls.phoneCaller(sbn.key, sbn.packageName, named)
+            named?.let { hub.met(it, sbn.packageName) }
+            return true
+        }
+        if (type == 0 && !ongoing && n.fullScreenIntent == null) return false
+        val name = named ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
+        val ringing = when (type) {
+            CALL_INCOMING, CALL_SCREENING -> true
+            0 -> n.fullScreenIntent != null && !extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
+            else -> false
+        }
+        hub.calls.app(sbn.key, sbn.packageName, name, ringing)
+        name?.let { hub.met(it, sbn.packageName) }
+        return true
+    }
+
     private fun inspect(sbn: StatusBarNotification, posted: Boolean) {
         if (sbn.packageName == packageName) return
         val hub = GlypherRuntime.get(this).hub
         val n = sbn.notification
         val extras = n.extras
 
-        // Caller name from the dialer's incoming-call notification (CallStyle carries a Person).
-        if (n.category == Notification.CATEGORY_CALL) {
-            val person = extras.getParcelable(Notification.EXTRA_CALL_PERSON, android.app.Person::class.java)
-            person?.name?.toString()?.takeIf { it.isNotBlank() }?.let { hub.setValues(mapOf("call.name" to it)) }
-            return
-        }
+        if (n.category == Notification.CATEGORY_CALL && call(hub, sbn)) return
+        // A call notification can turn into an ordinary one ("Missed call") under the same key.
+        hub.calls.gone(sbn.key)
 
         val ongoing = n.flags and Notification.FLAG_ONGOING_EVENT != 0
 
@@ -159,17 +187,29 @@ class GlypherNotificationListener : NotificationListenerService() {
         // Ordinary alerting notifications become events. Skip ongoing, group summaries and silent updates.
         val isSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
         val onlyAlertOnce = n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0
-        if (posted && !ongoing && !isSummary && !(onlyAlertOnce && sbn.isOngoing)) {
-            // Who a message is from, so a person can have their own look. In memory only.
-            val sender = runCatching { Notification.MessagingStyle.Message.getMessagesFromBundleArray(extras.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java)) }.getOrNull()
-                ?.lastOrNull()?.senderPerson?.name?.toString()
-                ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { n.category == Notification.CATEGORY_MESSAGE }
+        if (ongoing || isSummary) return
+        // Who a message is from, so a person can have their own look. In memory only.
+        val message = runCatching { Notification.MessagingStyle.Message.getMessagesFromBundleArray(extras.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java)) }.getOrNull()?.lastOrNull()
+        // No sender means the user wrote it: the app only added their reply to the notification.
+        if (message != null && message.senderPerson == null) return
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
+        val sender = message?.senderPerson?.name?.toString() ?: title?.takeIf { n.category == Notification.CATEGORY_MESSAGE }
+        val chat = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.takeIf { it.isNotBlank() }
+        listOfNotNull(chat, sender ?: title?.takeIf { n.category == Notification.CATEGORY_SOCIAL || n.category == Notification.CATEGORY_EMAIL })
+            .forEach { hub.met(it, sbn.packageName) }
+        if (posted && !(onlyAlertOnce && sbn.isOngoing)) {
             latestKey = sbn.key
             hub.setValues(mapOf("notif.person" to sender, "notif.app" to appLabel(sbn.packageName)))
+            val text = if (hub.wantsText) message?.text ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT) else null
             hub.emitNow { now ->
                 ContextEvent(
                     EventKey.NOTIFICATION, now, sourcePackage = sbn.packageName, dismissKey = sbn.key,
-                    attributes = sender?.let { mapOf(ContextEvent.PERSON to it) }.orEmpty(),
+                    attributes = buildMap {
+                        sender?.let { put(ContextEvent.PERSON, it) }
+                        chat?.let { put(ContextEvent.CHAT, it) }
+                        title?.let { put(ContextEvent.TITLE, it) }
+                        text?.let { put(ContextEvent.TEXT, it.toString()) }
+                    },
                 )
             }
         }
@@ -201,5 +241,14 @@ class GlypherNotificationListener : NotificationListenerService() {
                 "media.app" to playing?.packageName,
             ),
         )
+    }
+
+    private companion object {
+        /** Parts of the system that may show a phone call besides the default phone app. */
+        val PHONE_APPS = setOf("com.android.server.telecom", "com.android.incallui", "com.android.dialer", "com.google.android.dialer")
+
+        // Values of Notification.EXTRA_CALL_TYPE (the constants themselves are hidden).
+        const val CALL_INCOMING = 1
+        const val CALL_SCREENING = 3
     }
 }

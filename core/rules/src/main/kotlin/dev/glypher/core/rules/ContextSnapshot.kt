@@ -35,5 +35,11 @@ data class ContextEvent(
     companion object {
         /** Attribute naming who it is from. Held in memory only while the moment lasts; never stored or logged. */
         const val PERSON = "person"
+        /** The group or channel it was written in. In memory only, like [PERSON]. */
+        const val CHAT = "chat"
+        /** The notification's title, for apps that don't say who wrote. Dropped once rules have been checked. */
+        const val TITLE = "title"
+        /** What it says. Only filled in when a rule looks for words, and dropped once rules have been checked. */
+        const val TEXT = "text"
     }
 }

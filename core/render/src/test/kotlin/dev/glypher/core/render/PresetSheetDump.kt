@@ -31,6 +31,12 @@ class PresetSheetDump {
             dev.glypher.core.model.EffectKind.entries.map { k -> (listOf("effect", k.name) + (0..7).map { c.render(listOf(Kit.icon("x", Icons.HEART).copy(effects = listOf(dev.glypher.core.model.LayerEffect(k, 0.8f, 1400)))), it * 175L, ctx).toBase64() }).joinToString("|") } +
             dev.glypher.core.matrix.PixelFont.ALL.map { font -> (listOf("font", font.id) + listOf("Ag", "Sam", "Rq", "08", "27", "Wi", "Éñ", "g@").map { w -> c.render(listOf(Kit.text("x", w, (13 - font.height) / 2, font = font.id)), 0, ctx).toBase64() }).joinToString("|") }
         File("$out.kinds").writeText(kinds.joinToString("\n"))
+        // Hand-made animations frame by frame: id|name|ms:base64…
+        File("$out.drawn").writeText(
+            BuiltInPresets.scenes.mapNotNull { s ->
+                (s.layers.singleOrNull()?.source as? dev.glypher.core.model.FramesSource)?.frames?.let { fs -> (listOf(s.id, s.name) + fs.map { "${it.durationMs}:${it.pixels}" }).joinToString("|") }
+            }.joinToString("\n"),
+        )
         File("$out.frames").writeText(rows.joinToString("\n"))
     }
 }

@@ -84,7 +84,7 @@ compose visible rows lazily. The simulator and Home observe the same director an
 |---|---|---|---|
 | `GlypherRuntime` | process singleton | process | Builds and owns everything below |
 | `GlypherToyService` | bound service (`com.nothing.glyph.TOY`, `aod_support=1`) | while selected as AOD toy and system binds it | Holds the engine (context sources + director) and is the only thing that lets frames reach the matrix. On `EVENT_AOD`: poke director, mirror current frame on toy channel |
-| `GlypherNotificationListener` | `NotificationListenerService` | while notification access granted | Notification events, dismissals, caller name, live progress, media sessions |
+| `GlypherNotificationListener` | `NotificationListenerService` | while notification access granted | Notification events, dismissals, caller name, calls in apps, live progress, media sessions |
 | `MainActivity` | activity | while on screen | Also holds the engine, for the live preview only. No output unless the toy is bound |
 | `Director` | coroutine on a single-thread dispatcher | while engine runs | Evaluate → render → submit → schedule |
 | `ToyHost` | coroutine, 30 fps | while a toy is open | Registers only the sensors the toy asks for, filters them, steps the toy, plays its vibrations. Its frame replaces the director's |
@@ -133,9 +133,16 @@ keys, previous `EngineState`, monotonic `now`. Output: `Decision`, new `EngineSt
      (`now < lastEndedAt + cooldownMs` and not currently active). Expiry by `DurationPolicy`:
      `ForMillis(n)` → n; `Loops(k)` → k × scene cycle; `WhileActive` → 5 s default;
      `UntilDismissed` → no expiry, ended by dismissal.
+   The engine runs `Profile.expanded()`: each `WhoRule` (People & apps) becomes a message rule
+   (`OnEvent(NOTIFICATION)`, `FromWho`, exclusive, `UntilDismissed` when it stays) placed before the
+   first general notification rule, and a call rule (`WhileContext(CALL_RINGING)`) before the first
+   ringing rule, each copying that rule's conditions and timing. `WhoMatcher` does the matching.
 3. **Base** = highest-priority active `TAKEOVER`; else the profile's idle scene; else off.
 4. **Overlays** = active `OVERLAY` rules with higher priority than the base, at most 2, drawn
    bottom-to-top with the highest priority on top.
+   Rules with `exclusive` (those made from People & apps) claim the events they start: rules below
+   don't see them. `UntilDismissed` activations remember every notification that restarted them
+   (`alsoWaiting`) and end once all are gone. An activation keeps its event without `title`/`text`.
    A shown rule's glyph is, in order: the matching `LookVariant` (PERSON before APP), the current
    turn of its `Shuffle`, its `sceneId`. `LookPicker` deals from a shuffled deck, computed
    from the rule id and the turn number (local time, or `EngineState.starts`), so a round never repeats a glyph and a new round never opens
@@ -300,8 +307,13 @@ audio ──MediaExtractor/MediaCodec decode──▶ PCM ──MediaCodec Opus 
   APK download. No identifiers are sent. An APK signed with another key is refused.
 - The microphone is open only while the sound meter is on screen; samples become one loudness number.
 - Notification listener stores package + key for events; caller name, media title/artist and
-  progress live only in memory while relevant. A notification's sender name is
-  matched against "people" glyphs in memory and dropped; only names the user typed in are stored. Nothing is logged.
+  progress live only in memory while relevant. A notification's sender, chat and title are
+  matched against "people" glyphs in memory and dropped; its text is read only while some People &
+  apps rule looks for words, and is dropped once the rules are checked. `ContextHub.senders` keeps the
+  last 40 sender names in memory (not on disk) to offer when choosing people. Only names and words the
+  user typed in or picked are stored. Nothing is logged.
+- Calls: `CallDesk` (`:core:rules`) joins telephony (`CallSource`) and app call notifications into
+  `CALL_RINGING`/`CALL_ACTIVE`, `call.name`, `call.app`, and `CALL_ENDED`/`CALL_MISSED` events.
 - Integration API (P1): exported receiver protected by a custom permission; first use by an app
   requires user approval; commands are rate-limited.
 - Imported `.glyph` files are data only; the script layer (P2) runs in a QuickJS sandbox with CPU

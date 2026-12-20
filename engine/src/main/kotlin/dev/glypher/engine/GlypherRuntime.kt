@@ -123,6 +123,8 @@ class GlypherRuntime private constructor(context: Context) {
                 .distinctUntilChanged()
                 .collect(motion::setNeeded)
         }
+        // Message text is only looked at while some rule wants to find words in it.
+        scope.launch { library.profiles.collect { list -> hub.wantsText = list.any { p -> p.who.any { it.enabled && it.isReady && it.words.isNotEmpty() } } } }
         scope.launch {
             safely("seed built-ins") {
                 settings.setSeededBuiltInRules(library.seedBuiltIns(settings.seededBuiltInRules()))

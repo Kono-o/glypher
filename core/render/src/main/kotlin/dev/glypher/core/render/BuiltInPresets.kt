@@ -327,6 +327,8 @@ object BuiltInPresets {
         progress, progressRing, progressBar, progressDots,
         notification, notificationFlash, notificationBell, notificationBurst, notificationChase,
     ).plus(MorePresets.scenes).plus(CreativePresets.scenes).plus(LayeredPresets.scenes).plus(EventPresets.scenes).map(LayerParts::expand)
+        // Drawn as whole pictures: their dots are shades and their frames change shape, so there are no parts to take apart.
+        .plus(SignalPresets.scenes).plus(PortraitPresets.scenes)
 
     val defaultProfile = Profile(
         id = "builtin.profile.default",

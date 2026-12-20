@@ -14,6 +14,7 @@ import dev.glypher.core.model.DaysOfWeek
 import dev.glypher.core.model.DisplayMode
 import dev.glypher.core.model.DurationPolicy
 import dev.glypher.core.model.FromApp
+import dev.glypher.core.model.FromWho
 import dev.glypher.core.model.Not
 import dev.glypher.core.model.OnEvent
 import dev.glypher.core.model.Profile
@@ -47,6 +48,8 @@ data class Activation(
     val event: ContextEvent?,
     /** The look chosen when it started; it doesn't change half way. */
     val sceneId: String? = null,
+    /** Earlier notifications still waiting: it stays until they are gone too (UntilDismissed only). */
+    val alsoWaiting: Set<String> = emptySet(),
 )
 
 /** Everything the engine remembers between evaluations. Immutable; each evaluation returns a new one. */
@@ -107,8 +110,13 @@ class RuleEngine(
         // 1. Expire or dismiss existing activations.
         activations.values.toList().forEach { a ->
             val expired = a.expiresAt != null && now >= a.expiresAt
-            val dismissed = a.dismissKey != null && a.dismissKey in dismissedKeys
-            if (expired || dismissed) activations.remove(a.ruleId)
+            val keys = a.alsoWaiting + listOfNotNull(a.dismissKey)
+            val left = keys - dismissedKeys
+            when {
+                expired || keys.isNotEmpty() && left.isEmpty() -> activations.remove(a.ruleId)
+                left.size < keys.size && a.expiresAt == null -> activations[a.ruleId] = a.copy(dismissKey = a.dismissKey?.takeIf { it in left } ?: left.last(), alsoWaiting = left)
+                a.dismissKey in dismissedKeys -> activations.remove(a.ruleId)
+            }
         }
         // Forget activations of rules that no longer exist.
         val ruleIds = profile.rules.map { it.id }.toSet()
@@ -117,6 +125,7 @@ class RuleEngine(
         // 2. Determine which rules are active, in priority order.
         data class Candidate(val rule: Rule, val since: Long, val sceneId: String)
         val candidates = ArrayList<Candidate>()
+        val claimed = HashSet<ContextEvent>()
 
         for (rule in profile.rules) {
             if (!rule.enabled) {
@@ -141,8 +150,9 @@ class RuleEngine(
                 }
                 is OnEvent -> {
                     val matching = newEvents.filter { e ->
-                        e.key == trigger.event && conditionsHold(rule.conditions, snapshot, e) && variantFor(rule, snapshot, e).let { it == null || it.sceneId != null }
+                        e.key == trigger.event && e !in claimed && conditionsHold(rule.conditions, snapshot, e) && variantFor(rule, snapshot, e).let { it == null || it.sceneId != null }
                     }
+                    if (rule.exclusive) claimed += matching
                     val existing = activations[rule.id]
                     val coolingUntil = lastEndedAt[rule.id]?.plus(rule.action.cooldownMs)
                     val coolingDown = existing == null && coolingUntil != null && now < coolingUntil
@@ -155,8 +165,10 @@ class RuleEngine(
                             startedAt = existing?.startedAt ?: now,
                             expiresAt = expiryFor(rule, look, now),
                             dismissKey = event.dismissKey,
-                            event = event,
+                            // What a message says is only needed to choose a rule; don't hold on to it.
+                            event = event.copy(attributes = event.attributes - ContextEvent.TITLE - ContextEvent.TEXT),
                             sceneId = look,
+                            alsoWaiting = if (rule.action.duration == DurationPolicy.UntilDismissed) existing?.let { it.alsoWaiting + listOfNotNull(it.dismissKey) }.orEmpty() else emptySet(),
                         )
                     }
                     val activation = activations[rule.id]
@@ -264,6 +276,12 @@ class RuleEngine(
             is BatteryBetween -> snapshot.batteryLevel?.let { it in condition.min..condition.max } ?: false
             is ContextIs -> snapshot.isActive(condition.context) == condition.active
             is FromApp -> event?.sourcePackage != null && event.sourcePackage in condition.packages
+            is FromWho -> WhoMatcher.matches(
+                condition,
+                app = event?.sourcePackage ?: snapshot.values["call.app"].takeIf { event == null },
+                person = if (event != null) event.attributes[ContextEvent.PERSON] else snapshot.values["call.name"],
+                chat = event?.attributes?.get(ContextEvent.CHAT), title = event?.attributes?.get(ContextEvent.TITLE), text = event?.attributes?.get(ContextEvent.TEXT),
+            )
             is AttributeEquals -> (event?.attributes?.get(condition.key) ?: snapshot.values[condition.key]) == condition.value
         }
 
