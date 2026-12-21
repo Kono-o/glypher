@@ -222,6 +222,8 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
   (bin in the rule's header, or hold it on Home; always after a confirmation). Built-in events can
   only be switched off. People & apps rules are deleted the same way, and connections the user made
   in Flow have a Remove button.
+- **Hand-overs keep moving**: the old glyph runs to its end without starting over and the new one plays
+  from its start; neither is frozen, also when one hand-over interrupts another.
 - **Hand-overs per pair**: the profile can name an effect for one source → destination (e.g. Clock →
   Charging = Zap, and something else on the way back). It beats the rule's own transition.
 - **Priority** = order in the list; drag to reorder. Highest active takeover wins; up to 2 overlays

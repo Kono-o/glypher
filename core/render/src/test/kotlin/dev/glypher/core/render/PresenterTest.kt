@@ -72,7 +72,9 @@ class PresenterTest {
         val c = r.step(idle, 5000, emptySet(), kind = Transition.CUT)
         assertEquals(Phase.EXIT, c.status.phase)
         assertEquals("rule.charging", c.status.key)
-        val d = r.step(idle, 5400, emptySet(), kind = Transition.CUT)
+        // 400 ms of outro, plus the 120 ms it holds back while fading in.
+        assertEquals(5520L, r.step(idle, 5400, emptySet(), kind = Transition.CUT).nextWakeAt)
+        val d = r.step(idle, 5520, emptySet(), kind = Transition.CUT)
         assertEquals("idle", d.status.key)
         assertEquals(255, d.frame[6, 6])
     }
@@ -103,9 +105,8 @@ class PresenterTest {
         r.step(charging(0), 0, setOf("rule.charging"), kind = Transition.CUT)
         r.step(charging(0), 700, setOf("rule.charging"), kind = Transition.CUT)
         assertEquals(Phase.EXIT, r.step(idle, 1000, kind = Transition.CUT).status.phase)
-        val back = r.step(charging(0), 1100, setOf("rule.charging"), kind = Transition.CUT)
-        assertEquals(Phase.MAIN, back.status.phase)
-        assertEquals(255, back.frame[2, 6])
+        assertEquals(Phase.MAIN, r.step(charging(0), 1100, setOf("rule.charging"), kind = Transition.CUT).status.phase)
+        assertEquals(255, r.step(charging(0), 1300, setOf("rule.charging"), kind = Transition.CUT).frame[2, 6])
     }
 
     @Test
@@ -159,7 +160,7 @@ class PresenterTest {
         assertEquals(Phase.MAIN, back.status.phase)
         // Unplug and plug in again: a fresh activation gets its intro.
         r.step(idle, 6000, emptySet(), kind = Transition.CUT)
-        r.step(idle, 6500, emptySet(), kind = Transition.CUT)
+        r.step(idle, 6520, emptySet(), kind = Transition.CUT)
         assertEquals(Phase.ENTER, r.step(charging(7000), 7000, setOf("rule.charging"), kind = Transition.CUT).status.phase)
     }
 
@@ -175,5 +176,86 @@ class PresenterTest {
         r.step(toCall, 2000, setOf("rule.call"), kind = Transition.FADE)
         assertNull(r.step(toCall, 2001, setOf("rule.call"), kind = Transition.FADE).status.fromKey)
         assertEquals(Transition.FADE, r.step(idle, 3000, kind = Transition.FADE).status.transition)
+    }
+
+    // ---- Clocks during a hand-over: the old look ends, the new one begins ---------------------
+
+    /** A dot in row [y] that steps one column to the right every 100 ms, 10 steps, then starts over. */
+    private fun runner(id: String, y: Int, loop: LoopMode = LoopMode.LOOP) = Scene(
+        id, id,
+        listOf(Layer("l", "l", FramesSource((0 until 10).map { x -> FrameData(MutableFrame().apply { this[x + 1, y] = 255; if (x == 9) this[6, y + 1] = 255; if (x == 9) this[7, y + 1] = 255 }.toFrame().toBase64(), 100) }, loop))),
+        cycleMs = 1000,
+    )
+
+    private val moving = listOf(runner("a", 5), runner("b", 8), runner("in", 3, LoopMode.ONCE), runner("out", 3, LoopMode.ONCE)).associateBy { it.id }
+    private fun runMoving() = Run().also { Run.scenesRef = moving }
+    private fun Frame.column(y: Int) = (1..10).filter { this[it, y] > 0 }.also { assertTrue("one dot at most, got $it", it.size <= 1) }.firstOrNull()
+    private val a = Target("a", "a", 0, priority = 1)
+    private fun b(since: Long) = Target("b", "b", since, priority = 2)
+
+    @Test
+    fun `an ended look stays on its end instead of starting over under the transition`() {
+        val r = runMoving()
+        for (t in 0L..990L step 33) r.step(a, t, setOf("a"), kind = Transition.CUT)
+        // The tick that notices the end is always a little late: the loop has already wrapped.
+        for (t in 1003L..1300L step 33) {
+            val x = r.step(b(1003), t, setOf("b"), kind = Transition.FADE).frame.column(5)
+            assertTrue("at $t the old look jumped to column $x", x == null || x == 10)
+        }
+    }
+
+    @Test
+    fun `a look close to its end plays up to it and no further`() {
+        val r = runMoving()
+        for (t in 0L..700L step 50) r.step(a, t, setOf("a"), kind = Transition.CUT)
+        val seen = (720L..1100L step 20).mapNotNull { r.step(b(720), it, setOf("b"), kind = Transition.FADE).frame.column(5) }
+        assertEquals("never backwards", seen.sorted(), seen)
+        assertTrue("keeps moving: $seen", seen.distinct().size > 1)
+        assertEquals(10, seen.last())
+    }
+
+    @Test
+    fun `the new look arrives from its start, even when its rule began long ago`() {
+        val r = runMoving()
+        r.step(a, 0, setOf("a"), kind = Transition.CUT)
+        val seen = (5450L..5849L step 20).mapNotNull { r.step(b(0), it, setOf("b"), kind = Transition.FADE).frame.column(8) }
+        assertEquals(1, seen.first())
+        assertTrue("moving, but still near its start: $seen", seen.last() in 2..3)
+        // Then on at normal speed with no jump.
+        assertTrue(r.step(b(0), 5870, setOf("b"), kind = Transition.FADE).frame.column(8)!! in 2..3)
+    }
+
+    @Test
+    fun `interrupting a transition keeps the pictures moving`() {
+        val r = runMoving()
+        r.step(a, 0, setOf("a"), kind = Transition.CUT)
+        r.step(b(100), 100, setOf("b"), kind = Transition.FADE)
+        val before = r.step(b(100), 300, setOf("b"), kind = Transition.FADE).frame
+        val c = Target("c", "in", 300, priority = 0)
+        assertEquals("no jump", before, r.step(c, 300, setOf("c"), kind = Transition.FADE).frame)
+        val seen = (320L..600L step 20).mapNotNull { r.step(c, it, setOf("c"), kind = Transition.FADE).frame.column(8) }
+        assertTrue("frozen: $seen", seen.distinct().size > 1)
+    }
+
+    @Test
+    fun `intro and outro hand over while moving and end on their last picture`() {
+        val r = runMoving()
+        val t = Target("a", "a", 0, enterSceneId = "in", exitSceneId = "out", priority = 1, introHandover = Transition.FADE)
+        val intro = (0L..1400L step 20).mapNotNull { r.step(t, it, setOf("a"), kind = Transition.CUT).frame.column(3) }
+        assertEquals(intro.sorted(), intro)
+        assertEquals(10, intro.last())
+        // Main look into the outro: the loop is still moving under the fade.
+        val under = (1720L..1880L step 10).mapNotNull { r.step(b(1720), it, setOf("b"), kind = Transition.FADE).frame.column(5) }
+        assertTrue("frozen: $under", under.distinct().size > 1)
+    }
+
+    @Test
+    fun `coming back during the outro is a hand-over, not a jump`() {
+        val r = runMoving()
+        val t = Target("a", "a", 0, exitSceneId = "out", priority = 1)
+        r.step(t, 0, setOf("a"), kind = Transition.CUT)
+        r.step(b(500), 500, setOf("b"), kind = Transition.CUT)
+        val before = r.step(b(500), 900, setOf("b"), kind = Transition.CUT).frame
+        assertEquals(before, r.step(t, 900, setOf("a"), kind = Transition.FADE).frame)
     }
 }

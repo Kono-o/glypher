@@ -5,6 +5,8 @@ what the app shows on its Updates page.
 
 ## Unreleased
 
+- **Smoother transitions**: the old glyph now plays out to its end instead of starting over under the transition, and the new one always comes in from its beginning. Both keep moving the whole time, also around intros and outros and when one transition interrupts another. The previews in the app match
+
 ## 0.0.5 (2026-12-21)
 
 - **Updates pop up on their own**: every time you open Glypher it checks for a new release and offers it with the changelog. Say Later and that release won't ask again; the next one will

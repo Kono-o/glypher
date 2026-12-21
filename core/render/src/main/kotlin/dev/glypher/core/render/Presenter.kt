@@ -34,8 +34,9 @@ object SceneTiming {
  * Every hand-over between two stages (a different rule, a different look for the same rule, the
  * end of an outro) runs a [Transition]. A rule's outro only plays when the rule itself ended and
  * what follows is less important; an incoming call never waits for the charging outro. If a new
- * hand-over starts mid-transition, the half-mixed picture becomes the starting point so nothing
- * jumps.
+ * hand-over starts mid-transition, the still-running mix becomes the starting point so nothing
+ * jumps or freezes. During a hand-over both looks keep moving on a [HandoverClock]: the old one to
+ * its end, the new one from its start.
  *
  * Pure and single-threaded: the engine calls [step] from its loop, previews call it from tests.
  */
@@ -49,7 +50,7 @@ class Presenter(
         /** Identity of the source: a rule id, or "idle". A different key means a different state. */
         val key: String,
         val sceneId: String,
-        /** When the rule started (engine clock); the main look's animation time counts from here. */
+        /** When the rule started (engine clock). The look itself always plays from its start as it arrives. */
         val since: Long,
         val enterSceneId: String? = null,
         val exitSceneId: String? = null,
@@ -91,29 +92,48 @@ class Presenter(
         val enterSceneId: String?,
         val exitSceneId: String?,
         val priority: Int,
-        val transition: Transition,
         val leave: Transition,
         val introHandover: Transition,
         val outroHandover: Transition,
         var phase: Phase,
         var phaseStart: Long,
-        var mainStart: Long,
+        /** Length of the hand-over this phase arrived with; its clock eases in over it. */
+        var ease: Long = 0,
     ) {
+        /** This phase's clock at the last picture shown. */
+        var seen = 0L
+
         fun sceneId(): String? = when (phase) {
             Phase.ENTER -> enterSceneId
             Phase.MAIN -> mainSceneId
             Phase.EXIT -> exitSceneId
         }
 
-        fun time(now: Long) = (now - if (phase == Phase.MAIN) mainStart else phaseStart).coerceAtLeast(0)
+        fun time(now: Long) = HandoverClock.arriving(now - phaseStart, ease)
+
+        /** When this phase's clock reads [time] (exact once it has eased in; early otherwise). */
+        fun whenAt(time: Long) = phaseStart + time + if (time >= ease / 3) HandoverClock.lag(ease) else 0
+
+        fun enter(phase: Phase, now: Long, ease: Long) {
+            this.phase = phase
+            phaseStart = now
+            this.ease = ease
+            seen = 0
+        }
     }
 
     private sealed interface From {
-        data class Live(val stage: Stage) : From
         data class Still(val frame: Frame) : From
+        /** A look on its way out, playing on from [from] and no further than [end]. */
+        class Leaving(val sceneId: String?, val from: Long, val end: Long?) : From
+        /** A hand-over that was itself interrupted: it carries on underneath. */
+        class Mixed(val handover: Handover, val top: Leaving) : From
     }
 
-    private class Handover(val from: From, val kind: Transition, val start: Long, val duration: Long)
+    private class Handover(val from: From, val kind: Transition, val start: Long, val duration: Long) {
+        val depth: Int = if (from is From.Mixed) from.handover.depth + 1 else 1
+        fun progress(now: Long) = ((now - start).toFloat() / duration).coerceIn(0f, 1f)
+    }
 
     private var current: Stage? = null
     private var pending: Target? = null
@@ -160,51 +180,48 @@ class Presenter(
 
         // ---- 1. React to what the rules want ------------------------------------------------
         when {
-            cur == null -> if (desired != null) begin(desired, now, scenes, defaultTransition, transitionMs, from = From.Still(Frame.BLANK))
+            cur == null -> if (desired != null) begin(desired, now, scenes, ctx, defaultTransition, transitionMs, from = From.Still(Frame.BLANK))
             desired == null -> when {
                 cur.key == OFF -> Unit
                 cur.phase == Phase.EXIT -> pending = null
-                canExit(cur, stillActive, Int.MAX_VALUE, scenes) -> startExit(cur, null, now, transitionMs)
-                else -> goOff(now, defaultTransition, transitionMs)
+                canExit(cur, stillActive, Int.MAX_VALUE, scenes) -> startExit(cur, null, now, scenes, ctx, transitionMs)
+                else -> goOff(now, scenes, ctx, defaultTransition, transitionMs)
             }
             cur.key == desired.key && cur.mainSceneId == desired.sceneId -> {
                 if (cur.phase == Phase.EXIT) {
                     // The context came back during the outro: return to the loop.
-                    cur.phase = Phase.MAIN
+                    handover = Handover(leaving(cur, scenes, now, ctx), Transition.FADE, now, OUTRO_FADE_MS)
+                    cur.enter(Phase.MAIN, now, OUTRO_FADE_MS)
                     pending = null
                 }
             }
             cur.key == desired.key -> {
                 // Same rule, a different look was picked: hand over without replaying the intro.
-                begin(desired.copy(enterSceneId = null), now, scenes, defaultTransition, transitionMs)
+                begin(desired.copy(enterSceneId = null), now, scenes, ctx, defaultTransition, transitionMs)
             }
             cur.phase == Phase.EXIT -> {
-                if (desired.priority < cur.priority) begin(desired, now, scenes, defaultTransition, transitionMs) else pending = desired
+                if (desired.priority < cur.priority) begin(desired, now, scenes, ctx, defaultTransition, transitionMs) else pending = desired
             }
-            canExit(cur, stillActive, desired.priority, scenes) -> startExit(cur, desired, now, transitionMs)
-            else -> begin(desired, now, scenes, defaultTransition, transitionMs)
+            canExit(cur, stillActive, desired.priority, scenes) -> startExit(cur, desired, now, scenes, ctx, transitionMs)
+            else -> begin(desired, now, scenes, ctx, defaultTransition, transitionMs)
         }
 
         // ---- 2. Advance timed phases --------------------------------------------------------
         current?.let { st ->
             if (st.phase == Phase.ENTER) {
-                val len = st.enterSceneId?.let(scenes)?.let { SceneTiming.onceLength(it) } ?: 0
-                if (now - st.phaseStart >= len) {
-                    st.phase = Phase.MAIN
-                    st.mainStart = now
-                    val kind = st.introHandover
-                    if (kind != Transition.AUTO && kind != Transition.CUT && transitionMs > 0) {
-                        handover = Handover(From.Still(lastFrame), kind, now, transitionMs.coerceIn(MIN_MS, MAX_MS))
-                    }
+                val len = onceLength(st.enterSceneId, scenes)
+                val ms = handoverMs(st.introHandover, transitionMs)
+                if (st.time(now) >= len - lead(len, ms)) {
+                    handover = if (ms > 0) Handover(leaving(st, scenes, now, ctx), st.introHandover, now, ms) else handover
+                    st.enter(Phase.MAIN, now, ms)
                 }
             }
             if (st.phase == Phase.EXIT) {
-                val len = st.exitSceneId?.let(scenes)?.let { SceneTiming.onceLength(it) } ?: 0
-                if (now - st.phaseStart >= len) {
+                if (st.time(now) >= exitAt(st, scenes, defaultTransition, transitionMs)) {
                     val next = pending
                     pending = null
-                    if (next != null && scenes(next.sceneId) != null) begin(next, now, scenes, defaultTransition, transitionMs)
-                    else goOff(now, defaultTransition, transitionMs)
+                    if (next != null && scenes(next.sceneId) != null) begin(next, now, scenes, ctx, defaultTransition, transitionMs)
+                    else goOff(now, scenes, ctx, defaultTransition, transitionMs)
                 }
             }
         }
@@ -214,14 +231,9 @@ class Presenter(
         val stage = current
         val base = render(stage, scenes, now, ctx)
         val h = handover
-        val progress = h?.let { ((now - it.start).toFloat() / it.duration).coerceIn(0f, 1f) } ?: 1f
-        val mixed = if (h == null) base else {
-            val from = when (val f = h.from) {
-                is From.Still -> f.frame
-                is From.Live -> render(f.stage, scenes, now, ctx)
-            }
-            Transitions.mix(h.kind, from, base, progress)
-        }
+        val progress = h?.progress(now) ?: 1f
+        stage?.let { it.seen = it.time(now) }
+        val mixed = if (h == null) base else Transitions.mix(h.kind, origin(h, scenes, now, ctx), base, progress)
         val frame = if (overlays.isEmpty()) mixed else {
             val px = mixed.toIntArray()
             overlays.forEach { o ->
@@ -236,14 +248,13 @@ class Presenter(
         val wakes = ArrayList<Long>()
         if (h != null) wakes += now + FRAME_MS
         if (stage != null) {
-            stageWake(stage, scenes, now, ctx)?.let { wakes += it }
+            if (h == null) stageWake(stage, scenes, now, ctx)?.let { wakes += it }
             when (stage.phase) {
-                Phase.ENTER -> stage.enterSceneId?.let(scenes)?.let { wakes += stage.phaseStart + SceneTiming.onceLength(it) }
-                Phase.EXIT -> stage.exitSceneId?.let(scenes)?.let { wakes += stage.phaseStart + SceneTiming.onceLength(it) }
+                Phase.ENTER -> onceLength(stage.enterSceneId, scenes).let { len -> wakes += stage.whenAt(len - lead(len, handoverMs(stage.introHandover, transitionMs))) }
+                Phase.EXIT -> wakes += stage.whenAt(exitAt(stage, scenes, defaultTransition, transitionMs))
                 Phase.MAIN -> Unit
             }
         }
-        (h?.from as? From.Live)?.let { stageWake(it.stage, scenes, now, ctx)?.let(wakes::add) }
         for (o in overlays) {
             safely(o.scene.id) { compositor.nextChangeAt(o.scene, o.time, ctx) }?.let { wakes += now + (it - o.time) }
             val ms = overlayMs(o, transitionMs)
@@ -281,63 +292,107 @@ class Presenter(
         cur.key != OFF && cur.exitSceneId != null && scenes(cur.exitSceneId) != null &&
             cur.key !in stillActive && nextPriority > cur.priority
 
-    private fun startExit(cur: Stage, next: Target?, now: Long, transitionMs: Long) {
-        // The outro takes over from the loop with a quick cross-fade, unless the event says otherwise.
-        handover = when (val kind = cur.outroHandover) {
-            Transition.AUTO -> Handover(From.Still(lastFrame), Transition.FADE, now, OUTRO_FADE_MS)
-            Transition.CUT -> null
-            else -> Handover(From.Still(lastFrame), kind, now, transitionMs.coerceIn(MIN_MS, MAX_MS))
+    private fun onceLength(id: String?, scenes: (String) -> Scene?): Long = id?.let(scenes)?.let { SceneTiming.onceLength(it) } ?: 0
+
+    /** Length of a hand-over with [kind]; 0 = an instant switch. */
+    private fun handoverMs(kind: Transition, transitionMs: Long): Long = if (kind.moves() && transitionMs > 0) transitionMs.coerceIn(MIN_MS, MAX_MS) else 0
+
+    /** Intros and outros start handing over a little before they end, so their last moves carry into it. */
+    private fun lead(len: Long, handoverMs: Long): Long = minOf(handoverMs, len) / 2
+
+    /** The point in an outro where the next look starts coming in. */
+    private fun exitAt(st: Stage, scenes: (String) -> Scene?, defaultTransition: Transition, transitionMs: Long): Long {
+        val next = pending?.takeIf { scenes(it.sceneId) != null } ?: offTarget(0, defaultTransition)
+        val len = onceLength(st.exitSceneId, scenes)
+        return len - lead(len, handoverMs(kindFor(next, defaultTransition), transitionMs))
+    }
+
+    /** What [st] looks like while it goes: the look itself, or the hand-over it was still in the middle of. */
+    private fun leaving(st: Stage, scenes: (String) -> Scene?, now: Long, ctx: RenderContext): From {
+        val id = st.sceneId()
+        val scene = id?.let(scenes)
+        val t = st.time(now)
+        val (from, end) = when {
+            scene == null -> t to null
+            // Intros and outros play once by definition.
+            st.phase != Phase.MAIN -> (SceneTiming.onceLength(scene) - 1).coerceAtLeast(0).let { minOf(t, it) to it }
+            else -> safely(id) { HandoverClock.window(scene, t, st.seen) { compositor.render(scene, it, ctx) } } ?: (t to null)
         }
-        cur.phase = Phase.EXIT
-        cur.phaseStart = now
+        val look = From.Leaving(id, from, end)
+        val running = handover?.takeIf { now - it.start < it.duration } ?: return look
+        return if (running.depth < MAX_DEPTH) From.Mixed(running, look) else From.Still(lastFrame)
+    }
+
+    /** The picture [h] starts from, as it looks at [now]. */
+    private fun origin(h: Handover, scenes: (String) -> Scene?, now: Long, ctx: RenderContext): Frame {
+        fun look(l: From.Leaving): Frame {
+            val scene = l.sceneId?.let(scenes) ?: return Frame.BLANK
+            return safely(l.sceneId) { compositor.render(scene, HandoverClock.leaving(l.from, l.end, now - h.start, h.duration), ctx) } ?: Frame.BLANK
+        }
+        return when (val f = h.from) {
+            is From.Still -> f.frame
+            is From.Leaving -> look(f)
+            is From.Mixed -> f.handover.progress(now).let { p ->
+                if (p >= 1f) look(f.top) else Transitions.mix(f.handover.kind, origin(f.handover, scenes, now, ctx), look(f.top), p)
+            }
+        }
+    }
+
+    private fun startExit(cur: Stage, next: Target?, now: Long, scenes: (String) -> Scene?, ctx: RenderContext, transitionMs: Long) {
+        // The outro takes over from the loop with a quick cross-fade, unless the event says otherwise.
+        val auto = cur.outroHandover == Transition.AUTO
+        val ms = if (auto) OUTRO_FADE_MS else handoverMs(cur.outroHandover, transitionMs)
+        handover = if (ms <= 0) null else Handover(leaving(cur, scenes, now, ctx), if (auto) Transition.FADE else cur.outroHandover, now, ms)
+        cur.enter(Phase.EXIT, now, ms)
         pending = next
     }
+
+    /** How [target] arrives: this pair's own choice, then how the old look leaves, then its own, then the default. */
+    private fun kindFor(target: Target, defaultTransition: Transition): Transition =
+        current?.let { target.arrivals[it.key] }?.takeUnless { it == Transition.AUTO }
+            ?: current?.takeIf { it.key != target.key && it.key !in stillActive }?.leave?.takeUnless { it == Transition.AUTO }
+            ?: target.transition.takeIf { it != Transition.AUTO } ?: defaultTransition
 
     private fun begin(
         target: Target,
         now: Long,
         scenes: (String) -> Scene?,
+        ctx: RenderContext,
         defaultTransition: Transition,
         transitionMs: Long,
         from: From? = null,
     ) {
         val hasIntro = target.enterSceneId?.let(scenes) != null && target.key !in introduced
         if (hasIntro) introduced += target.key
+        val kind = kindFor(target, defaultTransition)
+        val ms = handoverMs(kind, transitionMs)
         val next = Stage(
             key = target.key,
             mainSceneId = target.sceneId,
             enterSceneId = target.enterSceneId.takeIf { hasIntro },
             exitSceneId = target.exitSceneId,
             priority = target.priority,
-            transition = target.transition,
             leave = target.leave,
             introHandover = target.introHandover,
             outroHandover = target.outroHandover,
             phase = if (hasIntro) Phase.ENTER else Phase.MAIN,
+            // Always from its first picture, also when it gets the screen back half way through.
             phaseStart = now,
-            // Keep the rule's own clock (one-shots are timed from it) unless an intro delays the loop.
-            mainStart = if (hasIntro) now else minOf(target.since, now),
+            ease = ms,
         )
-        val kind = current?.let { target.arrivals[it.key] }?.takeUnless { it == Transition.AUTO }
-            ?: current?.takeIf { it.key != target.key && it.key !in stillActive }?.leave?.takeUnless { it == Transition.AUTO }
-            ?: target.transition.takeIf { it != Transition.AUTO } ?: defaultTransition
         val previous = current
         cameFrom = previous?.key
-        val origin = from ?: when {
-            handover != null -> From.Still(lastFrame)
-            previous == null -> From.Still(Frame.BLANK)
-            else -> From.Live(previous)
-        }
-        handover = if (kind == Transition.CUT || kind == Transition.AUTO || transitionMs <= 0) null
-        else Handover(origin, kind, now, transitionMs.coerceIn(MIN_MS, MAX_MS))
+        handover = if (ms <= 0) null
+        else Handover(from ?: previous?.let { leaving(it, scenes, now, ctx) } ?: From.Still(Frame.BLANK), kind, now, ms)
         current = next
         pending = null
     }
 
-    private fun goOff(now: Long, defaultTransition: Transition, transitionMs: Long) {
-        // An "off" stage renders dark; scenes never contain the id [OFF].
-        begin(Target(OFF, OFF, now, transition = defaultTransition), now, { null }, defaultTransition, transitionMs)
-    }
+    /** An "off" stage renders dark; scenes never contain the id [OFF]. */
+    private fun offTarget(now: Long, defaultTransition: Transition) = Target(OFF, OFF, now, transition = defaultTransition)
+
+    private fun goOff(now: Long, scenes: (String) -> Scene?, ctx: RenderContext, defaultTransition: Transition, transitionMs: Long) =
+        begin(offTarget(now, defaultTransition), now, scenes, ctx, defaultTransition, transitionMs)
 
     private fun render(stage: Stage?, scenes: (String) -> Scene?, now: Long, ctx: RenderContext): Frame {
         val id = stage?.sceneId() ?: return Frame.BLANK
@@ -365,5 +420,7 @@ class Presenter(
         const val OUTRO_FADE_MS = 180L
         const val MIN_MS = 80L
         const val MAX_MS = 3_000L
+        /** Interrupted hand-overs kept running underneath each other before settling for a still. */
+        private const val MAX_DEPTH = 3
     }
 }

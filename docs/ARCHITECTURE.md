@@ -192,7 +192,11 @@ The rule engine stays derived-state (it says *what* should show); the presenter,
   priority; an incoming call never waits. A more important target interrupts an outro; the
   context returning during an outro resumes the loop.
 - Intros play once per activation: regaining the screen after an interruption resumes the loop.
-- A hand-over starting mid-transition starts from the half-mixed picture (no jumps).
+- During a hand-over both looks run on `HandoverClock`: the old one plays up to its last picture and
+  never starts over (a loop without a visible seam keeps turning), the new one always sets off from
+  its first picture, slowly at first and at full speed when the hand-over is done. Intros and outros
+  start handing over half a transition before their end.
+- A hand-over starting mid-transition starts from the still-running mix (no jumps, no freeze).
 - Scenes that throw while rendering show blank and are logged once a minute, never crashing the loop.
 - One-shot (`Loops`) activations are extended by the intro's length.
 

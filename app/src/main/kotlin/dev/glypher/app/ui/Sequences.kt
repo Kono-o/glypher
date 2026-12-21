@@ -42,6 +42,7 @@ import dev.glypher.app.ui.studio.CommitSlider
 import dev.glypher.core.render.BuiltInPresets
 import dev.glypher.core.render.Effects
 import kotlin.math.roundToInt
+import dev.glypher.core.render.HandoverClock
 import dev.glypher.core.render.Presenter
 import dev.glypher.core.render.RenderContext
 import dev.glypher.core.render.SceneTiming
@@ -53,6 +54,10 @@ import dev.glypher.core.render.Transitions
 
 private const val HOLD_MS = 900L
 
+/** How long a look stays alone: one-offs until just before their end, the rest a moment. */
+private fun holdOf(scene: Scene, d: Long): Long =
+    previewCycle(scene)?.let { (it - d / 3 - d / 2).coerceIn(HOLD_MS / 3, 3 * HOLD_MS) } ?: HOLD_MS
+
 /** Two pictures handing over to each other forever with [kind]: clock → charging → clock … */
 @Composable
 fun TransitionPreview(kind: Transition, t: Long, ctx: RenderContext, durationMs: Long, size: Dp = 64.dp, from: Scene? = null, to: Scene? = null) {
@@ -60,17 +65,22 @@ fun TransitionPreview(kind: Transition, t: Long, ctx: RenderContext, durationMs:
     val a = from ?: BuiltInPresets.clock
     val b = to ?: BuiltInPresets.charging
     val d = durationMs.coerceAtLeast(1)
-    val period = 2 * (HOLD_MS + d)
-    val lt = t % period
-    val frame = remember(kind, a, b, lt / 33, ctx.wallClockMs / 1000) {
-        // One-offs are held at their fullest, or they would be over before the hand-over starts.
-        val fa = compositor.render(a, previewCycle(a)?.let { it * 2 / 5 } ?: t, ctx)
-        val fb = compositor.render(b, previewCycle(b)?.let { it * 2 / 5 } ?: t, ctx)
+    // Each look plays from its start as it arrives and hands over near its end, as on the phone.
+    val holdA = holdOf(a, d)
+    val holdB = holdOf(b, d)
+    val lt = t % (holdA + holdB + 2 * d)
+    val frame = remember(kind, a, b, d, lt / 33, ctx.wallClockMs / 1000) {
+        fun alone(s: Scene, at: Long) = compositor.render(s, HandoverClock.arriving(at, d), ctx)
+        fun mixed(old: Scene, hold: Long, new: Scene, at: Long): Frame {
+            val from = HandoverClock.arriving(d + hold, d)
+            val end = previewCycle(old)?.let { (from / it + 1) * it - 1 }
+            return Transitions.mix(kind, compositor.render(old, HandoverClock.leaving(from, end, at, d), ctx), alone(new, at), at.toFloat() / d)
+        }
         when {
-            lt < HOLD_MS -> fa
-            lt < HOLD_MS + d -> Transitions.mix(kind, fa, fb, (lt - HOLD_MS).toFloat() / d)
-            lt < 2 * HOLD_MS + d -> fb
-            else -> Transitions.mix(kind, fb, fa, (lt - 2 * HOLD_MS - d).toFloat() / d)
+            lt < holdA -> alone(a, d + lt)
+            lt < holdA + d -> mixed(a, holdA, b, lt - holdA)
+            lt < holdA + d + holdB -> alone(b, lt - holdA)
+            else -> mixed(b, holdB, a, lt - holdA - d - holdB)
         }
     }
     MatrixView(frame, Modifier.size(size), Transitions.label(kind))
