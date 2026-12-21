@@ -36,7 +36,7 @@ with liquid, every photo you take develops in its own way. Then it lets you draw
   <tr align="center">
     <td><h3>694</h3>glyphs</td>
     <td><h3>57</h3>events</td>
-    <td><h3>53</h3>toys, games, tools</td>
+    <td><h3>53</h3>toys & tools</td>
     <td><h3>44</h3>effects</td>
     <td><h3>34</h3>transitions</td>
     <td><h3>14</h3>pixel fonts</td>
