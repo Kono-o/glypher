@@ -65,7 +65,7 @@ internal fun PicturePickerDialog(
                 tab == 0 -> s.category == SceneCategory.PORTRAIT && BuiltInPresets.isBuiltIn(s.id)
                 tab <= PortraitPresets.shelves.size -> PortraitPresets.shelfOf(s) == tabs[tab]
                 tabs[tab] == made -> s.category == category
-                else -> !BuiltInPresets.isBuiltIn(s.id)
+                else -> !dev.glypher.core.model.AppIds.isReadOnly(s.id)
             }
             here && (words.isEmpty() || listOf(s.name, s.description, s.tags.joinToString(" ")).any { it.contains(words, true) })
         }

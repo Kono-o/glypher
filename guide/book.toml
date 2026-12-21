@@ -1,0 +1,21 @@
+[book]
+title = "Glypher Connect"
+description = "Put your app on the Glyph Matrix of the Nothing Phone (4a) Pro"
+authors = ["Arya"]
+language = "en"
+src = "src"
+
+[output.html]
+default-theme = "coal"
+preferred-dark-theme = "coal"
+additional-css = ["theme/glypher.css"]
+git-repository-url = "https://github.com/Kono-o/glypher"
+edit-url-template = "https://github.com/Kono-o/glypher/edit/main/guide/{path}"
+site-url = "/glypher/"
+no-section-label = true
+
+[output.html.fold]
+enable = false
+
+[output.html.search]
+limit-results = 20

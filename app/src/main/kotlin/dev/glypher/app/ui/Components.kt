@@ -123,14 +123,12 @@ fun PageHeader(title: String, onBack: (() -> Unit)?, actions: @Composable RowSco
 
 /** Small grey header above a group: "System", "Tools", "Triggers". */
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text.uppercase(),
-        style = DotStyle.copy(fontSize = 16.sp, letterSpacing = 0.5.sp),
-        color = GlypherColors.White,
-        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp),
-    )
-}
+fun SectionHeader(text: String, modifier: Modifier = Modifier) = SectionTitle(text, modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp))
+
+/** The words of a [SectionHeader] alone, for a row that has more in it. */
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) =
+    Text(text.uppercase(), modifier, style = DotStyle.copy(fontSize = 16.sp, letterSpacing = 0.5.sp), color = GlypherColors.White, maxLines = 1)
 
 // ---------------------------------------------------------------------------------------------
 // Grouped lists: items share one rounded block with hairline gaps (big outer corners, small inner).
@@ -394,6 +392,20 @@ fun TrashIcon(color: Color = GlypherColors.Muted) = LineIcon(20.dp) { s ->
 }
 
 /** Six dots: hold and drag. */
+@Composable
+fun PlayIcon(stop: Boolean, color: Color = GlypherColors.White) = Canvas(Modifier.size(16.dp)) {
+    if (stop) drawRoundRect(color, Offset(size.width * .12f, size.height * .12f), size * .76f, androidx.compose.ui.geometry.CornerRadius(size.width * .16f))
+    else drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(size.width * .2f, size.height * .06f); lineTo(size.width * .94f, size.height * .5f); lineTo(size.width * .2f, size.height * .94f); close() }, color)
+}
+
+@Composable
+fun ExportIcon(color: Color = GlypherColors.Muted) = LineIcon(20.dp) { s ->
+    val w = size.width
+    fun line(x: Float, y: Float, a: Float, b: Float) = drawLine(color, Offset(x * w, y * w), Offset(a * w, b * w), s.width, StrokeCap.Round)
+    line(.5f, .08f, .5f, .62f); line(.5f, .08f, .28f, .3f); line(.5f, .08f, .72f, .3f)
+    line(.12f, .58f, .12f, .9f); line(.12f, .9f, .88f, .9f); line(.88f, .9f, .88f, .58f)
+}
+
 @Composable
 fun GripIcon(color: Color = GlypherColors.Muted) = LineIcon(22.dp) { s ->
     for (x in listOf(0.36f, 0.64f)) for (y in listOf(0.22f, 0.5f, 0.78f)) drawCircle(color, s.width * 0.9f, Offset(size.width * x, size.width * y))

@@ -34,23 +34,16 @@ class GlypherToyService : Service() {
     }
     private val messenger = Messenger(handler)
 
-    private companion object {
-        const val HOLDER = "toy"
-    }
-
     override fun onBind(intent: Intent?): IBinder {
         val runtime = GlypherRuntime.get(this)
         runtime.setToyBound(true)
-        runtime.hold(HOLDER)
+        runtime.director.reassert()
         runtime.director.pushToToy()
         return messenger.binder
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        GlypherRuntime.get(this).apply {
-            setToyBound(false)
-            release(HOLDER)
-        }
+        GlypherRuntime.get(this).setToyBound(false)
         return false
     }
 }

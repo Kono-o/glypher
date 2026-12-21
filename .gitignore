@@ -3,6 +3,7 @@ build/
 .gradle/
 .kotlin/
 *.apk
+guide/book/
 *.aab
 
 # Local config / secrets

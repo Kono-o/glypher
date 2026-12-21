@@ -5,6 +5,18 @@ what the app shows on its Updates page.
 
 ## Unreleased
 
+- **Glypher Connect**: other apps can bring their own events, live values and glyphs, like a workout app showing your reps and counting down your rest. Nothing shows until you allow the app, and you can change every glyph and transition it brings. Connected apps sit on Home as a row of icons; tap one for its events and glyphs. While an app's event shows, its icon is beside the event's name
+- **Projects**: make your own events and values and set them off from Tasker, Home Assistant or adb, or export them as the file an app developer needs
+- **For developers**: a small library with keyframes and scripts, a sample app and [a guide with recipes](https://kono-o.github.io/glypher/)
+- **Nothing's own lights**: a page in the Hub lists every light show of the phone that plays over Glypher, whether it's on, and how to switch it off. A small red mark on the Hub points to it once, and never again after you've looked
+- **Your glyphs outlive the app**: everything you make is also saved in Documents/Glypher. After reinstalling, choose that folder once to get it all back. Hub › Your glyphs shows where they are and how much, and can delete it all
+- **Import and export**: save one glyph (the arrow in Studio) or all of them as a .glypher file anywhere you like, and add glyphs from files
+- **Eight delivery glyphs** with shading and the percent on top: a redrawn van, a scooter, your ride, hot food, a burger, groceries, a parcel on a parachute and a plane
+- The cat no longer has a stray dot in front of its face
+- **Live progress** understands more: deliveries and rides that only say "arriving in 12 mins" now fill up too, and Studio has "Minutes to go"
+- **Settings is now the Hub**: setup, connected apps, your glyphs, updates and the settings
+- **No more frozen matrix after an update**: Glypher carries on by itself, without locking and unlocking the phone. This works from the first update *after* this version
+- Ring and liquid gauges with live values now refresh as the value changes
 - **Smoother transitions**: the old glyph now plays out to its end instead of starting over under the transition, and the new one always comes in from its beginning. Both keep moving the whole time, also around intros and outros and when one transition interrupts another. The previews in the app match
 
 ## 0.0.5 (2026-12-21)

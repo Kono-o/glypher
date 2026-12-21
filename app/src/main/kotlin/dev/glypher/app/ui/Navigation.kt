@@ -17,16 +17,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.glypher.app.ui.theme.GlypherColors as C
 
 internal val tabs = mapOf(
     Routes.HOME to "Home", Routes.TOYS to "Toys",
-    Routes.STUDIO to "Studio", Routes.SETTINGS to "Settings",
+    Routes.STUDIO to "Studio", Routes.HUB to "Hub",
 )
 
 @Composable
-internal fun Dock(nav: Navigator) {
+internal fun Dock(nav: Navigator, badge: Boolean = false) {
     Row(Modifier.fillMaxWidth().background(C.Card).selectableGroup()) {
         tabs.forEach { (route, title) ->
             val active = nav.current == route
@@ -37,7 +39,8 @@ internal fun Dock(nav: Navigator) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Canvas(Modifier.size(24.dp)) {
+                val news = badge && route == Routes.HUB
+                Canvas(Modifier.size(24.dp).semantics { if (news) contentDescription = "Something to look at" }) {
                     val u = size.width / 24
                     val line = Stroke(1.7f * u, cap = StrokeCap.Round)
                     fun segment(x: Int, y: Int, a: Int, b: Int) =
@@ -61,6 +64,14 @@ internal fun Dock(nav: Navigator) {
                             segment(2,y,x-3,y); segment(x+3,y,22,y)
                             drawCircle(ink, 2.6f*u, Offset(x*u,y*u), style = line)
                         }
+                    }
+                    // A red "!" on the icon's shoulder, until the page it's about has been opened once.
+                    if (news) {
+                        val at = Offset(23*u, 2*u)
+                        drawCircle(C.Card, 8*u, at)
+                        drawCircle(C.Red, 6.5f*u, at)
+                        drawLine(C.White, at - Offset(0f, 3*u), at + Offset(0f, .6f*u), 1.8f*u, StrokeCap.Round)
+                        drawCircle(C.White, 1.05f*u, at + Offset(0f, 3.3f*u))
                     }
                 }
                 Text(title, style = MaterialTheme.typography.bodySmall, color = ink)

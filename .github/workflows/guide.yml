@@ -1,0 +1,45 @@
+name: Guide
+
+# The developer guide and the Glypher Connect library, on https://kono-o.github.io/glypher/
+on:
+  push:
+    branches: [main]
+    paths: ["guide/**", ".github/workflows/guide.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      MDBOOK: 0.4.40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install mdBook
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL "https://github.com/rust-lang/mdBook/releases/download/v$MDBOOK/mdbook-v$MDBOOK-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build the guide, with the library beside it
+        run: |
+          mdbook build guide
+          cp -r guide/maven guide/book/maven
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: guide/book
+      - id: deploy
+        uses: actions/deploy-pages@v4

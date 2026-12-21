@@ -1,5 +1,7 @@
 package dev.glypher.core.render
 
+import dev.glypher.core.model.AppIds
+import dev.glypher.core.model.AppTimer
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -47,7 +49,12 @@ object Templates {
         }
     }
 
-    private fun value(name: String, ctx: RenderContext): String? = ctx.values[name] ?: calendar(name, ctx) ?: ctx.lookup(name)
+    private fun value(name: String, ctx: RenderContext): String? = if (name.startsWith(AppIds.LIVE)) timer(name, ctx) else ctx.values[name] ?: calendar(name, ctx) ?: ctx.lookup(name)
+
+    /** A connected app's timer, or one part of it: `{app_live.owner.rest}`, `{app_live.owner.rest.percent}`. */
+    private fun timer(name: String, ctx: RenderContext): String? =
+        ctx.values[name]?.let { AppTimer.read(it, null, ctx.wallClockMs) }
+            ?: ctx.values[name.substringBeforeLast('.')]?.let { AppTimer.read(it, name.substringAfterLast('.'), ctx.wallClockMs) }
 
     /** Values that follow from the date and time alone. */
     private fun calendar(name: String, ctx: RenderContext): String? {
@@ -90,7 +97,7 @@ object Templates {
     /** True if the output can change by itself from one second to the next. */
     fun isLive(template: String): Boolean = LIVE.any { template.contains(it) }
 
-    private val LIVE = listOf("{time", "{until", "{day.", "{net.", "{ram.", "{battery.watts", "{battery.time", "{uptime", "{volume", "{screen.", "{alarm.in")
+    private val LIVE = listOf("{" + AppIds.LIVE, "{time", "{until", "{day.", "{net.", "{ram.", "{battery.watts", "{battery.time", "{uptime", "{volume", "{screen.", "{alarm.in")
 
     private fun formatTime(ctx: RenderContext, pattern: String): String =
         try {

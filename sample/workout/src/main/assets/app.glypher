@@ -1,0 +1,375 @@
+{
+ "format": "glypher-pack",
+ "version": 1,
+ "device": "25111p",
+ "name": "Reps",
+ "about": "Sets, reps and rest on the back of the phone",
+ "author": "Glypher",
+ "events": [
+  {
+   "id": "set_done",
+   "name": "Set done",
+   "about": "The moment you finish a set",
+   "kind": "moment",
+   "glyph": "set_done",
+   "transition": "ZOOM"
+  },
+  {
+   "id": "go",
+   "name": "Rest over",
+   "about": "Time for the next set",
+   "kind": "moment",
+   "glyph": "go",
+   "loops": 2,
+   "transition": "FLASH"
+  },
+  {
+   "id": "record",
+   "name": "New record",
+   "about": "More reps than ever",
+   "kind": "moment",
+   "glyph": "record",
+   "transition": "STARBURST"
+  },
+  {
+   "id": "resting",
+   "name": "Resting",
+   "about": "A ring that empties until the next set",
+   "kind": "state",
+   "glyph": "rest_ring",
+   "transition": "IRIS",
+   "endsWith": "rest",
+   "then": "go",
+   "maxMinutes": 30
+  },
+  {
+   "id": "training",
+   "name": "Working out",
+   "about": "While a workout runs, with your reps",
+   "kind": "state",
+   "glyph": "lifting",
+   "outro": "finished",
+   "transition": "PUSH_UP",
+   "maxMinutes": 180
+  }
+ ],
+ "values": [
+  {
+   "id": "reps",
+   "name": "Reps",
+   "kind": "number",
+   "sample": "12",
+   "max": 30
+  },
+  {
+   "id": "set",
+   "name": "Set",
+   "kind": "number",
+   "sample": "3",
+   "max": 10
+  },
+  {
+   "id": "rest",
+   "name": "Rest",
+   "kind": "timer",
+   "sample": "60"
+  }
+ ],
+ "glyphs": [
+  {
+   "id": "lifting",
+   "name": "Lifting",
+   "cycleMs": 2400,
+   "category": "PROGRESS",
+   "description": "A barbell going up and down over your reps",
+   "layers": [
+    {
+     "id": "bar",
+     "name": "Barbell",
+     "source": {
+      "type": "frames",
+      "frames": [
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAD/AAAA//8AAAAAAAAA//8AAP//////////////AAD//wAAAAAAAAD//wAAAP8AAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 500
+       },
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAP8AAAD//wAAAAAAAAD//wAA//////////////8AAP//AAAAAAAAAP//AAAA/wAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 90
+       },
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAA/wAAAP//AAAAAAAAAP//AAD//////////////wAA//8AAAAAAAAA//8AAAD/AAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 90
+       },
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAA/wAAAAAAAAD/AAAA//8AAAAAAAAA//8AAP//////////////AAD//wAAAAAAAAD//wAAAP8AAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 560
+       },
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAA/wAAAP//AAAAAAAAAP//AAD//////////////wAA//8AAAAAAAAA//8AAAD/AAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 120
+       },
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAP8AAAD//wAAAAAAAAD//wAA//////////////8AAP//AAAAAAAAAP//AAAA/wAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 120
+       },
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAD/AAAA//8AAAAAAAAA//8AAP//////////////AAD//wAAAAAAAAD//wAAAP8AAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 920
+       }
+      ],
+      "loop": "LOOP"
+     }
+    },
+    {
+     "id": "reps",
+     "name": "Reps",
+     "source": {
+      "type": "widget",
+      "kind": "ROLLING",
+      "params": {
+       "value": "{reps}",
+       "font": "3x5",
+       "y": "8",
+       "style": "roll"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "rest_ring",
+   "name": "Rest ring",
+   "category": "TIMER",
+   "description": "Empties until the next set",
+   "layers": [
+    {
+     "id": "ring",
+     "name": "Ring",
+     "source": {
+      "type": "widget",
+      "kind": "PROGRESS_RING",
+      "params": {
+       "value": "{rest.left}",
+       "thick": "1",
+       "dim": "20",
+       "sweep": "true"
+      }
+     }
+    },
+    {
+     "id": "left",
+     "name": "Seconds left",
+     "source": {
+      "type": "widget",
+      "kind": "ROLLING",
+      "params": {
+       "value": "{rest.seconds}",
+       "font": "4x5",
+       "y": "4",
+       "style": "drop"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "set_done",
+   "name": "Set done",
+   "cycleMs": 1500,
+   "category": "SUCCESS",
+   "description": "Which set that was, with a wave",
+   "layers": [
+    {
+     "id": "s",
+     "name": "S",
+     "source": {
+      "type": "text",
+      "template": "S{set}",
+      "font": "5x7",
+      "mode": "STATIC",
+      "y": 3
+     },
+     "enter": {
+      "kind": "BOUNCE",
+      "ms": 420
+     },
+     "exit": {
+      "kind": "FADE",
+      "ms": 260
+     }
+    },
+    {
+     "id": "wave",
+     "name": "Wave",
+     "source": {
+      "type": "generator",
+      "kind": "RIPPLE",
+      "params": {
+       "periodMs": 750.0,
+       "width": 1.0,
+       "hole": 4.5
+      }
+     },
+     "opacity": 0.6,
+     "startMs": 300,
+     "exit": {
+      "kind": "FADE",
+      "ms": 300
+     }
+    }
+   ]
+  },
+  {
+   "id": "go",
+   "name": "Go",
+   "cycleMs": 900,
+   "category": "ALERT",
+   "description": "Flashes until you lift",
+   "layers": [
+    {
+     "id": "flash",
+     "name": "Flash",
+     "source": {
+      "type": "generator",
+      "kind": "BREATHE",
+      "params": {
+       "periodMs": 900.0,
+       "min": 0.0,
+       "max": 255.0
+      }
+     },
+     "opacity": 0.35
+    },
+    {
+     "id": "go",
+     "name": "GO",
+     "source": {
+      "type": "text",
+      "template": "GO",
+      "font": "5x7",
+      "mode": "STATIC",
+      "y": 3
+     },
+     "effects": [
+      {
+       "kind": "BLINK",
+       "amount": 0.6,
+       "periodMs": 450
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "record",
+   "name": "Record",
+   "cycleMs": 2600,
+   "category": "SUCCESS",
+   "description": "The number to beat, and fireworks",
+   "layers": [
+    {
+     "id": "fire",
+     "name": "Fireworks",
+     "source": {
+      "type": "generator",
+      "kind": "FIREWORKS",
+      "params": {
+       "periodMs": 1300.0,
+       "rockets": 2.0,
+       "count": 18.0
+      }
+     },
+     "exit": {
+      "kind": "FADE",
+      "ms": 300
+     }
+    },
+    {
+     "id": "cut",
+     "name": "Halo",
+     "source": {
+      "type": "widget",
+      "kind": "BIG_VALUE",
+      "params": {
+       "value": "{reps}",
+       "font": "5x7",
+       "grow": "1"
+      }
+     },
+     "blend": "SUBTRACT",
+     "startMs": 700
+    },
+    {
+     "id": "n",
+     "name": "Reps",
+     "source": {
+      "type": "widget",
+      "kind": "BIG_VALUE",
+      "params": {
+       "value": "{reps}",
+       "font": "5x7"
+      }
+     },
+     "startMs": 700,
+     "enter": {
+      "kind": "ZOOM",
+      "ms": 300
+     },
+     "exit": {
+      "kind": "STARDUST",
+      "ms": 400
+     }
+    }
+   ]
+  },
+  {
+   "id": "finished",
+   "name": "Finished",
+   "cycleMs": 1400,
+   "category": "SUCCESS",
+   "description": "A tick to end on",
+   "layers": [
+    {
+     "id": "ring",
+     "name": "Ring",
+     "source": {
+      "type": "widget",
+      "kind": "PROGRESS_RING",
+      "params": {
+       "value": "100",
+       "sweep": "true"
+      }
+     },
+     "exit": {
+      "kind": "FADE",
+      "ms": 300
+     }
+    },
+    {
+     "id": "tick",
+     "name": "Tick",
+     "source": {
+      "type": "frames",
+      "frames": [
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAP//AAAAAAAA/wAAAP//AAAAAAAAAP//AP//AAAAAAAAAAAA////AAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 1400
+       }
+      ],
+      "loop": "ONCE"
+     },
+     "startMs": 250,
+     "enter": {
+      "kind": "WIPE_DOWN",
+      "ms": 350
+     },
+     "exit": {
+      "kind": "FADE",
+      "ms": 300
+     }
+    }
+   ]
+  }
+ ]
+}

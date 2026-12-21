@@ -19,7 +19,44 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!-- Apps that plug in: the library puts a receiver for this into each of them. -->
+    <queries>
+        <intent>
+            <action android:name="dev.glypher.connect.PLUG" />
+        </intent>
+    </queries>
+
     <application>
+        <!-- Open to every app on purpose: the caller's identity comes from the system, and nothing an
+             app sends is shown before the user has allowed that app (AppLink.refusal). -->
+        <provider
+            android:name=".connect.ConnectProvider"
+            android:authorities="dev.glypher.connect"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <!-- Broadcasts from automation apps. Off until switched on; only reaches the user's own projects. -->
+        <receiver
+            android:name=".connect.AutomationReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="dev.glypher.action.MOMENT" />
+                <action android:name="dev.glypher.action.START" />
+                <action android:name="dev.glypher.action.UPDATE" />
+                <action android:name="dev.glypher.action.STOP" />
+            </intent-filter>
+        </receiver>
+
+        <!-- An update kills Glypher mid-picture and the system is slow to bind the toy again. -->
+        <receiver
+            android:name=".service.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Always-on Glyph Toy. Phone (4a) Pro supports AOD toys only (aod_support must be 1).
              Picked in the Glyph app > Always-on Glyph Toy. This is the only thing that runs Glypher in
              the background: the engine lives exactly as long as the system keeps it bound. -->

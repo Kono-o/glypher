@@ -104,7 +104,6 @@ object CreativePresets {
     private val MAGNIFIER = art("", "...####", "..#....#", ".#......#", ".#......#", ".#......#", "..#....#", "...#####", "........##", ".........##", "..........#")
     private val THUMB = art("", "......#", "......##", ".....###", ".....##", "..#.#######", "..#.#######", "..#.######", "..#.######", "..#.#####")
     private val ROCKET = art("", "......#", ".....###", ".....###", "....##.##", "....##.##", "....#####", "...#######", "...#.###.#")
-    private val VAN = art("", "", "", "", ".#######", ".#######.##", ".#######.#.#", ".###########", ".###########", "...##...##")
     private val CANDLE = art("", "", "", "", "", "", "......#", ".....###", ".....###", ".....###", ".....###", "....#####")
     private val EYE = art("", "", "", "....#####", "..##.....##", ".#.........#", "#...........#", ".#.........#", "..##.....##", "....#####")
     private val EYE_SHUT = art("", "", "", "", "", "", "#...........#", ".##.......##", "...#######", "..#...#...#")
@@ -275,9 +274,6 @@ object CreativePresets {
     private val P = SceneCategory.PROGRESS
     private val progresses = listOf(
         scene("progress.warp", "Hyperspace", P, "Stars rushing past the percent", gen("Stars", GeneratorKind.WARP, "periodMs" to 1600, "count" to 18), *number(PROGRESS)),
-        scene("progress.van", "On its way", P, "A van bouncing along the road, percent on top",
-            text("Percent", PROGRESS, y = 0), anim("Van", listOf(0, 1).map { fd(VAN.shifted(0, 1 - it), 220) }, opacity = 0.85f),
-            anim("Road", (0..3).map { k -> fd(cells(*(2..10).filter { (it + k) % 4 < 2 }.map { it to 11 }.toTypedArray(), v = 130), 110) })),
         scene("progress.rain", "Filling up", P, "Rain topping up the percent",
             widget("Pool", WidgetKind.LEVEL_FILL, "value" to PROGRESS, "wave" to "true", opacity = 0.3f), gen("Rain", GeneratorKind.RAIN, "periodMs" to 1500, opacity = 0.6f), *number(PROGRESS)),
         scene("progress.orbit", "Spark ring", P, "A ring that fills, with a comet racing over it",

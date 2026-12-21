@@ -55,6 +55,7 @@ import dev.glypher.core.model.EventKey
 import dev.glypher.core.model.OnEvent
 import dev.glypher.core.model.Rule
 import dev.glypher.core.model.TimeWindow
+import dev.glypher.core.model.lasts
 import dev.glypher.core.render.StampIcons
 import dev.glypher.engine.GlypherRuntime
 import kotlin.math.roundToInt
@@ -168,13 +169,13 @@ internal fun RulePanel(rule: Rule, custom: Boolean, update: ((Rule) -> Rule) -> 
     SectionHeader("How it shows")
     Column(Modifier.padding(horizontal = 16.dp)) {
         Card {
-            if (trigger is OnEvent) {
+            if (!trigger.lasts) {
                 Text("Play for", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
                 PillRow(
                     listOfNotNull(
                         "Once" to DurationPolicy.Loops(1), "Twice" to DurationPolicy.Loops(2), "3 times" to DurationPolicy.Loops(3),
                         "5 s" to DurationPolicy.ForMillis(5_000), "15 s" to DurationPolicy.ForMillis(15_000), "1 min" to DurationPolicy.ForMillis(60_000),
-                        ("Until dismissed" to DurationPolicy.UntilDismissed).takeIf { trigger.event == EventKey.NOTIFICATION },
+                        ("Until dismissed" to DurationPolicy.UntilDismissed).takeIf { trigger == OnEvent(EventKey.NOTIFICATION) },
                     ),
                     rule.action.duration,
                 ) { d -> update { it.copy(action = it.action.copy(duration = d)) } }

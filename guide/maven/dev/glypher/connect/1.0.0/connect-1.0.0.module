@@ -1,0 +1,78 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.glypher",
+    "module": "connect",
+    "version": "1.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "connect-1.0.0.aar",
+          "url": "connect-1.0.0.aar",
+          "size": 26559,
+          "sha512": "5b198e783e4da2d20ed5d06c5392e6de0545b16f1bf10c0494302bc86f876330fa18b3be2d6aeaaf0ebe3c5d12eb0e78e428abaf5ccda3df96d798c87f8dac52",
+          "sha256": "41bed13f1b646c01ea0a93874f22a93c750454564c579153b2cb4683084cfb1d",
+          "sha1": "5d350942a6e36f64e0a5a56034a05e5d7958a971",
+          "md5": "d029d3cb9649948c22b16b398c5f79af"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "connect-1.0.0.aar",
+          "url": "connect-1.0.0.aar",
+          "size": 26559,
+          "sha512": "5b198e783e4da2d20ed5d06c5392e6de0545b16f1bf10c0494302bc86f876330fa18b3be2d6aeaaf0ebe3c5d12eb0e78e428abaf5ccda3df96d798c87f8dac52",
+          "sha256": "41bed13f1b646c01ea0a93874f22a93c750454564c579153b2cb4683084cfb1d",
+          "sha1": "5d350942a6e36f64e0a5a56034a05e5d7958a971",
+          "md5": "d029d3cb9649948c22b16b398c5f79af"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "connect-1.0.0-sources.jar",
+          "url": "connect-1.0.0-sources.jar",
+          "size": 17262,
+          "sha512": "7020158eb9224791201e154d17754bc37f9e9c4f6a6acf6909d26a26d5755c8646261b66e2b19a8e3039fec4e3f03369288d47baf630e441e9d7e9dfb0318359",
+          "sha256": "0252152dd727054ffcdc179e06e23c25add6f5e72e4311dd2b815d3d24c3fac4",
+          "sha1": "3cc42a59b6175706ba5cb9e97aa8f5b11a133a0c",
+          "md5": "d8f7a083bf57991810da24bded772346"
+        }
+      ]
+    }
+  ]
+}

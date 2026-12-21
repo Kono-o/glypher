@@ -1,6 +1,6 @@
 package dev.glypher.core.rules
 
-import dev.glypher.core.model.OnEvent
+import dev.glypher.core.model.lasts
 import dev.glypher.core.model.Rule
 
 /**
@@ -48,7 +48,7 @@ class RuleGame(private val keepAfterMs: Long = 4_000, private val longestMs: Lon
         if (!arrived || base == null || open != null || !allowed) return Step.Stay
         val rule = rules.firstOrNull { it.id == base && it.enabled } ?: return Step.Stay
         val toy = rule.action.toyId ?: return Step.Stay
-        ruleId = base; toyId = toy; held = rule.trigger !is OnEvent; startedAt = now; overAt = null
+        ruleId = base; toyId = toy; held = rule.trigger.lasts; startedAt = now; overAt = null
         return Step.Open(toy)
     }
 

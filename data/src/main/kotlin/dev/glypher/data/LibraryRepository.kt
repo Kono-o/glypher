@@ -1,5 +1,7 @@
 package dev.glypher.data
 
+import dev.glypher.core.model.AppIds
+import dev.glypher.core.model.ConnectedApp
 import dev.glypher.core.model.GlyphFile
 import dev.glypher.core.model.GlyphJson
 import dev.glypher.core.model.Profile
@@ -8,16 +10,26 @@ import dev.glypher.core.render.BuiltInPresets
 import dev.glypher.core.render.Compositor
 import dev.glypher.core.render.RenderContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Scenes and profiles, backed by Room. Built-ins are (re)seeded on start and are read-only. */
 class LibraryRepository(
     private val db: GlypherDatabase,
+    /** Connected apps and projects; their glyphs show up here as `app.<owner>.<glyph>`. */
+    private val packs: PackRepository,
     private val clock: () -> Long = System::currentTimeMillis,
     private val compositor: Compositor = Compositor(),
 ) {
-    val scenes: Flow<List<Scene>> = db.scenes().observeAll().map { list -> list.mapNotNull { decodeScene(it.json) } }
+    /** Told when the user deleted one of their glyphs. */
+    var onDeleted: (String) -> Unit = {}
+
+    val scenes: Flow<List<Scene>> = combine(
+        db.scenes().observeAll().map { list -> list.mapNotNull { decodeScene(it.json) } },
+        packs.apps.map { all -> all.values.flatMap(::scenesOf) }.distinctUntilChanged(),
+    ) { own, theirs -> own + theirs }
     val profiles: Flow<List<Profile>> = db.profiles().observeAll().map { list -> list.mapNotNull { decodeProfile(it.json) } }
 
     /**
@@ -67,12 +79,23 @@ class LibraryRepository(
         return offered + presetIds
     }
 
-    suspend fun scene(id: String): Scene? = db.scenes().get(id)?.let { decodeScene(it.json) }
+    private fun scenesOf(app: ConnectedApp) = if (app.access == ConnectedApp.Access.ASK) emptyList() else app.whole.scenes(app.owner)
+    private fun packScene(id: String): Scene? = AppIds.ownerOf(id)?.let(packs::get)?.let(::scenesOf)?.firstOrNull { it.id == id }
+
+    suspend fun scene(id: String): Scene? = if (AppIds.isApp(id)) packScene(id) else db.scenes().get(id)?.let { decodeScene(it.json) }
     suspend fun allScenes(): Map<String, Scene> = db.scenes().getAll().mapNotNull { decodeScene(it.json) }.associateBy { it.id }
     suspend fun profile(id: String): Profile? = db.profiles().get(id)?.let { decodeProfile(it.json) }
 
     suspend fun saveScene(scene: Scene) {
-        require(!BuiltInPresets.isBuiltIn(scene.id)) { "Built-in scenes are read-only; duplicate it first" }
+        require(!AppIds.isReadOnly(scene.id)) { "This glyph is read-only; duplicate it first" }
+        AppIds.ownerOf(scene.id)?.let { owner ->
+            packs.edit(owner) { app ->
+                val local = app.pack.local(owner, scene)
+                val at = app.pack.glyphs.indexOfFirst { it.id == local.id }
+                app.copy(pack = app.pack.copy(glyphs = if (at < 0) app.pack.glyphs + local else app.pack.glyphs.toMutableList().also { it[at] = local }))
+            }
+            return
+        }
         db.scenes().upsert(toEntity(scene, builtIn = false, clock()))
     }
 
@@ -85,10 +108,20 @@ class LibraryRepository(
      * (or is left without an intro/outro), so deleting a look never leaves a moment dark.
      */
     suspend fun deleteScene(id: String) {
-        if (BuiltInPresets.isBuiltIn(id)) return
-        db.scenes().delete(id)
+        if (AppIds.isReadOnly(id)) return
+        val owner = AppIds.ownerOf(id)
+        if (owner == null) { db.scenes().delete(id); onDeleted(id) }
+        else packs.edit(owner) { app ->
+            val gone = AppIds.glyphOf(id)
+            app.copy(pack = app.pack.copy(
+                glyphs = app.pack.glyphs.filterNot { it.id == gone },
+                events = app.pack.events.map { e -> e.copy(glyph = if (e.glyph == gone) FALLBACK else e.glyph, intro = e.intro.takeIf { it != gone }, outro = e.outro.takeIf { it != gone }) },
+            ))
+        }
         val preset = BuiltInPresets.defaultProfile
-        val fallbackFor = preset.rules.associate { it.id to it.action.sceneId }
+        // An app's event goes back to the glyph the app gave it.
+        val apps = packs.apps.value.values.flatMap { it.whole.rules(it.owner) }
+        val fallbackFor = (preset.rules + apps).associate { it.id to it.action.sceneId }
         db.profiles().observeAll().first().forEach { entity ->
             val profile = decodeProfile(entity.json) ?: return@forEach
             val repaired = profile.copy(
@@ -103,6 +136,13 @@ class LibraryRepository(
             )
             if (repaired != profile) db.profiles().upsert(toEntity(repaired, entity.position, entity.builtIn, clock()))
         }
+    }
+
+    /** Applies [f] to every profile that it changes. */
+    suspend fun editProfiles(f: (Profile) -> Profile) = db.profiles().observeAll().first().forEach { entity ->
+        val profile = decodeProfile(entity.json) ?: return@forEach
+        val next = f(profile)
+        if (next != profile) db.profiles().upsert(toEntity(next, entity.position, entity.builtIn, clock()))
     }
 
     /** Imports a `.glyph` document; scenes/profiles whose ids collide with built-ins get new ids. */
@@ -149,6 +189,7 @@ class LibraryRepository(
     private fun decodeProfile(json: String): Profile? = runCatching { GlyphJson.decodeProfile(json) }.getOrNull()
 
     private companion object {
+        const val FALLBACK = "builtin.success.heart"
         val LEGACY_RULE_IDS = setOf(
             "builtin.rule.call", "builtin.rule.camera", "builtin.rule.notification", "builtin.rule.charging", "builtin.rule.music",
         )

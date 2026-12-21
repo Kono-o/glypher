@@ -1,0 +1,173 @@
+{
+ "format": "glypher-pack",
+ "version": 1,
+ "device": "25111p",
+ "name": "Pitch",
+ "about": "Live football scores",
+ "author": "Glypher demo",
+ "events": [
+  {
+   "id": "goal",
+   "name": "Goal",
+   "about": "Your team scored",
+   "glyph": "goal",
+   "loops": 1,
+   "transition": "STARBURST"
+  },
+  {
+   "id": "over",
+   "name": "Full time",
+   "about": "The whistle",
+   "glyph": "builtin.success.trophy"
+  },
+  {
+   "id": "match",
+   "name": "Match on",
+   "about": "The score, while they play",
+   "glyph": "score",
+   "kind": "state",
+   "transition": "PUSH_UP",
+   "maxMinutes": 150
+  }
+ ],
+ "values": [
+  {
+   "id": "home",
+   "name": "Home",
+   "kind": "number",
+   "sample": "2",
+   "max": 20
+  },
+  {
+   "id": "away",
+   "name": "Away",
+   "kind": "number",
+   "sample": "1",
+   "max": 20
+  }
+ ],
+ "glyphs": [
+  {
+   "id": "score",
+   "name": "Score",
+   "layers": [
+    {
+     "id": "home",
+     "name": "Home",
+     "source": {
+      "type": "widget",
+      "kind": "ROLLING",
+      "params": {
+       "value": "{home}",
+       "font": "5x7",
+       "y": "3",
+       "x": "1"
+      }
+     }
+    },
+    {
+     "id": "dots",
+     "name": "Dots",
+     "source": {
+      "type": "frames",
+      "frames": [
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 1000
+       }
+      ]
+     },
+     "effects": [
+      {
+       "kind": "PULSE",
+       "amount": 0.6,
+       "periodMs": 1500
+      }
+     ]
+    },
+    {
+     "id": "away",
+     "name": "Away",
+     "source": {
+      "type": "widget",
+      "kind": "ROLLING",
+      "params": {
+       "value": "{away}",
+       "font": "5x7",
+       "y": "3",
+       "x": "7"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "goal",
+   "name": "Goal",
+   "cycleMs": 3400,
+   "layers": [
+    {
+     "id": "ball",
+     "name": "Ball",
+     "source": {
+      "type": "frames",
+      "frames": [
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///8AAAAAAAAAAAD/S/9L/wAAAAAAAAD/S////0v/AAAAAAAA////S////wAAAAAAAP9L////S/8AAAAAAAAA/0v/S/8AAAAAAAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 1000
+       }
+      ]
+     },
+     "endMs": 1100,
+     "keyframes": [
+      {
+       "atMs": 0,
+       "x": -9,
+       "y": 3
+      },
+      {
+       "atMs": 450,
+       "x": 0,
+       "y": 0
+      },
+      {
+       "atMs": 800,
+       "x": 0,
+       "y": 0
+      }
+     ],
+     "exit": {
+      "kind": "STARDUST",
+      "ms": 300
+     }
+    },
+    {
+     "id": "fw",
+     "name": "Fireworks",
+     "source": {
+      "type": "generator",
+      "kind": "FIREWORKS",
+      "params": {
+       "rockets": 2.0,
+       "count": 18.0
+      }
+     },
+     "startMs": 1000,
+     "opacity": 0.35
+    },
+    {
+     "id": "text",
+     "name": "Goal",
+     "source": {
+      "type": "text",
+      "template": "GOAL",
+      "mode": "MARQUEE",
+      "speed": 15,
+      "y": 4
+     },
+     "startMs": 1100
+    }
+   ]
+  }
+ ]
+}

@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * The `.glyph` file: a self-describing, versioned JSON document holding one or more scenes and,
+ * The `.glypher` file for glyphs (`.glyph` in early versions): a self-describing, versioned JSON document holding one or more scenes and,
  * optionally, profiles (rule sets). This is the sharing/import/export format and also how built-in
  * presets are shipped in app assets.
  */
@@ -33,7 +33,7 @@ data class GlyphFile(
         const val FORMAT = "glypher"
         const val VERSION = 1
         const val DEVICE_4A_PRO = "25111p"
-        const val EXTENSION = "glyph"
+        const val EXTENSION = "glypher"
         const val MIME_TYPE = "application/vnd.glypher+json"
     }
 }

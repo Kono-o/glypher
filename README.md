@@ -22,6 +22,7 @@
   <a href="#studio">Studio</a> ·
   <a href="#flow">Flow</a> ·
   <a href="#the-app">The app</a> ·
+  <a href="#for-developers">For developers</a> ·
   <a href="#the-repository">Repository</a> ·
   <a href="#questions">Questions</a>
 </p>
@@ -33,7 +34,7 @@ with liquid, every photo you take develops in its own way. Then it lets you draw
 
 <table align="center">
   <tr align="center">
-    <td><h3>687</h3>glyphs</td>
+    <td><h3>694</h3>glyphs</td>
     <td><h3>57</h3>events</td>
     <td><h3>53</h3>toys, games, tools</td>
     <td><h3>44</h3>effects</td>
@@ -94,6 +95,8 @@ feel it in the vibration, and turn the phone over to play on the matrix itself.
 Layers, drawing, text, live values such as the time or the battery, gauges, particles, fireworks, effects and a
 timeline. Start from nothing, or take any built-in glyph apart and make it yours.
 
+What you make is also saved in `Documents/Glypher`, so it survives uninstalling, and any glyph can be shared as a file.
+
 ## Flow
 
 One glyph leads to the next. Pick the transition between any two, and see who wins when two things happen at once.
@@ -124,14 +127,46 @@ One glyph leads to the next. Pick the transition between any two, and see who wi
 
 1. Download the APK (about 4 MB) from the [latest release](https://github.com/Kono-o/glypher/releases/latest) and open it on your phone.
 2. Open Glypher and follow **Set up Glyph**: choose Glypher as the Always-on Glyph Toy, and allow what you want it to react to.
-3. Nothing's own lights (calls, notifications, torch) outrank every app. Switch off the ones you'd rather leave to Glypher
-   in *Settings › Glyph Interface*.
+3. Nothing's own lights (ringtones, notifications, charging, Glyph Progress) outrank every app. **Hub › Nothing's lights** shows
+   which are on and how to leave them to Glypher.
 
 Later updates arrive in the app. To check that a download is genuine, compare its signature with the one in
 [SECURITY.md](SECURITY.md).
 
 **Private by design.** No account, no ads, no tracking. The only thing it asks the internet is whether there is a new
 version, and you can switch that off. [More](PRIVACY.md)
+
+## For developers
+
+**Glypher Connect** puts your own app on the matrix. Say what happens, and Glypher shows it: your events, your live
+values, and glyphs you design in Studio, with all the effects and transitions on this page.
+
+<table align="center">
+  <tr align="center">
+    <td><img src="guide/src/media/reps_lifting.gif" alt="A barbell going up and down over a rep counter" width="120"><br>Working out</td>
+    <td><img src="guide/src/media/reps_rest_ring.gif" alt="A ring that empties around the seconds left" width="120"><br>Resting</td>
+    <td><img src="guide/src/media/download.gif" alt="Liquid rising behind a percentage" width="120"><br>Downloading</td>
+    <td><img src="guide/src/media/coffee.gif" alt="A steaming cup that slowly empties" width="120"><br>Brewing</td>
+    <td><img src="guide/src/media/route.gif" alt="A route drawing itself, then its distance" width="120"><br>Arrived</td>
+  </tr>
+</table>
+
+```kotlin
+val glypher = Glypher.connect(context)
+
+glypher.start("resting", mapOf("rest" to Timer.seconds(90)))   // counts down by itself
+glypher.moment("record", mapOf("kg" to 100))                   // plays once
+```
+
+Design the glyphs on your phone, export one file into your app's assets, and add one small library. People allow your app
+once, and can then change every glyph and transition to their taste. On phones without Glypher, those lines do nothing.
+
+**[Read the guide](https://kono-o.github.io/glypher/)** ·
+[Quick start](https://kono-o.github.io/glypher/quick-start.html) ·
+[Cookbook](https://kono-o.github.io/glypher/cookbook.html) ·
+[Sample app](sample/workout)
+
+Connect needs Glypher 0.0.6 or newer. Tasker, Home Assistant and `adb` [work too](https://kono-o.github.io/glypher/automation.html), without an app of your own.
 
 ## The repository
 
@@ -146,6 +181,7 @@ flowchart LR
   engine --> rules[":core:rules<br>who wins"]
   engine --> render[":core:render<br>glyphs, effects, transitions"]
   engine --> toys[":core:toys<br>toys, games, tools"]
+  other["other apps<br>with :connect"] -.-> engine
 ```
 
 | | |
@@ -153,6 +189,7 @@ flowchart LR
 | [`core/`](core) | The 13 × 13 matrix and its fonts, the model, the renderer, the rules, the toys, the ringtone format |
 | [`engine/`](engine) · [`glyph/`](glyph) · [`data/`](data) | Listening to the phone, driving the LEDs, saving your work |
 | [`app/`](app) | Home, Toys, Studio, Flow and Settings |
+| [`connect/`](connect) · [`sample/`](sample/workout) · [`guide/`](guide) | The library for other apps, an app that uses it, and [its guide](https://kono-o.github.io/glypher/) |
 | [`docs/`](docs) | [Architecture](docs/ARCHITECTURE.md), [specification](docs/SPEC.md), and [what we know about the hardware](docs/RESEARCH.md) |
 | [`scripts/`](scripts) | Fetching the SDK, making a release, drawing the icon and the pictures on this page |
 
@@ -191,7 +228,7 @@ Glypher only draws while it is the chosen Always-on Glyph Toy. Open **Set up Gly
 <summary><b>Nothing's own animation plays over mine</b></summary>
 
 The phone gives its own ringtone and notification lights priority over every app. Turn those off in
-*Settings › Glyph Interface* and Glypher takes over.
+**Hub › Nothing's lights** and Glypher takes over.
 </details>
 
 <details>

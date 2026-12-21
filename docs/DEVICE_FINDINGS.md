@@ -25,3 +25,8 @@ Still to confirm by eye on the back of the phone: that the physical matrix match
 - The real picker is `com.nothing.thirdparty/.matrix.toys.manager.AodToySelectActivity`. It is exported, and Glypher is listed in it. `MatrixDrivers.openToysManager` tries it first.
 - The Glyph app (`com.nothing.glyph/.MainActivity`) has an "Always-on Glyph Toy" card on its home screen. `com.nothing.settings.glyphs.ACTION_FLIP_TO_GLYPH` needs `com.nothing.glyph.permission.OPEN_ROUTE`, so apps cannot use it.
 - No setting or API reports which toy is selected. The UI shows "ACTIVE" only while the system has `GlypherToyService` bound.
+
+## App updates and the AOD toy (2026-12-22)
+
+Updating Glypher kills it (`killDueToPackageUpdate`, 02:29:01) while its last frame stays on the LEDs. Nothing OS
+(`com.nothing.thirdparty`) did not bind the toy again until the phone was locked and unlocked (02:34:43). See `ToyStandIn`.

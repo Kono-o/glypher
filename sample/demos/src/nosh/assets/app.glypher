@@ -1,0 +1,137 @@
+{
+ "format": "glypher-pack",
+ "version": 1,
+ "device": "25111p",
+ "name": "Nosh",
+ "about": "Food orders, from the kitchen to your door",
+ "author": "Glypher demo",
+ "events": [
+  {
+   "id": "placed",
+   "name": "Order placed",
+   "about": "The restaurant has it",
+   "glyph": "builtin.success.check"
+  },
+  {
+   "id": "here",
+   "name": "It's here",
+   "about": "Someone is at the door",
+   "glyph": "builtin.success.heart",
+   "loops": 2
+  },
+  {
+   "id": "on_way",
+   "name": "On its way",
+   "about": "A scooter, and how far it has come",
+   "glyph": "scooter",
+   "kind": "state",
+   "transition": "PUSH_LEFT"
+  },
+  {
+   "id": "cooking",
+   "name": "Cooking",
+   "about": "Until the food is ready",
+   "glyph": "bowl",
+   "kind": "state",
+   "endsWith": "ready",
+   "transition": "IRIS"
+  }
+ ],
+ "values": [
+  {
+   "id": "way",
+   "name": "Way done",
+   "kind": "number",
+   "sample": "64",
+   "max": 100
+  },
+  {
+   "id": "ready",
+   "name": "Ready in",
+   "kind": "timer",
+   "sample": "40"
+  }
+ ],
+ "glyphs": [
+  {
+   "id": "scooter",
+   "name": "Scooter",
+   "layers": [
+    {
+     "id": "scooter",
+     "name": "Scooter",
+     "source": {
+      "type": "frames",
+      "frames": [
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAAA//8AAAAAAP8y/wAAAAD/AAAAAAD///8AAAAA//8AAAAAAP////////8AAAAAAAD/MgAAAP8yAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 140
+       },
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAAA//8AAAAAAP8y/wAAAAD/AAAAAAD///8AAAAA//8AAAAAAP////////8AAAAAAAAy/wAAADL/AAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 140
+       }
+      ]
+     }
+    },
+    {
+     "id": "n",
+     "name": "Number",
+     "source": {
+      "type": "widget",
+      "kind": "ROLLING",
+      "params": {
+       "value": "{way}",
+       "font": "3x5",
+       "y": "1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "bowl",
+   "name": "Hot bowl",
+   "layers": [
+    {
+     "id": "bowl",
+     "name": "Bowl",
+     "source": {
+      "type": "frames",
+      "frames": [
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABLAAAASwAAAAAAAP///////////wAAAAD/S0tLS0tLS/8AAAAAAP9LS0tLS/8AAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 280
+       },
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASwAAAEsAAAAAAP///////////wAAAAD/S0tLS0tLS/8AAAAAAP9LS0tLS/8AAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 280
+       },
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAyAAAAMgAAAAAAAP///////////wAAAAD/S0tLS0tLS/8AAAAAAP9LS0tLS/8AAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 280
+       },
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMgAAADIAAAAAAP///////////wAAAAD/S0tLS0tLS/8AAAAAAP9LS0tLS/8AAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 280
+       }
+      ]
+     }
+    },
+    {
+     "id": "n",
+     "name": "Number",
+     "source": {
+      "type": "widget",
+      "kind": "ROLLING",
+      "params": {
+       "value": "{ready.seconds}",
+       "font": "3x5",
+       "y": "1"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

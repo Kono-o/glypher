@@ -1,5 +1,6 @@
 package dev.glypher.app.ui.studio
 
+import dev.glypher.app.ui.LocalAppValues
 import dev.glypher.app.ui.Tiles
 import dev.glypher.app.ui.Deed
 import dev.glypher.app.ui.Segments
@@ -140,7 +141,7 @@ val TOKENS = listOf(
     "Time" to "{time:HH:mm}", "Seconds" to "{time:ss}", "Day" to "{time:EEE}", "Date" to "{time:d MMM}", "Greeting" to "{greeting}", "Minutes until 18:00" to "{until:18:00}",
     "Battery %" to "{battery.level}", "Battery °C" to "{battery.temp}", "Volts" to "{battery.volts}", "Watts" to "{battery.watts}", "Time to full" to "{battery.time}",
     "Caller" to "{call.name}", "From" to "{notif.person}", "App" to "{notif.app}", "Unread" to "{notif.count}",
-    "Song" to "{media.title}", "Artist" to "{media.artist}", "Progress %" to "{progress.percent}", "Device" to "{bluetooth.name}",
+    "Song" to "{media.title}", "Artist" to "{media.artist}", "Progress %" to "{progress.percent}", "Minutes to go" to "{progress.minutes:–}", "Device" to "{bluetooth.name}",
     "Next alarm" to "{alarm.next}", "Alarm in" to "{alarm.in}", "Download speed" to "{net.down}", "Upload speed" to "{net.up}", "Network" to "{net.type}",
     "Volume %" to "{volume.percent}", "Screen %" to "{screen.percent}", "Free GB" to "{storage.free}", "Storage %" to "{storage.percent}", "Memory %" to "{ram.percent}", "Uptime" to "{uptime}",
     "Day %" to "{day.percent}", "Hours left" to "{day.left}", "Day of year" to "{day.number}", "Week" to "{week}", "Year %" to "{year.percent}", "Days left" to "{year.left}", "Moon" to "{moon.name}", "Moon %" to "{moon.percent}",
@@ -372,7 +373,7 @@ private fun TextInspector(state: EditorState, layer: Layer, src: TextSource) {
     InspectorSection("Text") {
         Field("Text", src.template) { v -> set { it.copy(template = v) } }
         Text("Insert a live value", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
-        PillRow(TOKENS, null) { token -> set { it.copy(template = it.template + token) } }
+        PillRow(LocalAppValues.current.flatMap { it.tokens } + TOKENS, null) { token -> set { it.copy(template = it.template + token) } }
         Text("Font", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White, modifier = Modifier.padding(top = 6.dp))
         FontPicker(src.font, src.template) { f -> set { it.copy(font = f, y = centred(f)) } }
         Text("Style", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White, modifier = Modifier.padding(top = 6.dp))
@@ -554,7 +555,7 @@ private fun WidgetInspector(state: EditorState, layer: Layer, src: WidgetSource)
             }
             WidgetKind.ROLLING -> {
                 Text("Shows", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
-                PillRow(listOf("Hours" to "{time:HH}", "Minutes" to "{time:mm}", "Seconds" to "{time:ss}", "Day" to "{time:dd}", "Month" to "{time:MM}", "Battery" to "{battery.level}", "Progress" to "{progress.percent}"), p["value"]) { set("value", it) }
+                PillRow(listOf("Hours" to "{time:HH}", "Minutes" to "{time:mm}", "Seconds" to "{time:ss}", "Day" to "{time:dd}", "Month" to "{time:MM}", "Battery" to "{battery.level}", "Progress" to "{progress.percent}") + LocalAppValues.current.flatMap { it.tokens }, p["value"]) { set("value", it) }
                 FontPicker(p["font"] ?: "4x5", "", digits = true) { f -> state.updateLayer(layer.id) { it.copy(source = src.copy(params = p + mapOf("font" to f, "y" to "${centred(f)}"))) } }
                 slide("brightness", "Brightness", 16f..255f, 255f)
                 Text("Digits change by", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
@@ -582,7 +583,8 @@ private fun WidgetInspector(state: EditorState, layer: Layer, src: WidgetSource)
                 .also { PillRow(DIGIT_STYLES, p["style"] ?: "roll") { set("style", it) } }
             else -> {
                 Text("Shows", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
-                PillRow(LEVELS, p["value"]) { v -> state.updateLayer(layer.id) { it.copy(source = src.copy(params = p + ("value" to v) + (if (v.startsWith("{time:")) mapOf("min" to "0", "max" to "60") else mapOf("min" to "0", "max" to "100")))) } }
+                val theirs = LocalAppValues.current.filter { it.gauge != null }
+                PillRow(theirs.map { it.label to it.gauge!! } + LEVELS, p["value"]) { v -> theirs.firstOrNull { it.gauge == v }?.let { a -> state.updateLayer(layer.id) { it.copy(source = src.copy(params = p + mapOf("value" to v, "min" to a.range.first, "max" to a.range.second))) } } ?: state.updateLayer(layer.id) { it.copy(source = src.copy(params = p + ("value" to v) + (if (v.startsWith("{time:")) mapOf("min" to "0", "max" to "60") else mapOf("min" to "0", "max" to "100")))) } }
                 p["value"]?.toFloatOrNull()?.let { fixed -> CommitSlider("Level", fixed, 0f..100f, { "${it.roundToInt()}" }) { set("value", "${it.roundToInt()}") } }
                 if (src.kind != WidgetKind.BIG_VALUE) {
                     slide("min", "Empty at", 0f..100f, 0f)

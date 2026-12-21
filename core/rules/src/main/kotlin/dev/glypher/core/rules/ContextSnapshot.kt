@@ -17,6 +17,8 @@ data class ContextSnapshot(
     val dayOfWeek: Int = 1,
     /** Free-form values for templates and attribute conditions, e.g. "media.title", "custom.washer". */
     val values: Map<String, String> = emptyMap(),
+    /** What connected apps say is going on, as `AppIds.state`. */
+    val apps: Set<String> = emptySet(),
 ) {
     fun isActive(key: ContextKey): Boolean = key in active
 }
@@ -35,6 +37,8 @@ data class ContextEvent(
     companion object {
         /** Attribute naming who it is from. Held in memory only while the moment lasts; never stored or logged. */
         const val PERSON = "person"
+        /** Which of a connected app's moments it was ([EventKey.CUSTOM]). */
+        const val MOMENT = "moment"
         /** The group or channel it was written in. In memory only, like [PERSON]. */
         const val CHAT = "chat"
         /** The notification's title, for apps that don't say who wrote. Dropped once rules have been checked. */

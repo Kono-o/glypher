@@ -55,6 +55,8 @@ import dev.glypher.app.ui.TrashIcon
 import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.GlypherColors
+import dev.glypher.app.ui.ConnectedEvent
+import dev.glypher.core.model.AppIds
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.DisplayMode
 import dev.glypher.core.model.EventKey
@@ -138,10 +140,12 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
         SequenceSlot.OUTRO -> listOfNotNull(action?.exitSceneId)
     }
 
+    /** The connected app this event belongs to; its own glyphs are offered first. */
+    val own = (event as? ConnectedEvent)?.owner
     val choices = remember(scenes, tab, slot, key) {
         val stage = slot != SequenceSlot.LOOP
         val categories = if (stage) GlyphEvent.ONE_SHOTS + event.category else event.pickerCategories
-        ordered(scenes.filter { if (tab == EventTab.MINE) !BuiltInPresets.isBuiltIn(it.id) else BuiltInPresets.isBuiltIn(it.id) && (it.category in categories || event.tag.isNotEmpty() && event.tag in it.tags) }, event.category, event.tag)
+        ordered(scenes.filter { if (tab == EventTab.MINE) !AppIds.isReadOnly(it.id) else own != null && AppIds.ownerOf(it.id) == own || BuiltInPresets.isBuiltIn(it.id) && (it.category in categories || event.tag.isNotEmpty() && event.tag in it.tags) }, event.category, event.tag).sortedBy { own == null || AppIds.ownerOf(it.id) != own }
     }
     val tabs = EventTab.entries.filter {
         when (it) {
@@ -268,8 +272,15 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
                         }
                     }
                     byId[ticked.lastOrNull()]?.takeIf { it in choices && !taking }?.let { current ->
-                        val preset = BuiltInPresets.isBuiltIn(current.id)
+                        val preset = AppIds.isReadOnly(current.id)
                         rows += { shape -> NavRow(shape, "${if (preset) "Remix" else "Edit"} “${current.name}”", if (preset) "Opens a copy you can take apart" else null) { nav.go(Routes.studioEdit(current.id)) } }
+                    }
+                    if (event is ConnectedEvent && slot == SequenceSlot.LOOP) {
+                        val app = runtime.packs[event.owner]
+                        val original = app?.whole?.let { p -> p.event(event.event)?.let { p.rule(event.owner, it) } }
+                        if (app?.isProject == false && original != null && original.action != action) rows += { shape ->
+                            NavRow(shape, "Back to ${app.pack.name}'s own", "Its glyph, transitions and timing for this event") { scope.launch { runtime.apps.reset(event.owner, event.event) } }
+                        }
                     }
                     if (rows.isNotEmpty()) Group(rows, Modifier.padding(top = 4.dp, bottom = 14.dp))
                 }
@@ -288,7 +299,7 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
                         RadioRow(
                             groupShape(index, choices.size), scene.name, scene.description, on && scene.id in ticked,
                             leading = { ScenePreview(scene, t, ctx, 58.dp) },
-                            onDelete = if (BuiltInPresets.isBuiltIn(scene.id)) null else ({ delete(scene) }), multi = taking && slot == SequenceSlot.LOOP,
+                            onDelete = if (AppIds.isReadOnly(scene.id)) null else ({ delete(scene) }), multi = taking && slot == SequenceSlot.LOOP,
                         ) { pick(scene.id) }
                     }
                 }

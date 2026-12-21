@@ -16,11 +16,16 @@ import dev.glypher.core.model.DurationPolicy
 import dev.glypher.core.model.FromApp
 import dev.glypher.core.model.FromWho
 import dev.glypher.core.model.Not
+import dev.glypher.core.model.EventKey
+import dev.glypher.core.model.OnApp
 import dev.glypher.core.model.OnEvent
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.Rule
 import dev.glypher.core.model.TimeWindow
+import dev.glypher.core.model.WhileApp
 import dev.glypher.core.model.WhileContext
+import dev.glypher.core.model.AppIds
+import dev.glypher.core.model.Trigger
 
 /** One thing on the matrix: a scene, why it is there, and since when (for animation continuity). */
 data class Display(
@@ -133,8 +138,12 @@ class RuleEngine(
                 continue
             }
             when (val trigger = rule.trigger) {
-                is WhileContext, Always -> {
-                    val contextOk = trigger !is WhileContext || snapshot.isActive(trigger.context)
+                is WhileContext, is WhileApp, Always -> {
+                    val contextOk = when (trigger) {
+                        is WhileContext -> snapshot.isActive(trigger.context)
+                        is WhileApp -> AppIds.state(trigger.app, trigger.state) in snapshot.apps
+                        else -> true
+                    }
                     val conditionsOk = conditionsHold(rule.conditions, snapshot, event = null)
                     val shownAt = previous.shownSince[rule.id]
                     val held = shownAt != null && now < shownAt + rule.action.minDisplayMs
@@ -144,13 +153,13 @@ class RuleEngine(
                         choice != null && choice.sceneId == null -> trace += RuleTrace(rule.id, RuleStatus.CONDITIONS_FALSE, "Set to show nothing for ${choice.label}")
                         contextOk && conditionsOk -> candidates += Candidate(rule, shownAt ?: now, look())
                         held -> candidates += Candidate(rule, shownAt, look())
-                        !contextOk -> trace += RuleTrace(rule.id, RuleStatus.INACTIVE, "${trigger.context} is not active")
+                        !contextOk -> trace += RuleTrace(rule.id, RuleStatus.INACTIVE, "${nameOf(trigger)} is not active")
                         else -> trace += RuleTrace(rule.id, RuleStatus.CONDITIONS_FALSE, "Conditions not met")
                     }
                 }
-                is OnEvent -> {
+                is OnEvent, is OnApp -> {
                     val matching = newEvents.filter { e ->
-                        e.key == trigger.event && e !in claimed && conditionsHold(rule.conditions, snapshot, e) && variantFor(rule, snapshot, e).let { it == null || it.sceneId != null }
+                        starts(trigger, e) && e !in claimed && conditionsHold(rule.conditions, snapshot, e) && variantFor(rule, snapshot, e).let { it == null || it.sceneId != null }
                     }
                     if (rule.exclusive) claimed += matching
                     val existing = activations[rule.id]
@@ -175,7 +184,7 @@ class RuleEngine(
                     when {
                         activation != null -> candidates += Candidate(rule, activation.startedAt, activation.sceneId ?: rule.action.sceneId)
                         coolingDown -> trace += RuleTrace(rule.id, RuleStatus.COOLDOWN, "Cooling down until $coolingUntil")
-                        else -> trace += RuleTrace(rule.id, RuleStatus.INACTIVE, "No ${trigger.event} event")
+                        else -> trace += RuleTrace(rule.id, RuleStatus.INACTIVE, "No ${nameOf(trigger)} event")
                     }
                 }
             }
@@ -233,6 +242,20 @@ class RuleEngine(
             ),
             trace = trace,
         )
+    }
+
+    private fun starts(trigger: Trigger, e: ContextEvent) = when (trigger) {
+        is OnEvent -> e.key == trigger.event
+        is OnApp -> e.key == EventKey.CUSTOM && e.sourcePackage == trigger.app && e.attributes[ContextEvent.MOMENT] == trigger.moment
+        else -> false
+    }
+
+    private fun nameOf(trigger: Trigger) = when (trigger) {
+        is WhileContext -> trigger.context.name
+        is OnEvent -> trigger.event.name
+        is WhileApp -> trigger.state
+        is OnApp -> trigger.moment
+        Always -> "Always"
     }
 
     private fun lookOf(rule: Rule, starts: Map<String, Long>, localMinute: Long) = pick(rule.id, rule.action.shuffle, starts, localMinute) ?: rule.action.sceneId

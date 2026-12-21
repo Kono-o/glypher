@@ -21,7 +21,7 @@ import dev.glypher.app.ui.SectionHeader
 import dev.glypher.app.ui.groupShape
 import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.app.ui.toys.ToyDemo
-import dev.glypher.core.model.OnEvent
+import dev.glypher.core.model.lasts
 import dev.glypher.core.model.Rule
 import dev.glypher.core.toys.Shelf
 import dev.glypher.core.toys.ToyBox
@@ -36,7 +36,7 @@ internal fun RuleGameRow(rule: Rule, update: ((Rule) -> Rule) -> Unit) {
     Text(
         when {
             toy == null -> "Pick a game, toy or tool to start on the matrix when this rule happens."
-            rule.trigger is OnEvent -> "Plays one round, then goes back a few seconds after it's over. Only while Glypher is the Always-on Glyph Toy."
+            !rule.trigger.lasts -> "Plays one round, then goes back a few seconds after it's over. Only while Glypher is the Always-on Glyph Toy."
             else -> "Plays for as long as this lasts. Only while Glypher is the Always-on Glyph Toy."
         },
         Modifier.padding(horizontal = 24.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,

@@ -62,6 +62,9 @@ import dev.glypher.core.model.EventKey
 import dev.glypher.core.model.LookVariant
 import dev.glypher.core.model.OnEvent
 import dev.glypher.core.model.WhileContext
+import dev.glypher.core.model.lasts
+import dev.glypher.core.model.AppIds
+import dev.glypher.app.ui.ConnectedEvent
 import dev.glypher.core.render.Presenter
 import dev.glypher.core.render.Transitions
 import dev.glypher.core.rules.ContextEvent
@@ -149,6 +152,7 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
     val director by runtime.director.state.collectAsStateWithLifecycle()
     val overrides by runtime.hub.simulatorOverrides.collectAsStateWithLifecycle()
     val battery by runtime.hub.simulatedBattery.collectAsStateWithLifecycle()
+    val going by runtime.hub.snapshot.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val scenes = LocalScenes.current.associateBy { it.id }
     val profile = rememberActiveProfile(runtime).profile
@@ -237,7 +241,7 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
                 }
             }
             else -> {
-                val shown = events.filter { if (tab == 1) it.trigger is WhileContext else it.trigger is OnEvent }.distinctBy { it.trigger }
+                val shown = events.filter { if (tab == 1) it.trigger?.lasts == true else it.trigger?.lasts == false }.distinctBy { it.trigger }
                 if (tab == 2) {
                     val variants = events.filter { it.trigger == OnEvent(EventKey.NOTIFICATION) }.flatMap { m -> profile?.let(m::action)?.variants.orEmpty() }
                     val people = profile?.who.orEmpty().filter { it.enabled && it.isReady && (it.messageSceneId != null || it.signalSceneId != null) }
@@ -255,12 +259,12 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { m ->
                             val key = (m.trigger as? WhileContext)?.context
-                            val on = key != null && overrides[key] == true
+                            val on = key != null && overrides[key] == true || m is ConnectedEvent && AppIds.state(m.owner, m.event) in going.apps
                             val enabled = profile?.let(m::isOn) == true
                             val lit = director.presentation.key == m.ruleId || director.decision?.overlays.orEmpty().any { it.ruleId == m.ruleId }
                             Column(
                                 Modifier.weight(1f).press(RoundedCornerShape(22.dp), if (on) GlypherColors.CardPressed else GlypherColors.Card) {
-                                    if (key != null) runtime.setSimulated(key, !on) else (m.trigger as? OnEvent)?.let { runtime.fire(it.event) }
+                                    if (m is ConnectedEvent) runtime.apps.tryOut(m.owner, m.event) else if (key != null) runtime.setSimulated(key, !on) else (m.trigger as? OnEvent)?.let { runtime.fire(it.event) }
                                 }
                                     .border(1.5.dp, if (lit) GlypherColors.Red else if (on) GlypherColors.White else GlypherColors.Card, RoundedCornerShape(22.dp))
                                     .semantics { contentDescription = m.title + if (on) ", on" else "" }

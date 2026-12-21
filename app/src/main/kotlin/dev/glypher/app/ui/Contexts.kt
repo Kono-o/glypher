@@ -1,5 +1,6 @@
 package dev.glypher.app.ui
 
+import dev.glypher.core.model.AppIds
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.DurationPolicy
 import dev.glypher.core.model.EventKey
@@ -11,6 +12,7 @@ import dev.glypher.core.model.SceneCategory
 import dev.glypher.core.model.Shuffle
 import dev.glypher.core.model.Trigger
 import dev.glypher.core.model.WhileContext
+import dev.glypher.core.model.lasts
 import dev.glypher.core.render.BuiltInPresets
 
 /** Shelves on Home. */
@@ -23,6 +25,8 @@ enum class EventGroup(val title: String) {
     LINKS("Connections"),
     PHONE("Phone"),
     TIME("Time & travel"),
+    /** Not a shelf on Home: these open from the app's icon. */
+    APPS("Connected apps"),
 }
 
 /**
@@ -118,7 +122,7 @@ interface GlyphEvent {
 
     /** One-shots offer every success/failure/alert glyph, not just their own category. */
     val pickerCategories: Set<SceneCategory>
-        get() = if (trigger is OnEvent && category != SceneCategory.NOTIFICATION) setOf(category) + ONE_SHOTS else setOf(category)
+        get() = if (trigger?.lasts == false && category != SceneCategory.NOTIFICATION) setOf(category) + ONE_SHOTS else setOf(category)
 
     fun rule(profile: Profile): Rule? =
         if (ruleId == null) null
@@ -150,7 +154,7 @@ interface GlyphEvent {
     val hasSequence: Boolean get() = ruleId != null
 
     /** Only things that last (charging, a call…) end in a way an outro can follow. */
-    val canHaveOutro: Boolean get() = trigger is WhileContext
+    val canHaveOutro: Boolean get() = trigger?.lasts == true
 
     fun action(profile: Profile): RuleAction? = rule(profile)?.action
 
@@ -162,7 +166,7 @@ interface GlyphEvent {
     }
 
     /** True for things that happen again and again in a row, like taking pictures: a new glyph each time suits them. */
-    val repeats: Boolean get() = trigger is OnEvent
+    val repeats: Boolean get() = trigger?.lasts == false
 
     /** Whether this event knows which app, or which person, it is about. */
     val knowsApp: Boolean get() = trigger == OnEvent(EventKey.NOTIFICATION) || trigger == WhileContext(ContextKey.MEDIA_PLAYING) || trigger == WhileContext(ContextKey.LIVE_PROGRESS)
@@ -174,10 +178,32 @@ interface GlyphEvent {
             OnEvent(EventKey.NOTIFICATION), OnEvent(EventKey.CALL_MISSED), OnEvent(EventKey.CALL_ENDED), WhileContext(ContextKey.CALL_RINGING), WhileContext(ContextKey.CALL_ACTIVE),
         )
 
-        /** Every event of [profile]: the built-in ones, then the user's rules. */
-        fun all(profile: Profile?): List<GlyphEvent> = GlyphContext.entries + profile?.rules.orEmpty().filter { CustomEvent.isCustom(it.id) }.map(::CustomEvent)
+        /** Every event of [profile]: the built-in ones, then the user's rules and those of connected apps. */
+        fun all(profile: Profile?): List<GlyphEvent> = GlyphContext.entries + profile?.rules.orEmpty().mapNotNull {
+            if (CustomEvent.isCustom(it.id)) CustomEvent(it) else if (AppIds.isRule(it.id)) ConnectedEvent(it) else null
+        }
         fun byKey(profile: Profile?, key: String): GlyphEvent? = all(profile).firstOrNull { it.key == key }
         fun of(profile: Profile, rule: Rule): GlyphEvent? = all(profile).firstOrNull { it.rule(profile)?.id == rule.id }
+    }
+}
+
+/** An event of an app that plugs into Glypher, or of a project being made here. */
+class ConnectedEvent(private val source: Rule) : GlyphEvent {
+    val owner: String = AppIds.ownerOfRule(source.id).orEmpty()
+    val event: String = source.id.substringAfterLast('.')
+    override val key get() = source.id
+    override val title get() = source.name
+    override val blurb get() = if (trigger.lasts) "While ${names[owner] ?: owner} says so" else "When ${names[owner] ?: owner} says so"
+    override val category get() = if (trigger.lasts) SceneCategory.PROGRESS else SceneCategory.SUCCESS
+    override val group get() = EventGroup.APPS
+    override val ruleId get() = source.id
+    override val trigger get() = source.trigger
+    override val tag get() = ""
+    override val pickerCategories get() = if (trigger.lasts) setOf(SceneCategory.PROGRESS, SceneCategory.TIMER, SceneCategory.SEARCHING, SceneCategory.AMBIENT) else super.pickerCategories
+
+    companion object {
+        /** Owner → what the app calls itself. Kept up to date by the root of the UI. */
+        @Volatile var names: Map<String, String> = emptyMap()
     }
 }
 

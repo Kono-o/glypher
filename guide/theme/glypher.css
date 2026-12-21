@@ -1,0 +1,27 @@
+/* Black, white and one red dot, like the phone. The light themes keep mdBook's own colours. */
+.coal {
+  --bg: #000; --fg: #d6d6d6; --sidebar-bg: #0c0c0c; --sidebar-fg: #a8a8a8; --sidebar-active: #fff;
+  --links: #ff6b6b; --inline-code-color: #f2f2f2; --quote-bg: #141414; --quote-border: #2a2a2a;
+  --table-border-color: #262626; --table-header-bg: #161616; --table-alternate-bg: #0a0a0a;
+  --icons: #8a8a8a; --icons-hover: #fff; --theme-popup-bg: #141414; --theme-popup-border: #333; --theme-hover: #242424;
+  --searchbar-bg: #161616; --searchbar-fg: #eee; --searchbar-border-color: #333;
+}
+.coal .hljs { background: #121212; }
+.coal h1, .coal h2, .coal h3 { color: #fff; }
+.content main { max-width: 780px; }
+.content img { max-width: 100%; }
+.content code { border-radius: 6px; }
+.content pre > code { border-radius: 14px; padding: 16px 18px; }
+.content table { width: 100%; margin: 1.4em 0; }
+.content h1 { letter-spacing: -0.02em; }
+
+/* A glyph beside the words or code about it. */
+.beside { display: flex; gap: 24px; align-items: center; margin: 22px 0; }
+.beside > img { width: 156px; height: 156px; flex: none; }
+.beside > div { min-width: 0; flex: 1; }
+.beside pre { margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; margin: 26px 0; }
+.row figure { margin: 0; text-align: center; font-size: 0.85em; color: #8a8a8a; }
+.row img { width: 128px; height: 128px; display: block; margin-bottom: 8px; }
+@media (max-width: 620px) { .beside { flex-direction: column; } .beside > div { width: 100%; } }
+.beside pre + pre { margin-top: 12px; }

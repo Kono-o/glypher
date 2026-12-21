@@ -1,4 +1,4 @@
-package dev.glypher.app.ui.settings
+package dev.glypher.app.ui.hub
 
 import dev.glypher.app.ui.ChoiceRow
 import androidx.compose.foundation.layout.Spacer
@@ -38,7 +38,7 @@ import dev.glypher.engine.GlypherRuntime
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(runtime: GlypherRuntime, nav: Navigator) {
+fun HubScreen(runtime: GlypherRuntime, nav: Navigator) {
     val scope = rememberCoroutineScope()
     val s by runtime.settings.settings.collectAsStateWithLifecycle(GlypherSettings())
     val link by runtime.driver.state.collectAsStateWithLifecycle()
@@ -46,8 +46,27 @@ fun SettingsScreen(runtime: GlypherRuntime, nav: Navigator) {
     val toyBound by runtime.toyBound.collectAsStateWithLifecycle()
     fun update(f: (GlypherSettings) -> GlypherSettings) = scope.launch { runtime.settings.update(f) }
 
-    Page(title = "Settings", onBack = null) {
+    Page(title = "Hub", onBack = null) {
         item("setup") { dev.glypher.app.ui.setup.SetupSection(runtime) }
+        item("lights") {
+            val lights = rememberLights()
+            val on = lights.values.count { it == NothingLight.State.ON }
+            val check = lights.values.count { it == NothingLight.State.UNKNOWN }
+            SectionHeader("Nothing's lights")
+            Group(listOf { shape: Shape ->
+                NavRow(
+                    shape, if (on > 0) "$on can play over Glypher" else if (check > 0) "$check to check yourself" else "None in the way",
+                    if (on > 0) lights.filterValues { it == NothingLight.State.ON }.keys.joinToString { it.title } + ". See how to switch them off" else "The phone's own ringtone, notification and charging lights",
+                ) { nav.go(Routes.LIGHTS) }
+            })
+        }
+        item("files") {
+            val v by runtime.vault.state.collectAsStateWithLifecycle()
+            SectionHeader("Your glyphs")
+            Group(listOf { shape: Shape ->
+                NavRow(shape, if (v.glyphs == 0) "Import, bring back" else if (v.glyphs == 1) "1 glyph" else "${v.glyphs} glyphs", v.problem ?: if (v.glyphs == 0) "Add .glypher files, or glyphs from an earlier install" else "Saved in ${v.folder}. Import, export, delete") { nav.go(Routes.FILES) }
+            })
+        }
         item(key = "output") {
             SectionHeader("Matrix")
             Group(
@@ -108,6 +127,14 @@ fun SettingsScreen(runtime: GlypherRuntime, nav: Navigator) {
         item(key = "toys") {
             SectionHeader("Toys")
             Group(listOf { shape: Shape -> dev.glypher.app.ui.ToggleRow(shape, "Vibration", "Feel the dice land and the compass tick", s.toyHaptics) { on -> update { it.copy(toyHaptics = on) } } })
+        }
+        item(key = "connect") {
+            SectionHeader("Connected apps")
+            val apps by runtime.packs.apps.collectAsStateWithLifecycle()
+            Group(listOf { shape: Shape ->
+                val on = apps.values.count { !it.isProject && it.isOn }
+                NavRow(shape, "Apps and projects", if (on == 0) "Let other apps light the matrix, or make a pack for yours" else "$on ${if (on == 1) "app" else "apps"} connected") { nav.go(Routes.CONNECT) }
+            })
         }
         item(key = "updates") {
             SectionHeader("Updates")

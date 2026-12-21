@@ -1,0 +1,138 @@
+{
+ "format": "glypher-pack",
+ "version": 1,
+ "device": "25111p",
+ "name": "Tomato",
+ "about": "A focus timer with breaks",
+ "author": "Glypher demo",
+ "events": [
+  {
+   "id": "done",
+   "name": "Round done",
+   "about": "Time for a break",
+   "glyph": "ripe",
+   "transition": "ZOOM"
+  },
+  {
+   "id": "focus",
+   "name": "Focus",
+   "about": "The minutes left, in a ring",
+   "glyph": "minutes",
+   "kind": "state",
+   "endsWith": "round",
+   "then": "done",
+   "transition": "SWEEP"
+  },
+  {
+   "id": "pause",
+   "name": "Break",
+   "about": "A cup that empties until the next round",
+   "glyph": "cup",
+   "kind": "state",
+   "endsWith": "rest",
+   "transition": "FADE"
+  }
+ ],
+ "values": [
+  {
+   "id": "round",
+   "name": "Round",
+   "kind": "timer",
+   "sample": "60"
+  },
+  {
+   "id": "rest",
+   "name": "Break",
+   "kind": "timer",
+   "sample": "30"
+  }
+ ],
+ "glyphs": [
+  {
+   "id": "minutes",
+   "name": "Round",
+   "layers": [
+    {
+     "id": "rim",
+     "name": "Rim",
+     "source": {
+      "type": "widget",
+      "kind": "PROGRESS_RING",
+      "params": {
+       "value": "{round.left}",
+       "dim": "14",
+       "sweep": "true"
+      }
+     },
+     "opacity": 0.6
+    },
+    {
+     "id": "left",
+     "name": "Left",
+     "source": {
+      "type": "widget",
+      "kind": "ROLLING",
+      "params": {
+       "value": "{round.seconds}",
+       "font": "4x5",
+       "y": "4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "cup",
+   "name": "Cup",
+   "cycleMs": 4000,
+   "layers": [
+    {
+     "id": "cup",
+     "name": "Cup",
+     "source": {
+      "type": "widget",
+      "kind": "CUP",
+      "params": {
+       "value": "{rest.left}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "ripe",
+   "name": "Tomato",
+   "cycleMs": 2000,
+   "layers": [
+    {
+     "id": "t",
+     "name": "Tomato",
+     "source": {
+      "type": "frames",
+      "frames": [
+       {
+        "pixels": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8A/wAAAAAAAAAAAAAA/wAAAAAAAAAAAP////////8AAAAAAP///////////wAAAAD/lv////////8AAAAA/5b/////////AAAAAP//lv///////wAAAAAA/////////wAAAAAAAAD//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "durationMs": 2000
+       }
+      ]
+     },
+     "enter": {
+      "kind": "PUSH_UP",
+      "ms": 400
+     },
+     "exit": {
+      "kind": "STARDUST",
+      "ms": 500
+     },
+     "effects": [
+      {
+       "kind": "PULSE",
+       "amount": 0.4,
+       "periodMs": 900
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

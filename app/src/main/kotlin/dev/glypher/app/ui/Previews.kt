@@ -40,7 +40,10 @@ fun rememberPreviewTime(): Long {
 @Composable
 fun rememberPreviewContext(runtime: GlypherRuntime): RenderContext {
     val snapshot by runtime.hub.snapshot.collectAsStateWithLifecycle()
-    val values = SAMPLE_VALUES + snapshot.values.filterValues { it.isNotBlank() }
+    val apps by runtime.packs.apps.collectAsStateWithLifecycle()
+    val now = System.currentTimeMillis()
+    val samples = apps.values.flatMap { a -> a.pack.values.map { dev.glypher.core.model.AppIds.value(a.owner, it) to it.sampleAt(now) } }
+    val values = SAMPLE_VALUES + samples + snapshot.values.filterValues { it.isNotBlank() }
     val settings by runtime.settings.settings.collectAsStateWithLifecycle(dev.glypher.data.GlypherSettings())
     val phone24 = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
     val hour24 = when (settings.clockFormat) {
@@ -54,6 +57,7 @@ fun rememberPreviewContext(runtime: GlypherRuntime): RenderContext {
 private val SAMPLE_VALUES = mapOf(
     "battery.level" to "72",
     "progress.percent" to "42",
+    "progress.minutes" to "12",
     "media.title" to "Song",
     "media.artist" to "Artist",
     "call.name" to "Sam",

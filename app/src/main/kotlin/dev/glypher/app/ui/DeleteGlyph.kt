@@ -9,7 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.glypher.core.model.Scene
-import dev.glypher.core.render.BuiltInPresets
+import dev.glypher.core.model.AppIds
 import dev.glypher.engine.GlypherRuntime
 import kotlinx.coroutines.launch
 
@@ -44,7 +44,7 @@ fun rememberDeleteGlyph(runtime: GlypherRuntime): (Scene) -> Unit {
             dismissButton = { Pill("Cancel") { asking = null } },
         )
     }
-    return { scene -> if (!BuiltInPresets.isBuiltIn(scene.id)) asking = scene }
+    return { scene -> if (!AppIds.isReadOnly(scene.id)) asking = scene }
 }
 
 /**

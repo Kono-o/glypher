@@ -167,6 +167,19 @@ data class WhileContext(val context: ContextKey) : Trigger
 @SerialName("on")
 data class OnEvent(val event: EventKey) : Trigger
 
+/** Level trigger: a connected app says something is going on, e.g. a workout. [app] is the pack's owner. */
+@Serializable
+@SerialName("while_app")
+data class WhileApp(val app: String, val state: String) : Trigger
+
+/** Edge trigger: a connected app says something happened. */
+@Serializable
+@SerialName("on_app")
+data class OnApp(val app: String, val moment: String) : Trigger
+
+/** Goes on for a while, rather than happening and being over. */
+val Trigger.lasts: Boolean get() = this is WhileContext || this is WhileApp || this is Always
+
 /** Always active (subject to conditions), e.g. "between 23:00 and 07:00 show the night clock". */
 @Serializable
 @SerialName("always")

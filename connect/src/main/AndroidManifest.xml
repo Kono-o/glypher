@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Apps can't see each other by default. -->
+    <queries>
+        <package android:name="dev.glypher" />
+    </queries>
+
+    <application>
+        <!-- How Glypher finds apps that support it. -->
+        <receiver
+            android:name="dev.glypher.connect.PlugReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="dev.glypher.connect.PLUG" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

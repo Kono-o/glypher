@@ -14,6 +14,7 @@ import android.telecom.TelecomManager
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.EventKey
 import dev.glypher.core.model.MediaPlayers
+import dev.glypher.core.rules.Arrival
 import dev.glypher.core.rules.ContextEvent
 import dev.glypher.engine.GlypherRuntime
 import dev.glypher.engine.safely
@@ -97,6 +98,7 @@ class GlypherNotificationListener : NotificationListenerService() {
     private fun appLabel(name: String): String? = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString() }.getOrNull()
 
     private var lastPercent = 0
+    private val arrival = Arrival()
 
     /** Notifications that stand for an ongoing state, by key. */
     private val alarms = HashSet<String>()
@@ -107,7 +109,7 @@ class GlypherNotificationListener : NotificationListenerService() {
     private fun endProgress(hub: dev.glypher.engine.ContextHub) {
         progressKey = null
         hub.setActive(ContextKey.LIVE_PROGRESS, false)
-        hub.setValues(mapOf("progress.percent" to null, "progress.app" to null))
+        hub.setValues(mapOf("progress.percent" to null, "progress.app" to null, "progress.minutes" to null))
         if (lastPercent >= 90) hub.emitNow { ContextEvent(EventKey.PROGRESS_DONE, it) }
         lastPercent = 0
     }
@@ -204,13 +206,18 @@ class GlypherNotificationListener : NotificationListenerService() {
         if (state != null) return
 
         // Live progress: an ongoing notification with a determinate progress bar.
+        // Android's Live Updates (ProgressStyle) fill in the same two numbers. Deliveries and rides that
+        // only say "arriving in 12 mins" count too; the words are read here and forgotten.
         val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
-        if (ongoing && max > 0) {
-            val progress = extras.getInt(Notification.EXTRA_PROGRESS, 0)
+        val live = n.flags and Notification.FLAG_PROMOTED_ONGOING != 0 || sbn.packageName in Arrival.APPS
+        val minutes = if (!ongoing || !live) null else (listOf(if (android.os.Build.VERSION.SDK_INT >= 36) n.shortCriticalText else null) +
+            listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_BIG_TEXT).map(extras::getCharSequence))
+            .firstNotNullOfOrNull { it?.let { text -> Arrival.minutes(text.toString()) } }
+        if (ongoing && (max > 0 || minutes != null)) {
             progressKey = sbn.key
-            lastPercent = progress * 100 / max
+            lastPercent = if (max > 0) (extras.getInt(Notification.EXTRA_PROGRESS, 0).toLong() * 100 / max).toInt() else arrival.percent(sbn.key, minutes!!)
             hub.setActive(ContextKey.LIVE_PROGRESS, true)
-            hub.setValues(mapOf("progress.percent" to lastPercent.toString(), "progress.app" to sbn.packageName))
+            hub.setValues(mapOf("progress.percent" to lastPercent.toString(), "progress.app" to sbn.packageName, "progress.minutes" to minutes?.toString()))
             return
         }
         // The progress notification turned into something else (e.g. "Download complete").

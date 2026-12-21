@@ -14,5 +14,8 @@ look at it with `GLYPHER_SHEET=/tmp/sheet ./gradlew :core:render:test --rerun`.
 
 **Adding a toy**: extend `Toy` in `core/toys`, list it in `ToyBox.kt`. The tests then play it for you.
 
+**Changing Glypher Connect** (`connect/`, packs, `ConnectProvider`): apps out there rely on it, so only add, never rename or
+remove, and update the [guide](guide/README.md) in the same pull request.
+
 Emulators show the wrong fonts and have no matrix, so please test on a Phone (4a) Pro if you can, and
 say in the pull request if you couldn't.

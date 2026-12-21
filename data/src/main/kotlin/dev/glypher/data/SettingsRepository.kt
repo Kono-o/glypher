@@ -44,6 +44,10 @@ data class GlypherSettings(
     val autoUpdate: Boolean = true,
     /** Media apps switched on or off for the music event, on top of `MediaPlayers`' lists. */
     val mediaApps: Map<String, Boolean> = emptyMap(),
+    /** Listen to broadcasts from Tasker and the like, for the user's own projects. */
+    val automation: Boolean = false,
+    /** The user has seen the page about Nothing's own lights, so it needs no badge any more. */
+    val lightsSeen: Boolean = false,
 )
 
 /** A toy's chosen options and personal best. */
@@ -67,6 +71,8 @@ class SettingsRepository(private val context: Context) {
         val toyHaptics = booleanPreferencesKey("toy_haptics")
         val autoUpdate = booleanPreferencesKey("auto_update")
         val mediaApps = stringPreferencesKey("media_apps")
+        val automation = booleanPreferencesKey("automation")
+        val lightsSeen = booleanPreferencesKey("lights_seen")
         val toys = stringPreferencesKey("toys")
         val lookTurns = stringPreferencesKey("look_turns")
     }
@@ -126,6 +132,8 @@ class SettingsRepository(private val context: Context) {
         .catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }
         .map { p -> p.toSettings() }
 
+    suspend fun activeProfile(): String = settings.first().activeProfileId
+
     suspend fun update(transform: (GlypherSettings) -> GlypherSettings) {
         context.dataStore.edit { p ->
             val next = transform(p.toSettings())
@@ -143,6 +151,8 @@ class SettingsRepository(private val context: Context) {
             if (e == null) p.remove(Keys.effect) else p[Keys.effect] = "${e.kind.name} ${e.amount} ${e.periodMs} ${e.size} ${e.angle}"
             p[Keys.toyHaptics] = next.toyHaptics
             p[Keys.autoUpdate] = next.autoUpdate
+            p[Keys.automation] = next.automation
+            p[Keys.lightsSeen] = next.lightsSeen
             p[Keys.mediaApps] = next.mediaApps.entries.joinToString("\n") { "${it.key}\t${if (it.value) 1 else 0}" }
         }
     }
@@ -168,6 +178,8 @@ class SettingsRepository(private val context: Context) {
             },
             toyHaptics = this[Keys.toyHaptics] ?: d.toyHaptics,
             autoUpdate = this[Keys.autoUpdate] ?: d.autoUpdate,
+            automation = this[Keys.automation] ?: d.automation,
+            lightsSeen = this[Keys.lightsSeen] ?: d.lightsSeen,
             mediaApps = this[Keys.mediaApps].orEmpty().split('\n').mapNotNull { line -> line.split('\t').takeIf { it.size == 2 }?.let { (k, v) -> k to (v == "1") } }.toMap(),
         )
     }

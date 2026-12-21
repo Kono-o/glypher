@@ -1,4 +1,4 @@
-package dev.glypher.app.ui.settings
+package dev.glypher.app.ui.hub
 
 import dev.glypher.app.ui.theme.DotStyle
 import androidx.compose.ui.unit.sp

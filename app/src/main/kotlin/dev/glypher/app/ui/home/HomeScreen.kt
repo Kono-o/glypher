@@ -25,6 +25,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.glypher.app.ui.*
+import dev.glypher.app.ui.connect.AppIcon
+import dev.glypher.app.ui.connect.AskSheet
+import dev.glypher.app.ui.people.rememberAppFace
+import dev.glypher.core.model.AppIds
 import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.app.update.UpdateState
 import dev.glypher.app.update.Updater
@@ -38,6 +42,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import dev.glypher.core.render.Transitions
 import dev.glypher.data.GlypherSettings
+import dev.glypher.core.model.ConnectedApp
 import dev.glypher.engine.GlypherRuntime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,8 +61,9 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val filters = listOf<Pair<String, (GlyphEvent) -> Boolean>>("All" to { _ -> true }, "Off" to { e -> profile?.let(e::isOn) != true }) +
-        EventGroup.entries.filter { g -> g != EventGroup.YOURS || profile?.rules.orEmpty().any { CustomEvent.isCustom(it.id) } }.map { g -> g.title to { e: GlyphEvent -> e.group == g } }
-    val shown = GlyphEvent.all(profile).filter { e ->
+        EventGroup.entries.filter { g -> g != EventGroup.APPS && (g != EventGroup.YOURS || GlyphEvent.all(profile).any { it.group == g }) }.map { g -> g.title to { e: GlyphEvent -> e.group == g } }
+    // Events of connected apps live behind the app's icon; here they only turn up when searched for.
+    val shown = GlyphEvent.all(profile).filter { it.group != EventGroup.APPS || query.isNotBlank() }.filter { e ->
         (filters.getOrNull(filter) ?: filters[0]).second(e) &&
             listOf(e.title, e.blurb, sceneById[profile?.let(e::sceneId)]?.name.orEmpty()).any { it.contains(query.trim(), true) }
     }
@@ -109,6 +115,11 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
             }
             if (searching || query.isNotEmpty()) Box(Modifier.padding(top = 6.dp)) { SearchField("Search events or glyphs", query) { query = it } }
             Chips(filters.map { it.first }, filter.coerceAtMost(filters.lastIndex)) { filter = it }
+        }
+        item("connected") {
+            val apps by runtime.packs.apps.collectAsStateWithLifecycle()
+            val mine = apps.values.filter { it.access != ConnectedApp.Access.DENIED }.sortedBy { it.access != ConnectedApp.Access.ASK }
+            if (mine.isNotEmpty() && filter == 0 && query.isBlank()) ConnectedApps(runtime, mine, nav)
         }
         if (shown.isEmpty()) item("none") { Text("Nothing here. Try another filter.", Modifier.padding(horizontal = 24.dp, vertical = 12.dp), color = GlypherColors.Muted) }
         shown.groupBy { it.group }.toSortedMap().forEach { (group, events) ->
@@ -215,12 +226,21 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
             else -> null
         }
         val readout = listOfNotNull(event, stage, p.transition?.let { Transitions.label(it) }).joinToString("  ·  ")
-        Text(
-            readout.uppercase().ifBlank { " " },
-            style = DotStyle.copy(fontSize = 16.sp),
-            color = GlypherColors.Muted,
-            modifier = Modifier.padding(top = 6.dp),
-        )
+        // Whose event it is, when it is another app's: one that is connected, or the delivery or download in progress.
+        val connected = p.key?.let(AppIds::ownerOfRule)
+        val snapshot by runtime.hub.snapshot.collectAsStateWithLifecycle()
+        val source = connected ?: snapshot.values["progress.app"].takeIf { p.key == GlyphContext.PROGRESS.ruleId }
+        Row(
+            Modifier.padding(top = 6.dp).then(if (connected != null) Modifier.press(CircleShape, GlypherColors.Card) { nav.go(Routes.app(connected)) } else Modifier).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (source != null) {
+                val name = rememberAppFace(source)?.name ?: ConnectedEvent.names[source].orEmpty()
+                Box(Modifier.semantics { contentDescription = "Shown by $name" }) { AppIcon(source, 18, name) }
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(readout.uppercase().ifBlank { " " }, style = DotStyle.copy(fontSize = 16.sp), color = GlypherColors.Muted)
+        }
         Text(
             when {
                 !settings.enabled -> "Glypher is off"
@@ -235,7 +255,7 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
         )
         Row(Modifier.padding(top = 12.dp).fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(if (toyBound) "Settings" else "Set up Glyph", Modifier.weight(1f), primary = true) { nav.tab(Routes.SETTINGS) }
+            Pill(if (toyBound) "Hub" else "Set up Glyph", Modifier.weight(1f), primary = true) { nav.tab(Routes.HUB) }
             Pill("Simulator", Modifier.weight(1f), fill = GlypherColors.Outline) {
                 nav.go(Routes.SIMULATOR)
             }
@@ -251,6 +271,34 @@ private fun Tile(title: String, caption: String, modifier: Modifier, onClick: ()
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = GlypherColors.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(caption, style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** The apps that plug into Glypher, as their icons. Each opens its own events and glyphs; a red dot waits for an OK. */
+@Composable
+private fun ConnectedApps(runtime: GlypherRuntime, apps: List<ConnectedApp>, nav: Navigator) {
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    asking?.let { owner -> AskSheet(runtime, owner) { allowed -> asking = null; if (allowed == true) nav.go(Routes.app(owner)) } }
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        SectionTitle("Connected apps", Modifier.padding(start = 24.dp, end = 12.dp))
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(end = 18.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            apps.forEach { app ->
+                val waiting = app.access == ConnectedApp.Access.ASK
+                val name = app.pack.name.ifBlank { app.owner }
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.matchParentSize().press(CircleShape, GlypherColors.Black) { if (waiting) asking = app.owner else nav.go(Routes.app(app.owner)) }
+                            .semantics { contentDescription = if (waiting) "$name, waiting for your OK" else name },
+                        contentAlignment = Alignment.Center,
+                    ) { AppIcon(app.owner, 28, name) }
+                    // Beside the pressable circle, not in it, so it isn't cut off; the black rim lifts it off the icon.
+                    if (waiting) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(11.dp).background(GlypherColors.Black, CircleShape).padding(2.dp).background(GlypherColors.Red, CircleShape))
+                }
+            }
         }
     }
 }

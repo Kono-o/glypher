@@ -35,4 +35,7 @@ First builds are slow (several minutes); run long Gradle commands in the backgro
 - Vocabulary: *glyph* (what the matrix shows), *event* (when), *toy* (what you play with). Code still says Scene, Rule and Trigger for the model.
 - Toys: shapes snap to LEDs through `crisp()`; readings go through `Smoother`/`Sticky`. Never draw raw sensor values.
 - Icon, splash and toy preview come from `scripts/make-icon.py`, README pictures from `scripts/make-media.py`.
+- Glypher Connect is public API: `connect/`, the pack format (`AppPack`), `ConnectProvider`'s methods and replies, and enum names in the model. Only add. Update `guide/` with it.
+- `guide/maven/` holds published library versions: never change one. Raise `connectVersion`, then `./gradlew :connect:publishReleasePublicationToGuideRepository`.
+- Guide pictures come from `scripts/make-guide-media.py`; `mdbook serve guide` previews the guide.
 - Releases: bump `glypherVersion`, add to CHANGELOG.md, run `scripts/release.sh --publish`. Always the same key; never commit it.

@@ -31,6 +31,7 @@ import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.core.model.Scene
 import dev.glypher.core.model.SceneCategory
+import dev.glypher.core.model.AppIds
 import dev.glypher.core.render.BuiltInPresets
 import dev.glypher.engine.GlypherRuntime
 
@@ -46,7 +47,7 @@ internal fun FullDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
 internal fun ordered(scenes: List<Scene>, category: SceneCategory?, tag: String): List<Scene> {
     val order = BuiltInPresets.scenes.withIndex().associate { it.value.id to it.index }
     return scenes.sortedWith(
-        compareBy({ BuiltInPresets.isBuiltIn(it.id) && !(tag.isNotEmpty() && tag in it.tags) }, { it.category != category }, { order[it.id] ?: -1 }, { it.name.lowercase() }),
+        compareBy({ AppIds.isReadOnly(it.id) && !(tag.isNotEmpty() && tag in it.tags) }, { it.category != category }, { order[it.id] ?: -1 }, { it.name.lowercase() }),
     )
 }
 
@@ -58,7 +59,7 @@ internal fun GlyphPickerDialog(runtime: GlypherRuntime, title: String, category:
     var filter by remember { mutableIntStateOf(0) }
     val shown = remember(scenes, query, filter) {
         ordered(scenes, category, tag).filter { s ->
-            val mine = !BuiltInPresets.isBuiltIn(s.id)
+            val mine = !AppIds.isReadOnly(s.id)
             val fits = filter != 0 || query.isNotBlank() || category == null || mine || s.category == category || tag in s.tags
             fits && (filter != 1 || mine) && listOf(s.name, s.description, s.tags.joinToString(" ")).any { it.contains(query.trim(), true) }
         }

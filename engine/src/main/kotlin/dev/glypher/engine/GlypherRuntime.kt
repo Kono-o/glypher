@@ -2,8 +2,11 @@ package dev.glypher.engine
 
 import android.content.Context
 import android.os.SystemClock
+import dev.glypher.data.GlyphVault
 import dev.glypher.data.GlypherDatabase
 import dev.glypher.data.LibraryRepository
+import dev.glypher.data.PackRepository
+import dev.glypher.engine.connect.AppLink
 import dev.glypher.data.SettingsRepository
 import dev.glypher.engine.context.AudioAndModesSource
 import dev.glypher.engine.context.BatterySource
@@ -46,7 +49,8 @@ class GlypherRuntime private constructor(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val database: GlypherDatabase = GlypherDatabase.create(appContext)
-    val library = LibraryRepository(database)
+    val packs = PackRepository(java.io.File(appContext.filesDir, "packs"))
+    val library = LibraryRepository(database, packs)
     val settings = SettingsRepository(appContext)
     val hub = ContextHub(SystemClock::elapsedRealtime)
 
@@ -54,6 +58,12 @@ class GlypherRuntime private constructor(context: Context) {
 
     /** Real driver on a Phone (4a) Pro, preview driver elsewhere. */
     val driver: MatrixDriver = MatrixDrivers.create(appContext)
+
+    /** Apps that plug into Glypher, and projects made here. */
+    val apps: AppLink = AppLink(appContext, scope, packs, library, settings, hub)
+
+    /** Copies of what the user made, in a folder of theirs. */
+    val vault = GlyphVault(appContext, scope, library, packs, { apps.import(it) }, { apps.forget(it) })
 
     /** Battery temperature, network speed and the like, read only when asked for. */
     val liveValues = LiveValues(appContext)
@@ -106,12 +116,40 @@ class GlypherRuntime private constructor(context: Context) {
 
     /**
      * True while the system has Glypher's Always-on Glyph Toy bound. Nothing OS exposes no API or
-     * readable setting for the selected AOD toy, so being bound is the only evidence we get.
+     * readable setting for the selected AOD toy, so being bound is the only evidence we get. Also true
+     * for the short while after an update in which [ToyStandIn] fills in for the system.
      */
     val toyBound: StateFlow<Boolean> = _toyBound.asStateFlow()
 
+    private val standIn = ToyStandIn(appContext, scope) { endStandIn() }
+
+    /** The system bound the toy, or let go of it. */
+    @Synchronized
     internal fun setToyBound(bound: Boolean) {
+        standIn.remember(bound)
         _toyBound.value = bound
+        if (bound) hold(TOY)
+        // Only after the toy holds the engine, so it doesn't stop in between.
+        if (standIn.active) { standIn.end(); release(STAND_IN) }
+        if (!bound) release(TOY)
+    }
+
+    /** After an update: go on drawing if Glypher was the toy, instead of leaving the last picture frozen. */
+    @Synchronized
+    internal fun resumeAfterUpdate() {
+        if (_toyBound.value || !standIn.wasBound) return
+        android.util.Log.i("Glypher", "Updated while the toy was on; drawing until the system binds it again")
+        standIn.begin()
+        _toyBound.value = true
+        hold(STAND_IN)
+    }
+
+    @Synchronized
+    private fun endStandIn() {
+        if (!standIn.active) return
+        standIn.end()
+        _toyBound.value = false
+        release(STAND_IN)
     }
 
     init {
@@ -150,6 +188,8 @@ class GlypherRuntime private constructor(context: Context) {
             safely("seed built-ins") {
                 settings.setSeededBuiltInRules(library.seedBuiltIns(settings.seededBuiltInRules()))
             }
+            safely("look for apps") { apps.scan() }
+            vault.start()
         }
     }
 
@@ -196,6 +236,8 @@ class GlypherRuntime private constructor(context: Context) {
     suspend fun isEnabled(): Boolean = settings.settings.first().enabled
 
     companion object {
+        private const val TOY = "toy"
+        private const val STAND_IN = "toy after update"
         @Volatile private var instance: GlypherRuntime? = null
 
         fun get(context: Context): GlypherRuntime =

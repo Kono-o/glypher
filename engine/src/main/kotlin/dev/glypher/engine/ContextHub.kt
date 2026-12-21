@@ -2,6 +2,7 @@ package dev.glypher.engine
 
 import android.os.Handler
 import android.os.Looper
+import dev.glypher.core.model.AppIds
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.EventKey
 import dev.glypher.core.rules.CallDesk
@@ -98,6 +99,12 @@ class ContextHub(private val monotonicClock: () -> Long) {
             values.forEach { (k, v) -> if (v == null) next.remove(k) else next[k] = v }
             s.copy(values = next)
         }
+        publish()
+    }
+
+    /** What connected apps say: states as `AppIds.state`, values under their full names. */
+    fun setApps(states: Set<String>, values: Map<String, String>) {
+        real.update { s -> s.copy(apps = states, values = s.values.filterKeys { !AppIds.isApp(it) && !it.startsWith(AppIds.LIVE) } + values) }
         publish()
     }
 

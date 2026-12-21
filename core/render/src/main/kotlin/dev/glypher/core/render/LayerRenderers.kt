@@ -259,13 +259,13 @@ class WidgetRenderer {
             WidgetKind.PROGRESS_RING -> when {
                 p["sweep"] == "true" && t < SWEEP_MS -> t + FRAME_MS
                 p["pulse"] == "true" -> t + 2 * FRAME_MS
-                else -> null
+                else -> live(p, t, wall)
             }
-            WidgetKind.LEVEL_FILL -> if (p["wave"] == "true") t + 2 * FRAME_MS else null
+            WidgetKind.LEVEL_FILL -> if (p["wave"] == "true") t + 2 * FRAME_MS else live(p, t, wall)
             WidgetKind.DOT_FILL, WidgetKind.HOURGLASS -> t + 2 * FRAME_MS
             WidgetKind.CUP -> if (p["steam"] != "false") t + 4 * FRAME_MS else live(p, t, wall)
             WidgetKind.MOON -> t + 3_600_000
-            else -> live(p, t, wall) // otherwise changes only when its variables change // changes only when its variables change
+            else -> live(p, t, wall) // otherwise changes only when its variables change
         }
     }
 

@@ -44,6 +44,8 @@ import dev.glypher.app.ui.ScenePreview
 import dev.glypher.app.ui.UndoIcon
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.GlyphContext
+import dev.glypher.app.ui.LocalAppValues
+import dev.glypher.core.model.AppIds
 import dev.glypher.app.ui.LocalCompositor
 import dev.glypher.app.ui.MatrixView
 import dev.glypher.app.ui.Page
@@ -63,7 +65,6 @@ import dev.glypher.core.model.Scene
 import dev.glypher.core.model.SceneCategory
 import dev.glypher.core.model.TextSource
 import dev.glypher.core.model.WidgetSource
-import dev.glypher.core.render.BuiltInPresets
 import dev.glypher.core.render.Effects
 import dev.glypher.core.render.LayerParts
 import dev.glypher.core.render.Transitions
@@ -77,7 +78,7 @@ import kotlinx.coroutines.launch
  * a timeline of every layer, the selected layer's settings, and the glyph's own settings.
  */
 @Composable
-fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: String? = null, onClose: () -> Unit) {
+fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: String? = null, onSaved: suspend (Scene) -> Unit = {}, onClose: () -> Unit) {
     val state = remember(initial.id) { EditorState(initial) }
     val scope = rememberCoroutineScope()
     val ctx = rememberPreviewContext(runtime)
@@ -117,7 +118,9 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
 
     fun save() = scope.launch {
         val s = state.scene
-        runtime.library.saveScene(s.copy(name = s.name.ifBlank { "Untitled" }, description = s.description.ifBlank { "Made in Studio" }))
+        val saved = s.copy(name = s.name.ifBlank { "Untitled" }, description = s.description.ifBlank { "Made in Studio" })
+        runtime.library.saveScene(saved)
+        onSaved(saved)
         onClose()
     }
 
@@ -282,6 +285,7 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
                 ToggleLine("Stretch everything", if (stretch) "Every layer speeds up or slows down to fit" else "Layers keep their timing; only the end moves", stretch) { stretch = it }
                 Text("For one-time events (like Paired) the glyph plays once for this long. Otherwise it repeats.", style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted)
             }
+            TryValues(runtime, scene)
             InspectorSection("Glyph") {
                 Field("Name", scene.name) { v -> state.updateScene { it.copy(name = v) } }
                 Field("Description", scene.description) { v -> state.updateScene { it.copy(description = v) } }
@@ -292,7 +296,7 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
                     style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted,
                 )
             }
-            if (!isNew && !BuiltInPresets.isBuiltIn(scene.id)) {
+            if (!isNew && !AppIds.isReadOnly(scene.id)) {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!confirmDelete) Pill("Delete glyph") { confirmDelete = true }
                     else {
@@ -302,6 +306,18 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
                 }
             }
         }
+    }
+}
+
+/** Sliders for the app values this glyph uses, to see it at 3, 12 and 100 without the app. */
+@Composable
+private fun TryValues(runtime: GlypherRuntime, scene: Scene) {
+    val used = LocalAppValues.current.filter { v ->
+        scene.layers.any { l -> when (val s = l.source) { is TextSource -> v.name in s.template; is WidgetSource -> s.params.values.any { v.name in it }; else -> false } }
+    }
+    if (used.isEmpty()) return
+    InspectorSection("Try values") {
+        used.forEach { v -> dev.glypher.app.ui.connect.TryValue(runtime, v.owner, v.value) }
     }
 }
 

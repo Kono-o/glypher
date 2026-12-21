@@ -38,3 +38,10 @@ include(":data")
 include(":glyph")
 include(":engine")
 include(":app")
+
+// For other apps: the library, and an app that shows how to use it.
+include(":connect")
+include(":sample:workout")
+
+// Pretend apps for looking at the connected apps screens. Left out unless asked for: ./gradlew -Pdemos :sample:demos:assembleDebug
+if (providers.gradleProperty("demos").isPresent) include(":sample:demos")

@@ -80,7 +80,11 @@ import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.simulator.setSimulated
 import dev.glypher.app.ui.theme.GlypherColors
+import dev.glypher.app.ui.ConnectedEvent
+import dev.glypher.core.model.AppIds
+import dev.glypher.core.model.OnApp
 import dev.glypher.core.model.OnEvent
+import dev.glypher.core.model.WhileApp
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.Rule
 import dev.glypher.core.model.Scene
@@ -372,6 +376,11 @@ private fun StopSheet(runtime: GlypherRuntime, view: FlowView, key: String, save
         if (event != null) Pill("Change glyph", primary = true) { go(Routes.context(event)) }
         when (val trigger = rule?.trigger) {
             is WhileContext -> (overrides[trigger.context] == true).let { on -> Pill(if (on) "Stop test" else "Try it", selected = on, fill = GlypherColors.Outline) { runtime.setSimulated(trigger.context, !on) } }
+            is WhileApp, is OnApp -> if (event is ConnectedEvent) {
+                val going by runtime.hub.snapshot.collectAsStateWithLifecycle()
+                val on = AppIds.state(event.owner, event.event) in going.apps
+                Pill(if (on) "Stop test" else "Try it", selected = on, fill = GlypherColors.Outline) { runtime.apps.tryOut(event.owner, event.event) }
+            }
             is OnEvent -> Pill("Try it", fill = GlypherColors.Outline) { runtime.hub.emitNow { dev.glypher.core.rules.ContextEvent(trigger.event, it, sourcePackage = "simulator") } }
             else -> Unit
         }

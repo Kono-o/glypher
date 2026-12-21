@@ -36,6 +36,33 @@
             </intent-filter>
         </activity>
 
+        <!-- Pages other apps can open ("Allow…", "Customise this glyph"), in their own task so that
+             leaving returns to them. Only reached through PendingIntents made by ConnectProvider. -->
+        <activity
+            android:name=".ConnectActivity"
+            android:screenOrientation="portrait"
+            android:exported="false"
+            android:theme="@style/Theme.Glypher">
+            <intent-filter>
+                <action android:name="dev.glypher.connect.PAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="glypher" android:host="open" />
+                <data android:scheme="glypher" android:host="edit" />
+                <data android:scheme="glypher" android:host="create" />
+            </intent-filter>
+        </activity>
+        <!-- "Let this app use the matrix?", a sheet over the app that asks. -->
+        <activity
+            android:name=".AskActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Glypher.Sheet">
+            <intent-filter>
+                <action android:name="dev.glypher.connect.PAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="glypher" android:host="ask" />
+            </intent-filter>
+        </activity>
+
         <receiver android:name=".update.InstallResult" android:exported="false" />
     </application>
 </manifest>

@@ -8,4 +8,10 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash</item>
         <item name="android:windowSplashScreenAnimationDuration">520</item>
     </style>
+    <!-- See-through: only the sheet itself is drawn over the other app. -->
+    <style name="Theme.Glypher.Sheet" parent="Theme.Glypher">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

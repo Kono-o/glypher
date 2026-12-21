@@ -137,8 +137,8 @@ show (once per minute), and when text can't fit in static mode.
 ### 6.2 Variables (P0 core set)
 
 `time` (with pattern, e.g. `{time:HH:mm}`), `battery.level`, `battery.plug`, `call.name`,
-`media.title`, `media.artist`, `media.app`, `progress.percent`, `progress.app`, `custom.*` (via
-integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `timer.remaining`,
+`media.title`, `media.artist`, `media.app`, `progress.percent`, `progress.app`, `app.*` (values of
+connected apps, §6.9). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `timer.remaining`,
 `steps`, `weather.*` (opt-in network).
 
 ### 6.3 Contexts (triggers)
@@ -164,7 +164,7 @@ integrations). Fallback syntax `{name:default}`. P1: `date`, `notif.count`, `tim
 | Photo taken, video started / saved, QR scanning, screenshot, screen recording | state/event | P0 | camera callbacks, new media, usage access, display/media callbacks |
 | Torch on / off, dark / light theme, battery saver, location, sound mode | event | P0 | system callbacks |
 | Timer running / finished (Glypher timer) | state/event | P2 | built-in |
-| Custom (from Tasker/intents) | state/event | P1 | integration API |
+| Events of connected apps, and of your own projects (Tasker, adb) | state/event | P1 | Glypher Connect (§6.9) |
 
 ### 6.4 Rules (P0)
 
@@ -250,7 +250,10 @@ and asks the user to confirm the selection (there is no API to check it).
 - Built-in presets (P0): stacked clock, charging ring, incoming call, camera dot, now playing,
   notification ping. About 345
   now, all stacks of layers. Read-only; remixing makes a copy.
-- `.glyph` import/export through the Android share sheet and file picker (P0).
+- `.glypher` import/export through the file picker (P0): one glyph, or all. `.glyph` files of early versions are read too.
+- Everything the user makes is mirrored to `Documents/Glypher` or a folder they choose, one file per glyph or project, so it
+  survives uninstalling. After a reinstall the user picks the folder once. *Hub › Your glyphs* shows folder and stats, and can
+  delete everything.
 - Packs (`.glyphpack` zip of `.glyph` + previews) (P1). QR code for small scenes (P2).
 - Community gallery (P2, needs a backend and moderation; out of scope for v1).
 
@@ -265,12 +268,32 @@ and asks the user to confirm the selection (there is no API to check it).
 
 ### 6.9 Integrations (P1)
 
-Exported broadcast receiver guarded by a signature-or-user-approved permission:
-`dev.glypher.action.SHOW_SCENE` (scene id/name, seconds), `SET_VARIABLE` (`custom.<name>`,
-value), `SET_CONTEXT` (custom context on/off), `FIRE_EVENT`. Apps must be approved by the user
-on first use. Tasker/Locale plugin (P2).
+**Glypher Connect.** Other apps say what happens; Glypher decides what shows. The developer guide is in
+[`guide/`](../guide/src/introduction.md), published at <https://kono-o.github.io/glypher/>.
+
+- An app ships a **pack** (`assets/app.glypher`): events, values and glyphs, designed in Studio. An event is a *moment*
+  (plays once) or a *state* (lasts until stopped or its time limit, 4 h unless the pack says otherwise, at most 24 h).
+- Home shows connected apps as a row of icons, not among the events; an icon opens the app's own events and glyphs, and a
+  red dot marks an app waiting for an answer.
+- **Values** are text, numbers or timers. Timers are sent once and counted by Glypher.
+- **Consent**: nothing of an app shows until the user allows it. *Hub › Connected apps* lists every app and switches it
+  off again. The question is a page the app opens from its own screen, never a notification.
+- **Priority**: an app orders its own events only. Between apps, and against Glypher's own events, the user decides in Flow.
+- **The app's glyphs are read-only.** Editing makes a copy, which app updates never overwrite; changed event settings are
+  kept too. Everything can go back to the app's original.
+- Apps can open their own page in Glypher, Studio on an event's glyph, or Studio on an empty matrix for an event.
+  They can also build glyphs in code.
+- **Projects**: packs made on the phone. They become a developer's `app.glypher` by exporting, or stay on the phone and are
+  driven by broadcasts from Tasker or adb (`dev.glypher.action.MOMENT/START/UPDATE/STOP`). Broadcasts are off by default,
+  because any app could send them, and reach projects only, never connected apps.
+- Uninstalling an app removes its events and glyphs; copies the user edited stay.
+- Out of scope: apps drawing live frames, raising their own priority, or learning anything about the phone from Glypher.
 
 ### 6.10 Coexistence with system glyphs ("takeover guide") (P0 guide, P2 automation)
+
+Built as **Hub › Nothing's lights**. Each light that outranks Glypher shows ON, OFF or CHECK (when it can't be read), what it covers,
+the steps, and a button to the nearest page. A mark on the Hub tab points there while something is on, until the page has been
+opened once; after that there are no reminders. No notifications, no dialogs.
 
 A checklist screen explaining which Nothing features outrank Glypher, with deep links to the
 right Settings pages: Glyph notifications, contact identifier (call glyphs), charging meter,
@@ -382,7 +405,7 @@ An update is accepted only if it carries the same signing key as the installed a
 | **M3 Studio MVP** | Editor tools, frames, layers, text, widgets, generators, mirror, library, `.glyph` I/O | Make + share a custom animated scene in < 5 min |
 | **M4 Rules UX** | Sentence editor, conditions, simulator, Why panel, profiles | 5 user tests without help |
 | **M5 Glyphtones** | Export/import, set as ringtone/per-contact | Custom ringtone lights up on incoming call on 4a Pro |
-| **M6 Integrations & polish** | Intent API, Tasker, more fonts/generators, import images/GIF | — |
+| **M6 Integrations & polish** | Glypher Connect, Tasker, more fonts/generators, import images/GIF | — |
 | **M7 Release** | Permission from Nothing if commercial; GitHub/F-Droid release; privacy policy | — |
 
 ## 10. Open questions

@@ -59,6 +59,8 @@ depends on.
 | `:glyph` | Android lib | matrix, SDK (compileOnly) | `MatrixDriver` + `NothingMatrixDriver` + `FakeMatrixDriver`, `ToyEvents`, toys-manager link |
 | `:engine` | Android lib | render, rules, data, glyph | Runtime graph, director loop, context sources, services, receivers |
 | `:app` | Android app | engine | Compose UI; packages the SDK AAR |
+| `:connect` | Android lib (Java, minSdk 23) | nothing | What other apps add to talk to Glypher. Shares no code with the app; tests check it against `:core` |
+| `:sample:workout` | Android app | connect | "Reps", the example the guide walks through |
 
 Build logic lives in `build-logic/convention` (`glypher.jvm.library`, `glypher.android.library`,
 `glypher.android.application`, `glypher.android.compose`). Versions: `gradle/libs.versions.toml`.
@@ -84,6 +86,7 @@ compose visible rows lazily. The simulator and Home observe the same director an
 |---|---|---|---|
 | `GlypherRuntime` | process singleton | process | Builds and owns everything below |
 | `GlypherToyService` | bound service (`com.nothing.glyph.TOY`, `aod_support=1`) | while selected as AOD toy and system binds it | Holds the engine (context sources + director) and is the only thing that lets frames reach the matrix. On `EVENT_AOD`: poke director, mirror current frame on toy channel |
+| `ToyStandIn` | part of the runtime | from an update until the toy is bound again | An update kills the process without unbinding the toy, which leaves the last frame lit until the next unlock. If the toy was bound, `UpdatedReceiver` lets the director draw meanwhile. Ends 20 s after an unlock without a bind, or after an hour, so it can't cover another toy for long |
 | `GlypherNotificationListener` | `NotificationListenerService` | while notification access granted | Notification events, dismissals, caller name, calls in apps, live progress, media sessions |
 | `MainActivity` | activity | while on screen | Also holds the engine, for the live preview only. No output unless the toy is bound |
 | `Director` | coroutine on a single-thread dispatcher | while engine runs | Evaluate → render → submit → schedule |
@@ -223,6 +226,14 @@ Firmware lights above the app channel can cover Glypher without notice. The dire
 - pokes on screen-on / unlock (via context changes),
 - (M2) re-sends ~1.5 s after a notification event, after Nothing's own notification glyph ends.
 
+`NothingLight` (`:app`) reads, and never writes, the state of Nothing's own lights: `soundOnly` in the default ringtone and
+notification addresses, `flip_to_glyph_charging_meter_enabled` and `glyph_progress_main_switch` (System), `led_effect_music_enalbe`
+(Global). Undocumented, so anything unexpected counts as unknown. The Glyph app's inner pages need a permission only Nothing's
+apps get (`com.nothing.glyph.permission.OPEN_ROUTE`), so we open its first page.
+
+**Live progress** takes any ongoing notification with a bar (including Android's Live Updates). Without a bar, Live Updates and
+known delivery and ride apps count through `Arrival` (`:core:rules`), which reads only the minutes.
+
 ## 9. Takeover mode (experimental, P2)
 
 `SystemGlyphSettings` (planned, `:engine`): reads community-observed `Settings.Global` keys
@@ -243,6 +254,10 @@ an "experimental" toggle; gated on spike S7.
   re-assert interval, onboarding state, clock format, and whose turn it is among shuffled glyphs.
 - Built-ins (`builtin.*` ids) are seeded with `INSERT OR IGNORE` and are read-only; edits go to a
   duplicate.
+- **`GlyphVault`** mirrors the user's glyphs and projects to files, 1.5 s after a change. The database stays the truth. Files are
+  deleted only when the user deletes a glyph, never because one is missing from the database, and only files the vault wrote
+  itself. Without a chosen folder it writes to Documents/Glypher by path, which needs no permission; files of an earlier install
+  are readable only through a folder the user picks (`ACTION_OPEN_DOCUMENT_TREE`).
 - Migrations: Room auto-migrations for columns; model evolution through optional JSON fields and
   `GlyphFile.version`.
 
@@ -272,9 +287,38 @@ an "experimental" toggle; gated on spike S7.
 }
 ```
 Polymorphic types use the `"type"` discriminator (`frames`, `text`, `widget`, `generator`,
-`script`; triggers `while`/`on`/`always`; conditions `all`/`any`/`not`/`time`/`days`/`battery`/
+`script`; triggers `while`/`on`/`while_app`/`on_app`/`always`; conditions `all`/`any`/`not`/`time`/`days`/`battery`/
 `context`/`app`/`attr`). Readers reject other `format`s, newer `version`s and other `device`s.
 MIME `application/vnd.glypher+json`, extension `.glyph`.
+
+## 11a. Glypher Connect
+
+```
+ other app                              Glypher
+ assets/app.glypher ──read by──────────▶ AppLink ─▶ PackRepository (filesDir/packs/<owner>.json)
+ :connect ──ContentResolver.call──▶ ConnectProvider ─▶ AppDesk ─▶ ContextHub.setApps ─▶ RuleEngine
+ Tasker, adb ──broadcast──▶ AutomationReceiver ─┘ (projects only, off by default)
+```
+
+- **Identity** is `ContentProvider.getCallingPackage()`, which Android checks. Nothing in a call can name another app.
+- **`AppPack`** (`:core:model`) is the parsed pack. `scenes(owner)` and `rules(owner)` turn it into ordinary scenes and rules
+  with stable ids (`app.<owner>.<glyph>`, `app.rule.<owner>.<event>`), so Flow, Studio, the simulator and the renderer need
+  no special case. Triggers `while_app` and `on_app` name an owner and an event. Projects use owners without a dot, which no
+  package can have.
+- **Updates**: `Profile.withApp(owner, old, new)` compares each rule with what the *old* pack gave. Only fields the user
+  hasn't touched take the new value, and a new event order is followed unless the user moved that app's events. App scenes are read-only like `builtin.*`; edits go to a duplicate.
+- **`AppDesk`** (`:core:rules`, pure) holds what apps have said: states with their deadline, values, timers. It checks access,
+  event kinds and value types, limits the rate (10/s, bursts of 30; `stop` is always let through), and answers with an
+  `AppReply`. Saved across restarts of the process, dropped after a reboot.
+- **Timers** are stored as wall-clock points. Templates read them as `{rest.seconds}`, `.minutes`, `.percent`, `.left`, so a
+  countdown wakes the renderer once per change and costs the other app nothing.
+- **Asking** goes through `PendingIntent`s that Glypher makes and the app launches, so `AskActivity` (a sheet over that app) and `ConnectActivity` aren't exported and
+  know which app sent it.
+- **The library** queues calls on one thread, gathers `update`s, swallows everything when Glypher is missing, and repeats the
+  active states and values when access is granted (Glypher sends `dev.glypher.connect.PLUG` to that app).
+- **Compatibility is a promise** (guide, *Versions and promises*): pack v1, protocol 1, names and reply codes are only added to.
+- **Published** as `dev.glypher:connect` in a static Maven repository, `guide/maven/`, deployed with the guide by
+  `.github/workflows/guide.yml`. A published version is never changed.
 
 ## 12. Glyphtone pipeline (M5)
 
@@ -322,8 +366,10 @@ audio ──MediaExtractor/MediaCodec decode──▶ PCM ──MediaCodec Opus 
   user typed in or picked are stored. Nothing is logged.
 - Calls: `CallDesk` (`:core:rules`) joins telephony (`CallSource`) and app call notifications into
   `CALL_RINGING`/`CALL_ACTIVE`, `call.name`, `call.app`, and `CALL_ENDED`/`CALL_MISSED` events.
-- Integration API (P1): exported receiver protected by a custom permission; first use by an app
-  requires user approval; commands are rate-limited.
+- Glypher Connect (§11a): the provider is exported, but every call is refused until the user allows the calling app. Packs
+  are data with size limits, and apps get nothing back but reply codes and whether Glypher is the chosen toy. What apps send
+  stays on the phone and is never logged. Broadcasts can't be traced to a sender, so they are off by default and reach only
+  projects.
 - Imported `.glyph` files are data only; the script layer (P2) runs in a QuickJS sandbox with CPU
   and memory budgets and no host APIs.
 
@@ -337,7 +383,7 @@ audio ──MediaExtractor/MediaCodec decode──▶ PCM ──MediaCodec Opus 
 | `:app` | Compose UI tests for editor interactions (M3) |
 | Device | Diagnostics screen runs DEVICE_SPIKES S1–S8 and exports results |
 
-CI (`.github/workflows/android.yml`): fetch SDK → unit tests, lint, debug build. Releases are built and signed locally by `scripts/release.sh`; the key is never in CI.
+CI (`.github/workflows/android.yml`): fetch SDK → unit tests, lint, debug build. `guide.yml` publishes the developer guide and the Connect library to GitHub Pages. Releases are built and signed locally by `scripts/release.sh`; the key is never in CI.
 
 ## 17. Coding conventions
 
