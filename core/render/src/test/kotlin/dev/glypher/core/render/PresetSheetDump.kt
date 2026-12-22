@@ -9,7 +9,7 @@ class PresetSheetDump {
         val out = System.getenv("GLYPHER_SHEET") ?: return
         val c = Compositor()
         val ctx = RenderContext(
-            values = mapOf("battery.level" to "64", "progress.percent" to "42", "media.title" to "Song", "media.artist" to "Band", "call.name" to "Sam"),
+            values = mapOf("battery.level" to "64", "progress.percent" to "42", "media.title" to "Song", "media.artist" to "Band", "call.name" to "Sam", "volume.percent" to "55"),
             wallClockMs = 1_797_291_223_957L, zone = java.time.ZoneOffset.UTC,
         )
         val sb = StringBuilder()

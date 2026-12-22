@@ -103,7 +103,6 @@ internal fun AddLayerDialog(ctx: RenderContext, onClose: () -> Unit, onAdd: (Lis
             Choices(SHELVES, shelf) { shelf = it }
         }
     }) {
-        if (shelf == 5) item("hint") { Text("Adds every layer of that glyph on top of yours.", Modifier.padding(horizontal = 24.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted) }
         items(tiles.chunked(3)) { row ->
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (name, layers) ->

@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Updates: asks GitHub for the newest release and downloads it. Nothing else uses the network. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
@@ -29,12 +30,33 @@
             android:screenOrientation="portrait"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.Glypher">
+            android:theme="@style/Theme.Glypher" />
+
+        <!-- The launcher icon, light or dark: the user picks one in Hub and the other alias is switched off. -->
+        <activity-alias
+            android:name=".IconDark"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:enabled="true"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLight"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_inverted"
+            android:roundIcon="@mipmap/ic_launcher_inverted"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Pages other apps can open ("Allow…", "Customise this glyph"), in their own task so that
              leaving returns to them. Only reached through PendingIntents made by ConnectProvider. -->

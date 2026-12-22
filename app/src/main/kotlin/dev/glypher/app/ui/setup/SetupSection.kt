@@ -31,7 +31,7 @@ import dev.glypher.glyph.MatrixDrivers
 
 /** "Setup" group on the home page: the toy, notification access, calls and nearby devices. */
 @Composable
-fun SetupSection(runtime: GlypherRuntime) {
+fun SetupSection(runtime: GlypherRuntime, more: List<@Composable (Shape) -> Unit> = emptyList()) {
     val context = LocalContext.current
     val toyBound by runtime.toyBound.collectAsStateWithLifecycle()
     var perms by remember { mutableStateOf(Permissions.read(context)) }
@@ -62,15 +62,6 @@ fun SetupSection(runtime: GlypherRuntime) {
 
     SectionHeader("Setup")
     val rows = buildList<@Composable (Shape) -> Unit> {
-        add { shape ->
-            NavRow(
-                shape,
-                title = "Always-on Glyph Toy",
-                subtitle = if (toyBound) "Glypher is selected" else "Select Glypher to light up the matrix",
-                trailing = if (toyBound) "Active" else null,
-                onClick = openToys,
-            )
-        }
         add { shape ->
             NavRow(
                 shape,
@@ -111,7 +102,7 @@ fun SetupSection(runtime: GlypherRuntime) {
             ) { Permissions.openUsageAccess(context) }
         }
     }
-    Group(rows)
+    Group(rows + more)
 
     if (!perms.notificationAccess && listenerTried) {
         Hint(

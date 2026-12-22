@@ -177,7 +177,7 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
                     settings.transitionMs.toLong(), t, ctx, 144.dp, leave = action.exitTransition,
                     introHandover = action.introHandover, outroHandover = action.outroHandover,
                 ) { livePhase = it }
-                SequenceStrip(intro, showing, outro, event.canHaveOutro, slot, livePhase, t, ctx, listOf(action.introHandover, action.outroHandover), { linking = it }) {
+                SequenceStrip(intro, showing, outro, event.canHaveOutro, slot, livePhase, t, ctx, listOf(action.introHandover, action.outroHandover), { linking = it }, arrive = action.transition, leave = action.exitTransition, fallback = settings.transition, transitionMs = settings.transitionMs.toLong()) {
                     slot = it
                     if (tab.ordinal > EventTab.MINE.ordinal) tab = EventTab.GLYPHS
                 }
@@ -309,8 +309,17 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
     linking?.let { which ->
         val act = action
         FullDialog({ linking = null }) {
-            Page(if (which == 0) "Intro to main" else "Main to outro", { linking = null }) {
-                item("pick") {
+            Page(listOf("Intro to main", "Main to outro", "Coming in", "Going out")[which], { linking = null }) {
+                if (which >= 2) item("edge") {
+                    Text(
+                        if (which == 2) "How it arrives over whatever was showing." else "How it hands back to whatever comes next.",
+                        Modifier.padding(horizontal = 24.dp).padding(bottom = 14.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
+                    )
+                    TransitionPicker(
+                        (if (which == 2) act?.transition else act?.exitTransition) ?: Transition.AUTO, t, ctx, settings.transitionMs.toLong(),
+                        includeDefault = true, defaultKind = settings.transition, to = selected,
+                    ) { kind -> save { p -> event.updateAction(p) { if (which == 2) it.copy(transition = kind) else it.copy(exitTransition = kind) } } }
+                } else item("pick") {
                     Text(
                         if (which == 0) "How the intro hands over to the main glyph. Default goes straight on." else "How the main glyph hands over to the outro. Default is a quick fade.",
                         Modifier.padding(horizontal = 24.dp).padding(bottom = 14.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,

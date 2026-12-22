@@ -283,7 +283,6 @@ fun Editor(runtime: GlypherRuntime, initial: Scene, isNew: Boolean, remix: Strin
                     listOf(Deed("Half") { state.setLength(state.length / 2, stretch) }, Deed("Double") { state.setLength(state.length * 2, stretch) }), 2,
                 )
                 ToggleLine("Stretch everything", if (stretch) "Every layer speeds up or slows down to fit" else "Layers keep their timing; only the end moves", stretch) { stretch = it }
-                Text("For one-time events (like Paired) the glyph plays once for this long. Otherwise it repeats.", style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted)
             }
             TryValues(runtime, scene)
             InspectorSection("Glyph") {

@@ -88,6 +88,10 @@ class Director(
 
     // Confined to [dispatcher].
     private var currentSettings = GlypherSettings()
+
+    /** Room light, 0..1, from [AmbientLight] when auto dimming is on; 1 otherwise. */
+    @Volatile var ambient = 1f
+        set(v) { if (field != v) { field = v; reassert() } }
     private var profileList: List<Profile> = emptyList()
     private var sceneMap: Map<String, Scene> = emptyMap()
     private var engineState = EngineState()
@@ -150,7 +154,7 @@ class Director(
     /** Called by the AOD toy on each EVENT_AOD: mirror the current picture on the toy channel. */
     fun pushToToy() {
         scope.launch(dispatcher) {
-            if (outputAllowed()) driver.submit(MatrixChannel.TOY, _state.value.frame, currentSettings.brightness)
+            if (outputAllowed()) driver.submit(MatrixChannel.TOY, _state.value.frame, currentSettings.brightness * ambient)
         }
     }
 
@@ -245,7 +249,7 @@ class Director(
         } else {
             val reassertDue = s.reassertMs > 0 && now - lastReassertAt >= s.reassertMs
             if (reassertDue) { driver.invalidate(); lastReassertAt = now }
-            driver.submit(MatrixChannel.APP, frame, s.brightness)
+            driver.submit(MatrixChannel.APP, frame, s.brightness * ambient)
             lastSubmitAt = now
             showing = true
         }

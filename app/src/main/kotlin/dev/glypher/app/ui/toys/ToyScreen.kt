@@ -134,7 +134,6 @@ fun ToyScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
             if (Sense.SOUND in info.senses && !mic) Pill("Allow the microphone", Modifier.padding(bottom = 12.dp), primary = true) { askMic.launch(Manifest.permission.RECORD_AUDIO) }
             record?.best?.let { best -> Text(if (info.lowerIsBetter) "BEST $best MS" else "BEST $best", style = DotStyle.copy(fontSize = 17.sp), color = GlypherColors.White) }
             Text(info.how + ".", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge, color = GlypherColors.Muted, textAlign = TextAlign.Center)
-            Text("Play it face down too: the volume keys are buttons.", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = GlypherColors.Faint, textAlign = TextAlign.Center)
         }
     }
 }

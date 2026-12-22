@@ -202,6 +202,8 @@ class Presenter(
             cur.phase == Phase.EXIT -> {
                 if (desired.priority < cur.priority) begin(desired, now, scenes, ctx, defaultTransition, transitionMs) else pending = desired
             }
+            // A cut means now: no waiting for the old look's outro (the volume level, for one).
+            desired.transition == Transition.CUT -> begin(desired, now, scenes, ctx, defaultTransition, transitionMs)
             canExit(cur, stillActive, desired.priority, scenes) -> startExit(cur, desired, now, scenes, ctx, transitionMs)
             else -> begin(desired, now, scenes, ctx, defaultTransition, transitionMs)
         }
@@ -257,9 +259,8 @@ class Presenter(
         }
         for (o in overlays) {
             safely(o.scene.id) { compositor.nextChangeAt(o.scene, o.time, ctx) }?.let { wakes += now + (it - o.time) }
-            val ms = overlayMs(o, transitionMs)
-            if (o.enter.moves() && o.time < ms) wakes += now + FRAME_MS
-            if (o.leave.moves() && o.endsIn != null) wakes += now + (o.endsIn - ms).coerceAtLeast(FRAME_MS)
+            if (o.time < inMs(o, transitionMs)) wakes += now + FRAME_MS
+            if (o.endsIn != null) wakes += now + (o.endsIn - outMs(o, transitionMs)).coerceAtLeast(FRAME_MS)
         }
 
         val status = Status(
@@ -278,13 +279,19 @@ class Presenter(
 
     private fun overlay(o: Overlay, ctx: RenderContext, transitionMs: Long): Frame {
         val frame = safely(o.scene.id) { compositor.render(o.scene, o.time, ctx) } ?: return Frame.BLANK
-        val ms = overlayMs(o, transitionMs)
+        val inMs = inMs(o, transitionMs)
+        val outMs = outMs(o, transitionMs)
         return when {
-            o.enter.moves() && o.time < ms -> Transitions.mix(o.enter, Frame.BLANK, frame, o.time.toFloat() / ms, glow = false)
-            o.leave.moves() && o.endsIn != null && o.endsIn < ms -> Transitions.mix(o.leave, frame, Frame.BLANK, 1 - o.endsIn.coerceAtLeast(0).toFloat() / ms, glow = false)
+            o.time < inMs -> Transitions.mix(o.enter.soft(), Frame.BLANK, frame, o.time.toFloat() / inMs, glow = false)
+            o.endsIn != null && o.endsIn < outMs -> Transitions.mix(o.leave.soft(), frame, Frame.BLANK, 1 - o.endsIn.coerceAtLeast(0).toFloat() / outMs, glow = false)
             else -> frame
         }
     }
+
+    // Things played on top come and go with a quick, quiet fade unless told otherwise: popping in reads as a glitch.
+    private fun Transition.soft() = if (this == Transition.AUTO) Transition.FADE else this
+    private fun inMs(o: Overlay, transitionMs: Long) = if (o.enter == Transition.CUT) 0 else if (o.enter == Transition.AUTO) minOf(SOFT_IN_MS, overlayMs(o, transitionMs)) else overlayMs(o, transitionMs)
+    private fun outMs(o: Overlay, transitionMs: Long) = if (o.leave == Transition.CUT) 0 else if (o.leave == Transition.AUTO) minOf(SOFT_OUT_MS, overlayMs(o, transitionMs)) else overlayMs(o, transitionMs)
 
     // ---- internals ------------------------------------------------------------------------------
 
@@ -420,6 +427,8 @@ class Presenter(
         const val OUTRO_FADE_MS = 180L
         const val MIN_MS = 80L
         const val MAX_MS = 3_000L
+        const val SOFT_IN_MS = 140L
+        const val SOFT_OUT_MS = 220L
         /** Interrupted hand-overs kept running underneath each other before settling for a still. */
         private const val MAX_DEPTH = 3
     }

@@ -12,6 +12,9 @@ Glypher has no account, no ads, no analytics and no server.
   contact), or the picture an app puts on their notifications. Pictures of anyone else stay in memory. To offer recent
   senders, the last few names that wrote or called are kept in memory until the app closes. A message's
   text is only read while a rule looks for words, and is forgotten right after.
+- **Contacts** (optional): asked for when you pick someone from contacts. Glypher then only looks up the
+  contacts you picked, by their contact key, so that renaming one in your contacts renames it in your rules.
+  Nothing else in your address book is read.
 - **Microphone**: only while the sound meter is open. It becomes one loudness number; nothing is recorded.
 - **Usage access** (optional): only to see whether the camera app is scanning a QR code.
 - **Connected apps**: an app that supports Glypher can send it events, values and glyphs, after you allow it. They stay on

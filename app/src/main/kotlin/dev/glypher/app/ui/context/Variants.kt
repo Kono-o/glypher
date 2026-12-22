@@ -161,7 +161,6 @@ private fun PersonDialog(onClose: () -> Unit, onPick: (String) -> Unit) {
         title = { Text("Who?") },
         text = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-                Text("Use the name exactly as it appears on the call screen or in the notification.", color = GlypherColors.Muted, style = MaterialTheme.typography.bodyMedium)
                 Field("Name", name) { name = it }
                 Pill("From contacts", fill = GlypherColors.Outline) { runCatching { contacts.launch(null) } }
             }

@@ -37,6 +37,12 @@ object Faces {
 
     fun forget(context: Context, name: String) { file(context, name).delete() }
 
+    /** Moves a picture to someone's new name. */
+    fun rename(context: Context, old: String, new: String) {
+        val from = file(context, old)
+        if (from.exists() && !file(context, new).exists()) from.renameTo(file(context, new))
+    }
+
     /** Removes pictures of names no rule uses any more. */
     fun keepOnly(context: Context, names: Collection<String>) {
         val wanted = names.map { file(context, it).name }.toSet()

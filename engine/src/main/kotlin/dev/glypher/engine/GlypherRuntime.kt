@@ -10,6 +10,7 @@ import dev.glypher.engine.connect.AppLink
 import dev.glypher.data.SettingsRepository
 import dev.glypher.engine.context.AudioAndModesSource
 import dev.glypher.engine.context.BatterySource
+import dev.glypher.engine.context.VolumeSource
 import dev.glypher.engine.context.BluetoothSource
 import dev.glypher.engine.context.WifiSource
 import dev.glypher.engine.context.CallSource
@@ -63,6 +64,9 @@ class GlypherRuntime private constructor(context: Context) {
     val apps: AppLink = AppLink(appContext, scope, packs, library, settings, hub)
 
     /** Copies of what the user made, in a folder of theirs. */
+    internal val contactNames by lazy { ContactNames(appContext, scope, library) }
+    /** Call after contacts permission is granted, so renames start being followed. */
+    fun followContacts() = contactNames.start()
     val vault = GlyphVault(appContext, scope, library, packs, { apps.import(it) }, { apps.forget(it) })
 
     /** Battery temperature, network speed and the like, read only when asked for. */
@@ -72,11 +76,14 @@ class GlypherRuntime private constructor(context: Context) {
 
     /** Toys, games and tools. They run while open in the app, whichever AOD toy is selected. */
     val toys: ToyHost = ToyHost(
-        appContext, scope, Dispatchers.Default, driver, { brightness },
+        appContext, scope, Dispatchers.Default, driver, { brightness * director.ambient },
         onFinished = { toy, score -> scope.launch { settings.recordScore(toy.id, score, toy.lowerIsBetter) } },
         onReleased = { director.reassert() },
     )
 
+    private val ambientLight by lazy { AmbientLight(appContext) { director.ambient = it } }
+    /** Room light as 0..1 while auto dimming is on, for the brightness control to show. */
+    val ambient get() = ambientLight.level
     val director: Director = Director(
         scope = scope,
         dispatcher = engineDispatcher,
@@ -99,6 +106,7 @@ class GlypherRuntime private constructor(context: Context) {
 
     val sources: List<ContextSource> = listOf(
         BatterySource(),
+        VolumeSource(),
         ScreenAndTimeSource(),
         CameraSource(),
         CallSource(),
@@ -123,11 +131,27 @@ class GlypherRuntime private constructor(context: Context) {
 
     private val standIn = ToyStandIn(appContext, scope) { endStandIn() }
 
+    // The system only binds the toy while the always-on display is up, so "not bound" usually just means
+    // the screen is on. Glypher counts as picked from its last bind until the screen goes off and the
+    // system doesn't bind it within a few seconds (another toy was picked), or the AOD toy is switched off.
+    private val toyPrefs = appContext.getSharedPreferences("toy", android.content.Context.MODE_PRIVATE)
+    private val _toySetUp = MutableStateFlow(dev.glypher.glyph.ToySelection.isGlypher(appContext) ?: (toyPrefs.getBoolean("selected", standIn.everBound) && aodToyOn()))
+    private fun aodToyOn() = runCatching { android.provider.Settings.System.getInt(appContext.contentResolver, "toy_aod_switch", 1) == 1 }.getOrDefault(true)
+    private fun setPicked(on: Boolean) { toyPrefs.edit().putBoolean("selected", on).apply(); _toySetUp.value = on && aodToyOn() }
+    /** Look again, e.g. when the app comes back to the front after the user visited the Glyph app. */
+    fun recheckToy() {
+        // The system's toy list says it outright; without it, go by the last bind.
+        _toySetUp.value = dev.glypher.glyph.ToySelection.isGlypher(appContext) ?: ((toyPrefs.getBoolean("selected", false) || _toyBound.value) && aodToyOn())
+    }
+    /** Glypher has been picked as the Glyph Toy (it has been bound at least once), even if not bound this moment. */
+    val toySetUp: StateFlow<Boolean> = _toySetUp.asStateFlow()
+
     /** The system bound the toy, or let go of it. */
     @Synchronized
     internal fun setToyBound(bound: Boolean) {
         standIn.remember(bound)
         _toyBound.value = bound
+        if (bound) setPicked(true)
         if (bound) hold(TOY)
         // Only after the toy holds the engine, so it doesn't stop in between.
         if (standIn.active) { standIn.end(); release(STAND_IN) }
@@ -153,7 +177,14 @@ class GlypherRuntime private constructor(context: Context) {
     }
 
     init {
-        scope.launch { settings.settings.collect { brightness = it.brightness; toys.haptics = it.toyHaptics } }
+        dev.glypher.glyph.ToySelection.watch(appContext) { recheckToy() }
+        androidx.core.content.ContextCompat.registerReceiver(appContext, object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                if (dev.glypher.glyph.ToySelection.isGlypher(appContext) != null) return
+                scope.launch { kotlinx.coroutines.delay(6_000); if (!_toyBound.value && toyPrefs.getBoolean("selected", false)) setPicked(false) }
+            }
+        }, android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        scope.launch { settings.settings.collect { brightness = it.brightness; toys.haptics = it.toyHaptics; ambientLight.enabled = it.autoDim } }
         scope.launch { settings.settings.map { it.mediaApps }.distinctUntilChanged().collect { hub.mediaChoices = it } }
         // The motion sensor is only listened to while a rule that is switched on needs it.
         scope.launch {
@@ -190,6 +221,7 @@ class GlypherRuntime private constructor(context: Context) {
             }
             safely("look for apps") { apps.scan() }
             vault.start()
+            contactNames.start()
         }
     }
 

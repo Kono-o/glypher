@@ -1,4 +1,5 @@
 package dev.glypher.app.ui
+import androidx.compose.animation.animateContentSize
 
 import dev.glypher.app.ui.theme.DotStyle
 import androidx.compose.ui.unit.sp
@@ -52,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -123,7 +126,7 @@ fun PageHeader(title: String, onBack: (() -> Unit)?, actions: @Composable RowSco
 
 /** Small grey header above a group: "System", "Tools", "Triggers". */
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier) = SectionTitle(text, modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp))
+fun SectionHeader(text: String, modifier: Modifier = Modifier) = SectionTitle(text, modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp))
 
 /** The words of a [SectionHeader] alone, for a row that has more in it. */
 @Composable
@@ -147,7 +150,7 @@ fun groupShape(index: Int, count: Int): Shape = RoundedCornerShape(
 /** A group of rows. Each row gets its position-aware shape. */
 @Composable
 fun Group(rows: List<@Composable (Shape) -> Unit>, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).animateContentSize(SIZE_SPRING), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         rows.forEachIndexed { i, row -> row(groupShape(i, rows.size)) }
     }
 }
@@ -158,7 +161,7 @@ internal val LocalPillFill = compositionLocalOf { GlypherColors.Card }
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().animateContentSize(SIZE_SPRING),
         color = GlypherColors.Card,
         shape = RoundedCornerShape(OUTER),
     ) {
@@ -184,7 +187,7 @@ fun Modifier.press(
     val view = LocalView.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed && enabled) 0.97f else 1f, spring(dampingRatio = 0.6f, stiffness = 900f), label = "press")
+    val scale by animateFloatAsState(if (pressed && enabled) 0.95f else 1f, spring(dampingRatio = 0.6f, stiffness = 900f), label = "press")
     val fill by animateColorAsState(if (pressed && enabled) pressedColor else color, tween(90), label = "fill")
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -219,6 +222,7 @@ fun RowSurface(
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.press(shape, GlypherColors.Card, onLongClick = onLongClick, onClick = onClick) else Modifier.clip(shape).background(GlypherColors.Card))
             .heightIn(min = minHeight)
+            .animateContentSize(SIZE_SPRING)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
@@ -239,6 +243,7 @@ fun RowTexts(title: String, subtitle: String?, modifier: Modifier = Modifier, ti
 @Composable
 fun ToggleRow(shape: Shape, title: String, subtitle: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     RowSurface(shape, onClick = if (enabled) ({ onChange(!checked) }) else null) {
+        RowIcon(title)
         RowTexts(title, subtitle, Modifier.weight(1f), if (enabled) GlypherColors.White else GlypherColors.Faint)
         Spacer(Modifier.width(16.dp))
         NothingSwitch(checked, onChange, enabled)
@@ -252,10 +257,18 @@ fun NavRow(shape: Shape, title: String, subtitle: String? = null, trailing: Stri
         if (leading != null) {
             leading()
             Spacer(Modifier.width(20.dp))
-        }
+        } else RowIcon(title + " " + subtitle.orEmpty())
         RowTexts(title, subtitle, Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
-        if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodyLarge, color = GlypherColors.Muted)
+        // Something switched on gets a tick in a filled circle; other words stay words.
+        if (trailing == "On" || trailing == "Active") Box(Modifier.size(26.dp).background(GlypherColors.White, CircleShape), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(12.dp)) {
+                val st = 2.dp.toPx()
+                drawLine(GlypherColors.Black, Offset(size.width * .08f, size.height * .55f), Offset(size.width * .38f, size.height * .85f), st, StrokeCap.Round)
+                drawLine(GlypherColors.Black, Offset(size.width * .38f, size.height * .85f), Offset(size.width * .92f, size.height * .18f), st, StrokeCap.Round)
+            }
+        }
+        else if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodyLarge, color = GlypherColors.Muted)
         else ChevronIcon()
     }
 }
@@ -462,3 +475,96 @@ fun EyeIcon(open: Boolean) = LineIcon(22.dp) { s ->
     drawCircle(col, w * 0.13f)
     if (!open) drawLine(col, Offset(w * 0.15f, w * 0.88f), Offset(w * 0.85f, w * 0.12f), s.width, StrokeCap.Round)
 }
+
+/**
+ * How a glyph behaves, from its category: a pop-up plays once and gets out of the way, a sticky one stays
+ * as long as its thing is going on, idle is what shows when nothing is, and a picture stands for someone.
+ */
+fun glyphKind(c: dev.glypher.core.model.SceneCategory): String = when (c) {
+    dev.glypher.core.model.SceneCategory.SUCCESS, dev.glypher.core.model.SceneCategory.FAILURE, dev.glypher.core.model.SceneCategory.CONNECTED,
+    dev.glypher.core.model.SceneCategory.DISCONNECTED, dev.glypher.core.model.SceneCategory.ALERT, dev.glypher.core.model.SceneCategory.NOTIFICATION -> "Pop-up"
+    dev.glypher.core.model.SceneCategory.CLOCK, dev.glypher.core.model.SceneCategory.AMBIENT -> "Idle"
+    dev.glypher.core.model.SceneCategory.PORTRAIT -> "Picture"
+    dev.glypher.core.model.SceneCategory.GENERAL -> "Any"
+    else -> "Sticky"
+}
+
+/** [glyphKind] as a small tag in the dot face. */
+@Composable
+fun KindTag(c: dev.glypher.core.model.SceneCategory, modifier: Modifier = Modifier) =
+    Text(glyphKind(c).uppercase(), modifier.background(GlypherColors.Black, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp), style = DotStyle.copy(fontSize = 11.sp, letterSpacing = 0.5.sp), color = GlypherColors.Muted, maxLines = 1)
+
+
+/** The kind of thing a row is about, guessed from its words, as a small line drawing; null when nothing fits. */
+private enum class RowKind(vararg val words: String) {
+    NOTHING("nothing's"),
+    BELL("notif", "alert", "remind", "ringtone"),
+    BATTERY("battery", "charg", "power", "saver"),
+    NOTE("music", "sound", "volume", "media", "silent", "audio", "player"),
+    PERSON("people", "contact", "person", "name", "who", "made by"),
+    PHONE("call", "phone", "ring"),
+    NEARBY("nearby", "bluetooth", "pairing", "devices"),
+    FOLDER("folder", "file", "import", "export", "backup", "glyphs", "wipe", "storage"),
+    CLOCK("clock", "time", "idle", "alarm", "timer", "24-hour", "schedule", "night"),
+    LINK("connect", "app", "bluetooth", "wi-fi", "wifi", "link", "github", "source"),
+    EYE("light", "show", "preview", "display", "screen", "aod", "always-on", "toy", "matrix", "brightness"),
+    INFO("about", "version", "help", "guide", "privacy", "licen", "update", "what's new"),
+    SPARK("transition", "effect", "animation", "speed", "smooth", "intro", "outro", "look"),
+    LOCK("permission", "access", "allow", "lock", "private"),
+    ;
+
+    companion object {
+        // Words count only where a word starts, so "bring" isn't a ring and "happen" isn't an app.
+        fun of(title: String): RowKind? = title.lowercase().let { t -> entries.firstOrNull { k -> k.words.any { w -> Regex("(^|[^a-z])" + Regex.escape(w)).containsMatchIn(t) } } }
+    }
+}
+
+/** A row's icon in a small dark circle, before its words. */
+@Composable
+private fun RowScope.RowIcon(title: String) {
+    val kind = remember(title) { RowKind.of(title) } ?: return
+    Box(Modifier.size(34.dp).background(GlypherColors.Black, CircleShape), contentAlignment = Alignment.Center) {
+        LineIcon(18.dp, GlypherColors.Muted) { st -> rowGlyph(kind, st) }
+    }
+    Spacer(Modifier.width(14.dp))
+}
+
+private fun DrawScope.rowGlyph(kind: RowKind, s: Stroke) {
+    val w = size.width
+    val c = GlypherColors.Muted
+    val line = s.width
+    fun l(x0: Float, y0: Float, x1: Float, y1: Float) = drawLine(c, Offset(w * x0, w * y0), Offset(w * x1, w * y1), line, StrokeCap.Round)
+    when (kind) {
+        RowKind.NOTHING -> {
+            // Nothing's mark: an N drawn in dots, as their wordmark is.
+            val rows = listOf("#...#", "##..#", "#.#.#", "#..##", "#...#")
+            val step = w / 5
+            rows.forEachIndexed { y, row -> row.forEachIndexed { x, ch -> if (ch == '#') drawCircle(c, step * 0.34f, Offset(step * (x + .5f), step * (y + .5f))) } }
+        }
+        RowKind.BELL -> { drawArc(c, 180f, 180f, false, Offset(w * .22f, w * .15f), Size(w * .56f, w * .6f), style = s); l(.22f, .45f, .22f, .7f); l(.78f, .45f, .78f, .7f); l(.12f, .72f, .88f, .72f); l(.44f, .86f, .56f, .86f) }
+        RowKind.BATTERY -> { drawRoundRect(c, Offset(w * .1f, w * .28f), Size(w * .7f, w * .44f), CornerRadius(w * .08f), style = s); l(.9f, .42f, .9f, .58f); l(.25f, .5f, .55f, .5f) }
+        RowKind.NOTE -> { drawCircle(c, w * .12f, Offset(w * .32f, w * .76f), style = s); l(.44f, .76f, .44f, .14f); l(.44f, .14f, .78f, .26f) }
+        RowKind.PERSON -> { drawCircle(c, w * .17f, Offset(w * .5f, w * .3f), style = s); drawArc(c, 180f, 180f, false, Offset(w * .18f, w * .58f), Size(w * .64f, w * .6f), style = s) }
+        RowKind.FOLDER -> { drawRoundRect(c, Offset(w * .1f, w * .28f), Size(w * .8f, w * .56f), CornerRadius(w * .08f), style = s); l(.1f, .28f, .14f, .16f); l(.14f, .16f, .42f, .16f); l(.42f, .16f, .48f, .28f) }
+        RowKind.CLOCK -> { drawCircle(c, w * .4f, Offset(w * .5f, w * .5f), style = s); l(.5f, .5f, .5f, .26f); l(.5f, .5f, .68f, .6f) }
+        RowKind.LINK -> { drawRoundRect(c, Offset(w * .08f, w * .36f), Size(w * .46f, w * .28f), CornerRadius(w * .14f), style = s); drawRoundRect(c, Offset(w * .46f, w * .36f), Size(w * .46f, w * .28f), CornerRadius(w * .14f), style = s) }
+        RowKind.EYE -> { drawArc(c, 200f, 140f, false, Offset(w * .05f, w * .25f), Size(w * .9f, w * .7f), style = s); drawArc(c, 20f, 140f, false, Offset(w * .05f, w * .05f), Size(w * .9f, w * .7f), style = s); drawCircle(c, w * .1f, Offset(w * .5f, w * .5f)) }
+        RowKind.INFO -> { drawCircle(c, w * .4f, Offset(w * .5f, w * .5f), style = s); l(.5f, .46f, .5f, .72f); drawCircle(c, w * .05f, Offset(w * .5f, w * .3f)) }
+        RowKind.PHONE -> drawPath(
+            androidx.compose.ui.graphics.Path().apply {
+                // A classic handset: earpiece top left, mouthpiece bottom right, a curve between.
+                moveTo(w * .22f, w * .12f); lineTo(w * .36f, w * .12f); lineTo(w * .42f, w * .3f); lineTo(w * .33f, w * .38f)
+                quadraticTo(w * .42f, w * .58f, w * .62f, w * .67f); lineTo(w * .7f, w * .58f); lineTo(w * .88f, w * .64f); lineTo(w * .88f, w * .78f)
+                quadraticTo(w * .88f, w * .9f, w * .74f, w * .9f); quadraticTo(w * .1f, w * .84f, w * .1f, w * .26f); quadraticTo(w * .1f, w * .12f, w * .22f, w * .12f); close()
+            },
+            c, style = Stroke(s.width, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+        )
+        RowKind.NEARBY -> { drawCircle(c, w * .08f, Offset(w * .5f, w * .5f)); drawArc(c, -50f, 100f, false, Offset(w * .26f, w * .26f), Size(w * .48f, w * .48f), style = s); drawArc(c, 130f, 100f, false, Offset(w * .26f, w * .26f), Size(w * .48f, w * .48f), style = s); drawArc(c, -50f, 100f, false, Offset(w * .08f, w * .08f), Size(w * .84f, w * .84f), style = s); drawArc(c, 130f, 100f, false, Offset(w * .08f, w * .08f), Size(w * .84f, w * .84f), style = s) }
+        RowKind.SPARK -> { l(.5f, .1f, .5f, .9f); l(.1f, .5f, .9f, .5f); l(.25f, .25f, .75f, .75f); l(.75f, .25f, .25f, .75f) }
+        RowKind.LOCK -> { drawRoundRect(c, Offset(w * .2f, w * .45f), Size(w * .6f, w * .45f), CornerRadius(w * .06f), style = s); drawArc(c, 180f, 180f, false, Offset(w * .3f, w * .15f), Size(w * .4f, w * .5f), style = s) }
+    }
+}
+
+
+/** How boxes grow and shrink when what's in them changes: soft, never a jump. */
+val SIZE_SPRING = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntSize>(dampingRatio = 0.9f, stiffness = 500f)

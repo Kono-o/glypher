@@ -1,4 +1,7 @@
 package dev.glypher.app.ui
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.offset
 
 import dev.glypher.app.ui.theme.DotStyle
 import androidx.compose.ui.unit.sp
@@ -26,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -266,8 +270,19 @@ fun SequenceStrip(
     /** The hand-overs between neighbouring stages: intro → main, main → outro. */
     links: List<Transition> = emptyList(),
     onLink: ((Int) -> Unit)? = null,
+    /** How it arrives from whatever was showing, and how it leaves; tap to change (2 = in, 3 = out). */
+    arrive: Transition? = null,
+    leave: Transition? = null,
+    fallback: Transition = Transition.FADE,
+    transitionMs: Long = 400,
     onSlot: (SequenceSlot) -> Unit,
 ) {
+    if (arrive != null || leave != null) Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        // Same weights as the stages below, so each arrow sits right over its stage.
+        EdgeArrow(arrive, fallback, down = true, intro ?: loop, t, ctx, transitionMs, Modifier.weight(1f)) { onLink?.invoke(2) }
+        Spacer(Modifier.weight(if (showOutro) 1.9f else 0.45f))
+        EdgeArrow(leave, fallback, down = false, if (showOutro) outro ?: loop else loop, t, ctx, transitionMs, Modifier.weight(1f)) { onLink?.invoke(3) }
+    }
     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         val slots = if (showOutro) SequenceSlot.entries else SequenceSlot.entries - SequenceSlot.OUTRO
         slots.forEachIndexed { i, slot ->
@@ -280,7 +295,7 @@ fun SequenceStrip(
                         .padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(if (kind == Transition.AUTO) GlypherColors.Faint else GlypherColors.White))
+                    FlowArrow(if (kind == Transition.AUTO) GlypherColors.Faint else GlypherColors.White, Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(10.dp))
                     if (link != null) Text(
                         if (kind == Transition.AUTO) "+" else dev.glypher.core.render.Transitions.label(kind).uppercase(),
                         Modifier.padding(top = 4.dp), style = DotStyle.copy(fontSize = 11.sp, letterSpacing = 0.sp),
@@ -324,5 +339,59 @@ fun SequenceStrip(
                 )
             }
         }
+    }
+}
+
+
+/** A line with a chevron that drifts along it, slowly, in the direction things flow. */
+@Composable
+fun FlowArrow(color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, vertical: Boolean = false, up: Boolean = false) {
+    val drift by androidx.compose.animation.core.rememberInfiniteTransition(label = "flow").animateFloat(
+        0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.LinearEasing)), label = "drift",
+    )
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val s = 4.dp.toPx()
+        val stroke = 1.2.dp.toPx()
+        if (!vertical) {
+            drawLine(color.copy(alpha = color.alpha * 0.6f), androidx.compose.ui.geometry.Offset(0f, h / 2), androidx.compose.ui.geometry.Offset(w, h / 2), stroke)
+            val x = s + (w - 2 * s) * drift
+            val a = (if (drift < 0.15f) drift / 0.15f else if (drift > 0.85f) (1 - drift) / 0.15f else 1f)
+            drawLine(color.copy(alpha = a), androidx.compose.ui.geometry.Offset(x - s, h / 2 - s), androidx.compose.ui.geometry.Offset(x, h / 2), stroke * 1.4f)
+            drawLine(color.copy(alpha = a), androidx.compose.ui.geometry.Offset(x - s, h / 2 + s), androidx.compose.ui.geometry.Offset(x, h / 2), stroke * 1.4f)
+        } else {
+            drawLine(color.copy(alpha = color.alpha * 0.6f), androidx.compose.ui.geometry.Offset(w / 2, 0f), androidx.compose.ui.geometry.Offset(w / 2, h), stroke)
+            val p = if (up) 1 - drift else drift
+            val y = s + (h - 2 * s) * p
+            val d = if (up) -s else s
+            val a = (if (drift < 0.15f) drift / 0.15f else if (drift > 0.85f) (1 - drift) / 0.15f else 1f)
+            drawLine(color.copy(alpha = a), androidx.compose.ui.geometry.Offset(w / 2 - s, y - d), androidx.compose.ui.geometry.Offset(w / 2, y), stroke * 1.4f)
+            drawLine(color.copy(alpha = a), androidx.compose.ui.geometry.Offset(w / 2 + s, y - d), androidx.compose.ui.geometry.Offset(w / 2, y), stroke * 1.4f)
+        }
+    }
+}
+
+/** Above a stage: the transition's name, a circle playing it (from what was showing, or out to what comes next), and an arrow. */
+@Composable
+private fun EdgeArrow(kind: Transition?, fallback: Transition, down: Boolean, stage: Scene?, t: Long, ctx: RenderContext, ms: Long, modifier: Modifier, onClick: () -> Unit) {
+    val k = kind ?: Transition.AUTO
+    val shown = if (k == Transition.AUTO) fallback else k
+    val bright = if (k == Transition.AUTO) GlypherColors.Muted else GlypherColors.White
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            (if (down) "IN · " else "OUT · ") + Transitions.label(shown).uppercase(),
+            Modifier.padding(bottom = 6.dp), style = DotStyle.copy(fontSize = 11.sp, letterSpacing = 0.sp), color = bright, maxLines = 1,
+        )
+        Box(
+            Modifier.size(56.dp).press(CircleShape, GlypherColors.Black, onClick = onClick).border(1.dp, if (k == Transition.AUTO) GlypherColors.Outline else GlypherColors.White, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Coming in: the clock handing over to the first stage. Going out: the last stage handing back.
+            val idle = BuiltInPresets.clock
+            TransitionPreview(shown, t, ctx, ms, 48.dp, if (down) idle else stage, if (down) stage else idle)
+        }
+        // The same gap above and below as the side arrows leave beside the stages.
+        FlowArrow(bright, Modifier.padding(vertical = 8.dp).width(16.dp).height(30.dp), vertical = true, up = !down)
     }
 }

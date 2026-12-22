@@ -26,7 +26,12 @@ object PortraitPresets {
         val rows = lines.drop(1).map { it.trim().split(Regex("\\s+")) }
         val drawings = rows[0].indices.map { f -> centred(name, rows.map { it.getOrNull(f) ?: error("$name is missing a piece of frame $f") }) }
         val steps = PortraitMoves.of(name) ?: error("$name doesn't move")
-        val frames = steps.map { s -> fd(picture(PortraitMoves.apply(drawings.getOrNull(s.drawing) ?: error("$name has no drawing ${s.drawing}"), s.moves)), s.ms) }
+        val pictures = steps.map { s -> picture(PortraitMoves.apply(drawings.getOrNull(s.drawing) ?: error("$name has no drawing ${s.drawing}"), s.moves)) to s.ms }
+        // Each change eases in: a short in-between where the last pose fades under the new one.
+        val frames = pictures.flatMapIndexed { i, (f, ms) ->
+            val before = pictures[(i - 1 + pictures.size) % pictures.size].first
+            if (before == f || ms < 120) listOf(fd(f, ms)) else listOf(fd(blend(before, f), 60), fd(f, ms - 60))
+        }
         val id = name.lowercase().replace(Regex("[^a-z0-9]+"), "-")
         look("portrait.${shelf.lowercase()}.$id", name, SceneCategory.PORTRAIT, shelf, anim("Picture", frames), len = settled(steps.sumOf { it.ms }), tags = shelf.lowercase())
     }
@@ -34,7 +39,21 @@ object PortraitPresets {
     /** Long enough to be seen when it plays once: at least a second and a half, in whole rounds. */
     private fun settled(round: Int): Long = (round * ((1_500 + round - 1) / round)).toLong()
 
-    private fun picture(cells: BooleanArray) = Frame.of(IntArray(MatrixSpec.CELLS) { if (cells[it]) 255 else 0 })
+    /** Edges at full light, the inside of big solid areas a little lower, so shapes have depth. */
+    private fun picture(cells: BooleanArray) = Frame.of(
+        IntArray(MatrixSpec.CELLS) { i ->
+            val x = i % 13
+            val y = i / 13
+            fun on(dx: Int, dy: Int) = (x + dx) in 0..12 && (y + dy) in 0..12 && cells[(y + dy) * 13 + x + dx]
+            when {
+                !cells[i] -> 0
+                on(-1, 0) && on(1, 0) && on(0, -1) && on(0, 1) && on(-1, -1) && on(1, 1) && on(-1, 1) && on(1, -1) -> 170
+                else -> 255
+            }
+        },
+    )
+
+    private fun blend(from: Frame, to: Frame) = Frame.of(IntArray(MatrixSpec.CELLS) { maxOf(to[it] * 3 / 4, from[it] / 3) })
 
     private fun centred(name: String, rows: List<String>): BooleanArray {
         val wide = rows.maxOf { it.length }

@@ -93,9 +93,22 @@ data class WhoRule(
     val callSceneId: String? = null,
     /** Keep the picture up until the notification is gone, instead of a few seconds. */
     val stay: Boolean = false,
+    /** Names picked from contacts, to the contact's lookup key, so a rename in contacts carries over. */
+    val contacts: Map<String, String> = emptyMap(),
+    /** How their message comes in over what was showing. AUTO = as the usual notification does. */
+    val transition: Transition = Transition.AUTO,
+    /** How the notification animation turns into their picture. AUTO = the usual hand-over. */
+    val handover: Transition = Transition.AUTO,
 ) {
     /** It says who or where, and shows something. Otherwise it would claim every notification. */
     val isReady: Boolean get() = (apps.isNotEmpty() || names.isNotEmpty() || words.isNotEmpty()) && (messageSceneId != null || signalSceneId != null || callSceneId != null)
+
+    /** [old] is now called [new], everywhere this rule mentions it. */
+    fun renamed(old: String, new: String): WhoRule = if (old == new) this else copy(
+        names = names.map { if (it == old) new else it }.distinctBy { it.lowercase() },
+        nameApps = nameApps.entries.associate { (k, v) -> (if (k == old) new else k) to v },
+        contacts = contacts.entries.associate { (k, v) -> (if (k == old) new else k) to v },
+    )
 
     fun mapScenes(swap: (String) -> String?) = copy(messageSceneId = messageSceneId?.let(swap), signalSceneId = signalSceneId?.let(swap), callSceneId = callSceneId?.let(swap))
 
@@ -111,8 +124,10 @@ data class WhoRule(
         val signal = signalSceneId ?: usual.sceneId
         val action = if (messageSceneId == null) plain(usual, signal) else plain(usual, messageSceneId).copy(
             mode = DisplayMode.TAKEOVER, enterSceneId = signal, duration = if (stay) DurationPolicy.UntilDismissed else DurationPolicy.Loops(2),
+            introHandover = handover,
         )
-        return rule("message", OnEvent(EventKey.NOTIFICATION), like, FromWho(apps.toSet(), names, words, pinned()), action).copy(exclusive = true)
+        val timed = if (transition == Transition.AUTO) action else action.copy(transition = transition)
+        return rule("message", OnEvent(EventKey.NOTIFICATION), like, FromWho(apps.toSet(), names, words, pinned()), timed).copy(exclusive = true)
     }
 
     /** With only words to go by there is no telling whose call it is. */
@@ -188,6 +203,8 @@ data object Always : Trigger
 /** Continuous states the engine tracks. */
 @Serializable
 enum class ContextKey {
+    /** The volume moved in the last moment and a level is worth showing. */
+    VOLUME_CHANGING,
     SCREEN_ON,
     SCREEN_OFF,
     LOCKED,

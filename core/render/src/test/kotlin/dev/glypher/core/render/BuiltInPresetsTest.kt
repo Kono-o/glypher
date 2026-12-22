@@ -65,7 +65,7 @@ class BuiltInPresetsTest {
 
     private val ctx = RenderContext(
         values = mapOf(
-            "battery.level" to "64", "progress.percent" to "42", "media.title" to "Song", "media.artist" to "Band", "call.name" to "Sam",
+            "battery.level" to "64", "progress.percent" to "42", "media.title" to "Song", "media.artist" to "Band", "call.name" to "Sam", "volume.percent" to "55",
         ),
         wallClockMs = 1_797_291_223_957L,
         zone = java.time.ZoneOffset.UTC,

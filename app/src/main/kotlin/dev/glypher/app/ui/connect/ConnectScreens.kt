@@ -260,7 +260,6 @@ fun AppScreen(runtime: GlypherRuntime, owner: String, nav: Navigator) {
         }
     }, pinned = {
         Column {
-            if (!app.isOn) Hint("Off: nothing of this app shows on the matrix.")
             Choices(listOf("Events", "Values", "Glyphs", "About"), tab) { tab = it }
         }
     }, section = tab) {
@@ -297,7 +296,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.events(runtime: Glyph
 }
 
 @Composable
-private fun Hint(text: String) = Text(text, Modifier.padding(horizontal = 24.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+@Suppress("UNUSED_PARAMETER")
+private fun Hint(text: String) = Unit // The screens speak for themselves; kept so call sites stay readable.
 
 /** One event, the way Home lists them: tap for its glyph and style, play to try it, switch it off. */
 @Composable

@@ -1,4 +1,11 @@
 package dev.glypher.app.ui.flow
+import androidx.compose.animation.core.animateFloat
+
+import dev.glypher.app.ui.theme.DotStyle
+import androidx.compose.ui.unit.sp
+import dev.glypher.app.ui.ToggleRow
+import dev.glypher.app.ui.IconTap
+import dev.glypher.app.ui.TrashIcon
 
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.glypher.app.ui.LocalPillFill
@@ -118,10 +125,14 @@ fun FlowScreen(runtime: GlypherRuntime, nav: Navigator) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().background(GlypherColors.Black)) {
         PageHeader("Flow", nav::back) { Pill("Simulator") { nav.go(Routes.SIMULATOR) } }
-        Choices(listOf("Connections", "Priority"), tab) { tab = it }
+        Choices(listOf("Connections", "Priority", "Style"), tab) { tab = it }
         Box(Modifier.weight(1f)) {
             val profile = active.profile ?: return@Box
-            if (tab == 0) Connections(runtime, profile, active.save, nav) else OrderList(runtime, profile, active.save, nav)
+            when (tab) {
+                0 -> Connections(runtime, profile, active.save, nav)
+                1 -> OrderList(runtime, profile, active.save, nav)
+                else -> dev.glypher.app.ui.hub.DefaultStyle(runtime)
+            }
         }
     }
 }
@@ -132,7 +143,7 @@ private class FlowView(
     val live: String?, val overlays: List<String>, val moving: Pair<String, String>?, val recent: List<Pair<String, String>>, val open: (Focus) -> Unit,
 ) {
     fun rule(key: String): Rule? = profile.rules.firstOrNull { it.id == key }
-    fun title(key: String) = if (key == Profile.IDLE_KEY) "Clock" else rule(key)?.let { GlyphEvent.of(profile, it)?.title ?: it.name } ?: key
+    fun title(key: String) = if (key == Profile.IDLE_KEY) "Idle" else rule(key)?.let { GlyphEvent.of(profile, it)?.title ?: it.name } ?: key
     fun scene(key: String): Scene? = scenes[if (key == Profile.IDLE_KEY) profile.idleSceneId else rule(key)?.action?.sceneId]
     fun on(key: String) = if (key == Profile.IDLE_KEY) profile.idleSceneId != null else rule(key)?.enabled == true
     fun lit(key: String) = key == live || key in overlays
@@ -167,19 +178,12 @@ private fun Connections(runtime: GlypherRuntime, profile: Profile, save: (Profil
     ) { focus = it }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 36.dp)) {
-        item("intro") {
-            Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp)) {
-                Text("Follow the arrows: this is what your matrix shows, one glyph after the other.", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
-                Text("Tap an arrow's little matrix to change the effect between two glyphs. Tap a glyph to change it. Red is happening now.", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
-            }
-        }
         val extra = Stories.extraLinks(profile).filter { (a, b) -> Stories.handsOver(profile, a) && Stories.handsOver(profile, b) }
         if (extra.isNotEmpty()) item("yours") { StoryCard("Your connections") { Column { extra.forEach { (a, b) -> LinkRow(view, a, b) } } } }
         items(Stories.ALL, key = { it.title }) { story -> StoryCard(story.title) { StoryGraph(view, story) } }
         val rest = Stories.rest(profile)
         if (rest.isNotEmpty()) item("rest") {
             StoryCard("Any time") {
-                Text("These drop in on whatever is showing and hand back when they're done.", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
                 rest.chunked(Stories.COLUMNS).forEach { row ->
                     Row(Modifier.padding(top = 14.dp)) {
                         row.forEach { Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) { StopView(view, it.id) } }
@@ -219,6 +223,10 @@ private fun StoryGraph(view: FlowView, story: Story) {
     BoxWithConstraints(Modifier.fillMaxWidth().height(CELL_H * (story.rows - 1) + TOP + BUBBLE + LABEL)) {
         val cell = maxWidth / Stories.COLUMNS
         val at = story.stops.associateBy { it.key }
+        // A spark drifts along every arrow, slowly, so the direction of flow reads at a glance.
+        val drift by androidx.compose.animation.core.rememberInfiniteTransition(label = "flow").animateFloat(
+            0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2200, easing = androidx.compose.animation.core.LinearEasing)), label = "drift",
+        )
         Canvas(Modifier.fillMaxSize()) {
             fun centre(s: Stop) = Offset((cell * s.col + cell / 2).toPx(), (TOP + CELL_H * s.row + BUBBLE / 2).toPx())
             story.links.forEach { (from, to) ->
@@ -253,6 +261,9 @@ private fun StoryGraph(view: FlowView, story: Story) {
                 }
                 val w = if (color == GlypherColors.Red) 3.dp.toPx() else 2.dp.toPx()
                 drawPath(path, color, style = Stroke(w, cap = StrokeCap.Round))
+                val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+                val fade = if (drift < 0.2f) drift / 0.2f else if (drift > 0.8f) (1 - drift) / 0.2f else 1f
+                drawCircle(GlypherColors.White.copy(alpha = fade * if (color == GlypherColors.Faint) 0.5f else 1f), w * 1.6f, measure.getPosition(measure.length * drift))
                 val h = 6.dp.toPx()
                 if (down) {
                     drawLine(color, end, end + Offset(-h, -h), w, StrokeCap.Round); drawLine(color, end, end + Offset(h, -h), w, StrokeCap.Round)
@@ -316,13 +327,7 @@ private fun LinkRow(view: FlowView, from: String, to: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) { StopView(view, from) }
         Box(Modifier.weight(1f).height(BUBBLE), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxWidth().height(14.dp)) {
-                val c = linkColor(view, from, to)
-                val y = size.height / 2
-                drawLine(c, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), StrokeCap.Round)
-                drawLine(c, Offset(size.width, y), Offset(size.width - y, 0f), 2.dp.toPx(), StrokeCap.Round)
-                drawLine(c, Offset(size.width, y), Offset(size.width - y, size.height), 2.dp.toPx(), StrokeCap.Round)
-            }
+            dev.glypher.app.ui.FlowArrow(linkColor(view, from, to), Modifier.fillMaxWidth().height(14.dp))
             EffectChip(view, from, to, Modifier.offset(y = -(CHIP / 2 + 7.dp)))
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) { StopView(view, to) }
@@ -339,19 +344,22 @@ private fun LinkSheet(view: FlowView, link: Focus.Link, save: (Profile) -> Unit,
     val profile = view.profile
     val own = profile.route(from, to) ?: Transition.AUTO
     val fallback = Stories.effect(profile.withRoute(from, to, null), from, to, view.settings.transition)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TransitionPreview(if (own == Transition.AUTO) fallback else own, view.t, view.ctx, view.settings.transitionMs.toLong(), 132.dp, view.scene(from), view.scene(to))
-        Text("${view.title(from)} → ${view.title(to)}", Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), style = MaterialTheme.typography.titleLarge, color = GlypherColors.White, textAlign = TextAlign.Center)
-        Text(
-            if (own == Transition.AUTO) "${Transitions.label(fallback)}, from the glyphs' own settings" else "${Transitions.label(own)}, just for this pair",
-            Modifier.padding(bottom = 16.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
-        )
+    val both = profile.route(to, from) == own && own != Transition.AUTO
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(76.dp).clip(CircleShape).background(GlypherColors.Black), contentAlignment = Alignment.Center) {
+            TransitionPreview(if (own == Transition.AUTO) fallback else own, view.t, view.ctx, view.settings.transitionMs.toLong(), 70.dp, view.scene(from), view.scene(to))
+        }
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(view.title(from).uppercase() + "  →  " + view.title(to).uppercase(), style = DotStyle.copy(fontSize = 13.sp, letterSpacing = 0.5.sp), color = GlypherColors.Muted, maxLines = 2)
+            Text(Transitions.label(if (own == Transition.AUTO) fallback else own), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.headlineSmall, color = GlypherColors.White)
+        }
+        if (own != Transition.AUTO) IconTap("Remove", { save(profile.withRoute(from, to, null)); close() }) { TrashIcon() }
     }
-    TransitionPicker(own, view.t, view.ctx, view.settings.transitionMs.toLong(), includeDefault = true, defaultKind = fallback, from = view.scene(from), to = view.scene(to)) { save(profile.withRoute(from, to, it)) }
-    Row(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pill("Use the same on the way back", fill = GlypherColors.Outline) { save(profile.withRoute(to, from, own)) }
-        if (own != Transition.AUTO) Pill("Remove", fill = GlypherColors.Outline) { save(profile.withRoute(from, to, null)); close() }
-        Pill("Done", primary = true, onClick = close)
+    TransitionPicker(own, view.t, view.ctx, view.settings.transitionMs.toLong(), includeDefault = true, defaultKind = fallback, from = view.scene(from), to = view.scene(to)) {
+        save(profile.withRoute(from, to, it).let { p -> if (both) p.withRoute(to, from, it) else p })
+    }
+    Box(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 8.dp)) {
+        Group(listOf { shape -> ToggleRow(shape, "Both ways", checked = both, enabled = own != Transition.AUTO) { on -> save(profile.withRoute(to, from, if (on) own else null)) } })
     }
 }
 

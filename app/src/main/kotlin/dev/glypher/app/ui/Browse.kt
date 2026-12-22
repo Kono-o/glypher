@@ -36,10 +36,10 @@ import androidx.compose.ui.unit.dp
 import dev.glypher.app.ui.theme.GlypherColors as C
 
 @Composable
-fun SearchField(hint: String, value: String, change: (String) -> Unit) {
+fun SearchField(hint: String, value: String, modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), change: (String) -> Unit) {
     val focus = LocalFocusManager.current
     TextField(
-        value, change, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        value, change, modifier,
         singleLine = true, shape = CircleShape, placeholder = { Text(hint) },
         colors = TextFieldDefaults.colors(
             focusedContainerColor = C.Card, unfocusedContainerColor = C.Card,

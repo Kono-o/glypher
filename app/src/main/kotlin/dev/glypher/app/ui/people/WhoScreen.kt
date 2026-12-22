@@ -87,6 +87,7 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
     if (profile == null) { Page("", nav::back) {}; return }
     var rule by remember(id) { mutableStateOf(profile.who.firstOrNull { it.id == id } ?: WhoRule(id)) }
     var asking by remember { mutableStateOf<Asking?>(null) }
+    val settings by runtime.settings.settings.collectAsStateWithLifecycle(dev.glypher.data.GlypherSettings())
     val scenes = LocalScenes.current.associateBy { it.id }
     val t = rememberPreviewTime()
     val ctx = rememberPreviewContext(runtime)
@@ -115,12 +116,6 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
                         GlyphSlot("Then", scenes[rule.messageSceneId], rule.messageSceneId == null, "No picture", t, ctx, Modifier.weight(1f)) { asking = Asking.MESSAGE }
                         GlyphSlot("Calls", scenes[rule.callSceneId], rule.callSceneId == null, "Usual", t, ctx, Modifier.weight(1f)) { asking = Asking.CALL }
                     }
-                    Text(
-                        if (rule.messageSceneId == null) "Their messages play this notification animation instead of the usual one."
-                        else if (rule.stay) "Their messages play the notification animation, then turn into the picture until you've seen them."
-                        else "Their messages play the notification animation, turn into the picture for a few seconds, then go back to what was showing.",
-                        Modifier.padding(top = 14.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
-                    )
                 }
             }
         }
@@ -139,11 +134,16 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
             SectionHeader("Rule")
             Group(
                 listOf(
-                    { s -> ToggleRow(s, "On", checked = rule.enabled) { change(rule.copy(enabled = it)) } },
                     { s -> ToggleRow(s, "Linger until seen", "Keep the picture up until the notification is gone", rule.stay, enabled = rule.messageSceneId != null) { change(rule.copy(stay = it)) } },
                     { s -> NavRow(s, "Name", rule.name.ifBlank { "Named after who it's for" }) { asking = Asking.NAME } },
                 ),
             )
+            SectionHeader("Coming in")
+            dev.glypher.app.ui.TransitionPicker(rule.transition, t, ctx, settings.transitionMs.toLong(), includeDefault = true, defaultKind = dev.glypher.core.model.Transition.FADE, to = scenes[rule.signalSceneId ?: usualSignal(profile)], autoLabel = "Usual") { change(rule.copy(transition = it)) }
+            if (rule.messageSceneId != null) {
+                SectionHeader("Notification to picture")
+                dev.glypher.app.ui.TransitionPicker(rule.handover, t, ctx, settings.transitionMs.toLong(), includeDefault = true, defaultKind = dev.glypher.core.model.Transition.CUT, from = scenes[rule.signalSceneId ?: usualSignal(profile)], to = scenes[rule.messageSceneId], autoLabel = "Usual") { change(rule.copy(handover = it)) }
+            }
             TryIt(runtime, rule)
             if (saved) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Pill("Delete rule", onClick = ::deleteRule) }
         }
@@ -267,31 +267,32 @@ private fun PeopleDialog(runtime: GlypherRuntime, rule: WhoRule, onClose: () -> 
     var typed by remember { mutableStateOf("") }
     var tying by remember { mutableStateOf<String?>(null) }
     val names = rule.names
-    fun add(name: String, photo: android.graphics.Bitmap? = null, app: String? = null) {
+    fun add(name: String, photo: android.graphics.Bitmap? = null, app: String? = null, contact: String? = null) {
         val n = name.trim().takeIf { it.isNotEmpty() } ?: return
         val existing = names.firstOrNull { it.equals(n, true) }
         photo?.let { keepFace(context, existing ?: n, it) }
-        if (existing == null) change(rule.copy(names = names + n, nameApps = if (app != null) rule.nameApps + (n to listOf(app)) else rule.nameApps))
-        else if (app != null && rule.nameApps[existing]?.isNotEmpty() == true) change(rule.copy(nameApps = rule.nameApps + (existing to (rule.nameApps.getValue(existing) + app).distinct())))
+        if (existing == null) change(rule.copy(names = names + n, nameApps = if (app != null) rule.nameApps + (n to listOf(app)) else rule.nameApps, contacts = if (contact != null) rule.contacts + (n to contact) else rule.contacts))
+        else if (contact != null) change(rule.copy(contacts = rule.contacts + (existing to contact)))
+        if (existing != null && app != null && rule.nameApps[existing]?.isNotEmpty() == true) change(rule.copy(nameApps = rule.nameApps + (existing to (rule.nameApps.getValue(existing) + app).distinct())))
     }
-    fun remove(name: String) = change(rule.copy(names = names - name, nameApps = rule.nameApps - name))
+    fun remove(name: String) = change(rule.copy(names = names - name, nameApps = rule.nameApps - name, contacts = rule.contacts - name))
+    // Reading contacts lets a renamed contact carry over; without it, picked names just stay as they are.
+    val follow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) runtime.followContacts() }
     val contacts = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching {
-            val name = context.contentResolver.query(uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            val (name, key) = context.contentResolver.query(uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Contacts.LOOKUP_KEY), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) c.getString(0) to c.getString(1) else null } ?: (null to null)
             // The picker lets us read this one contact, photo included; nothing else in the address book.
             val photo = runCatching { ContactsContract.Contacts.openContactPhotoInputStream(context.contentResolver, uri, false)?.use(android.graphics.BitmapFactory::decodeStream) }.getOrNull()
-            name?.let { add(it, photo) }
+            name?.let { add(it, photo, contact = key) }
+            if (key != null && context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) runCatching { follow.launch(android.Manifest.permission.READ_CONTACTS) }
         }
     }
     val lately = seen.filter { s -> names.none { it.equals(s.name, true) && rule.nameApps[it].let { a -> a == null || s.app in a } } }.distinctBy { it.name.lowercase() to it.app }
     Page("People", onClose, actions = { Pill("Done", primary = true) { add(typed); onClose() } }) {
         item("add") {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                Text(
-                    "Add every name this person goes by: their contact name, usernames and nicknames. Tie a name to the apps it's used in, so \"lonely mc\" only counts on Discord. Group chats and channels like #general work too.",
-                    Modifier.padding(horizontal = 8.dp).padding(bottom = 6.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
-                )
                 Field("Name, username or chat", typed) { typed = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Add", primary = typed.isNotBlank()) { add(typed); typed = "" }

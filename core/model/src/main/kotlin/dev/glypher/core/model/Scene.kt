@@ -51,6 +51,8 @@ data class Layer(
     val visible: Boolean = true,
     /** 0.0 .. 1.0 multiplier applied to the layer before blending. */
     val opacity: Float = 1f,
+    /** How bright its lit LEDs are, 0.1 .. 2: below 1 dims them, above 1 lifts dim LEDs (full ones stay full). */
+    val brightness: Float = 1f,
     val blend: BlendMode = BlendMode.MAX,
     val transform: Transform = Transform(),
     /** Where on the scene timeline the layer appears (ms from the start of the scene's cycle). */

@@ -15,6 +15,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -46,6 +56,7 @@ import dev.glypher.core.model.ConnectedApp
 import dev.glypher.engine.GlypherRuntime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.animateFloat
 
 @Composable
 fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
@@ -60,8 +71,9 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
-    val filters = listOf<Pair<String, (GlyphEvent) -> Boolean>>("All" to { _ -> true }, "Off" to { e -> profile?.let(e::isOn) != true }) +
-        EventGroup.entries.filter { g -> g != EventGroup.APPS && (g != EventGroup.YOURS || GlyphEvent.all(profile).any { it.group == g }) }.map { g -> g.title to { e: GlyphEvent -> e.group == g } }
+    val filters = listOf<Pair<String, (GlyphEvent) -> Boolean>>("All" to { _ -> true }) +
+        EventGroup.entries.filter { g -> g != EventGroup.APPS && (g != EventGroup.YOURS || GlyphEvent.all(profile).any { it.group == g }) }.map { g -> g.title to { e: GlyphEvent -> e.group == g } } +
+        ("Off" to { e: GlyphEvent -> profile?.let(e::isOn) != true })
     // Events of connected apps live behind the app's icon; here they only turn up when searched for.
     val shown = GlyphEvent.all(profile).filter { it.group != EventGroup.APPS || query.isNotBlank() }.filter { e ->
         (filters.getOrNull(filter) ?: filters[0]).second(e) &&
@@ -103,27 +115,69 @@ fun HomeScreen(runtime: GlypherRuntime, nav: Navigator) {
             }
         }
         item("events") {
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Events", style = MaterialTheme.typography.headlineSmall)
-                Text("${shown.size}", Modifier.padding(start = 10.dp).weight(1f), style = DotStyle.copy(fontSize = 17.sp), color = GlypherColors.Muted)
-                // Search folds away until it's wanted, so the events themselves show on opening.
-                RoundButton(if (searching) "Close search" else "Search events", searching, { searching = !searching; if (!searching) query = "" }) {
-                    SearchIcon(if (searching) GlypherColors.Black else GlypherColors.White)
-                }
-                Spacer(Modifier.width(8.dp))
-                RoundButton("New rule", false, { nav.go(Routes.NEW_RULE) }) { Text("+", style = MaterialTheme.typography.titleLarge, color = GlypherColors.White) }
-            }
-            if (searching || query.isNotEmpty()) Box(Modifier.padding(top = 6.dp)) { SearchField("Search events or glyphs", query) { query = it } }
-            Chips(filters.map { it.first }, filter.coerceAtMost(filters.lastIndex)) { filter = it }
-        }
-        item("connected") {
             val apps by runtime.packs.apps.collectAsStateWithLifecycle()
-            val mine = apps.values.filter { it.access != ConnectedApp.Access.DENIED }.sortedBy { it.access != ConnectedApp.Access.ASK }
-            if (mine.isNotEmpty() && filter == 0 && query.isBlank()) ConnectedApps(runtime, mine, nav)
+            // Switched-off apps stay, crossed out, so they can be switched back on.
+            val mine = apps.values.sortedWith(compareBy({ it.access != ConnectedApp.Access.ASK }, { !it.isOn }))
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f)) {
+                    Text("Events", Modifier.alignByBaseline(), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 32.sp, lineHeight = 36.sp))
+                    Text("${shown.size}", Modifier.alignByBaseline().padding(start = 10.dp), style = DotStyle.copy(fontSize = 18.sp), color = GlypherColors.Muted)
+                }
+                // The apps that plug in, then making a rule of your own.
+                // One button for every connected app: their icons overlapping, opening the full list.
+                if (mine.isNotEmpty()) Box(
+                    Modifier.height(44.dp).press(CircleShape, GlypherColors.Card) { nav.go(Routes.CONNECT) }.padding(horizontal = 10.dp)
+                        .semantics { contentDescription = "Connected apps: ${mine.size}" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val few = mine.take(4)
+                    Box(Modifier.width((24 + 15 * (few.size - 1)).dp).height(28.dp)) {
+                        few.forEachIndexed { i, app ->
+                            Box(Modifier.offset(x = (15 * i).dp).align(Alignment.CenterStart).size(28.dp).background(GlypherColors.Card, CircleShape).padding(2.dp)
+                                .graphicsLayer { alpha = if (app.access == ConnectedApp.Access.DENIED) 0.4f else 1f }) {
+                                AppIcon(app.owner, 24, app.pack.name)
+                            }
+                        }
+                        if (mine.any { it.access == ConnectedApp.Access.ASK }) Box(Modifier.align(Alignment.TopEnd).size(9.dp).background(GlypherColors.Red, CircleShape))
+                    }
+                }
+                Box(
+                    Modifier.padding(start = 8.dp).press(CircleShape, GlypherColors.White) { nav.go(Routes.NEW_RULE) }.height(44.dp).padding(horizontal = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("+ Event", style = MaterialTheme.typography.titleSmall, color = GlypherColors.Black) }
+            }
+            // Filters, with search at their end; searching swaps the filters for the box.
+            val focus = remember { FocusRequester() }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                // The box grows out from the search button and the pills fade back as it folds away.
+                androidx.compose.animation.AnimatedContent(
+                    searching, Modifier.weight(1f),
+                    transitionSpec = {
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, 60)) + androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.tween(260), expandFrom = Alignment.End))
+                            .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)))
+                            .using(androidx.compose.animation.SizeTransform(clip = false))
+                    },
+                    contentAlignment = Alignment.CenterEnd, label = "search",
+                ) { open ->
+                if (open) {
+                    SearchField("Search events or glyphs", query, Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).focusRequester(focus)) { query = it }
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                } else {
+                    Box(Modifier.fillMaxWidth()) {
+                        Chips(filters.map { it.first }, filter.coerceAtMost(filters.lastIndex), Modifier.fillMaxWidth()) { filter = it }
+                        // The pills fade out under the search button instead of being cut off.
+                        Box(Modifier.align(Alignment.CenterEnd).width(36.dp).height(40.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, GlypherColors.Black))))
+                    }
+                }
+                }
+                RoundButton(if (searching) "Close search" else "Search events", searching, { searching = !searching; if (!searching) query = "" }) {
+                    if (searching) Text("×", style = MaterialTheme.typography.titleLarge, color = GlypherColors.Black) else SearchIcon(GlypherColors.White)
+                }
+            }
         }
         if (shown.isEmpty()) item("none") { Text("Nothing here. Try another filter.", Modifier.padding(horizontal = 24.dp, vertical = 12.dp), color = GlypherColors.Muted) }
         shown.groupBy { it.group }.toSortedMap().forEach { (group, events) ->
-            if (filter <= 1) item("group.$group") { SectionHeader(group.title) }
+            if (filter == 0 || filter == filters.lastIndex) item("group.$group") { SectionHeader(group.title) }
             itemsIndexed(events, key = { _, e -> e.key }) { i, e ->
                 val on = profile?.let(e::isOn) == true
                 val scene = sceneById[profile?.let(e::sceneId)]
@@ -168,6 +222,7 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
     val overrides by runtime.hub.simulatorOverrides.collectAsStateWithLifecycle()
     val director by runtime.director.state.collectAsStateWithLifecycle()
     val toyBound by runtime.toyBound.collectAsStateWithLifecycle()
+    val toySetUp by runtime.toySetUp.collectAsStateWithLifecycle()
     Column(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth().background(GlypherColors.Card, RoundedCornerShape(32.dp))
             .padding(top = 12.dp, bottom = 14.dp),
@@ -240,6 +295,8 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
                 Spacer(Modifier.width(8.dp))
             }
             Text(readout.uppercase().ifBlank { " " }, style = DotStyle.copy(fontSize = 16.sp), color = GlypherColors.Muted)
+            // As wide as the icon and its gap, so the words stay centred under the dial.
+            if (source != null) Spacer(Modifier.width(26.dp))
         }
         Text(
             when {
@@ -253,11 +310,51 @@ private fun Hero(runtime: GlypherRuntime, nav: Navigator, settings: GlypherSetti
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 2.dp),
         )
+        val brightScope = androidx.compose.runtime.rememberCoroutineScope()
+        val room by runtime.ambient.collectAsStateWithLifecycle()
+        BrightnessBar(
+            settings.brightness, settings.autoDim, room,
+            onLevel = { v -> brightScope.launch { runtime.settings.update { it.copy(brightness = v) } } },
+            onAuto = { on -> brightScope.launch { runtime.settings.update { it.copy(autoDim = on) } } },
+            modifier = Modifier.padding(horizontal = 20.dp).padding(top = 10.dp),
+        )
         Row(Modifier.padding(top = 12.dp).fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(if (toyBound) "Hub" else "Set up Glyph", Modifier.weight(1f), primary = true) { nav.tab(Routes.HUB) }
-            Pill("Simulator", Modifier.weight(1f), fill = GlypherColors.Outline) {
-                nav.go(Routes.SIMULATOR)
+            // Only the system binding the toy proves Glypher is the one picked, so that is what this says.
+            val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "urgent").animateFloat(
+                0.35f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "pulse",
+            )
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            // Straight to the Glyph app's toy list: that's where Glypher gets picked.
+            val openToys = {
+                if (!dev.glypher.glyph.MatrixDrivers.openToysManager(ctx)) android.widget.Toast.makeText(ctx, "Open the Glyph app › Always-on Glyph Toy and pick Glypher.", android.widget.Toast.LENGTH_LONG).show()
+            }
+            Row(
+                Modifier.weight(1f).heightIn(min = 52.dp).press(CircleShape, GlypherColors.White, onClick = openToys).padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.animation.AnimatedContent(toyBound || toySetUp, label = "toy") { live ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Just a mark and the words: a small tick when set, one red dot when it needs doing.
+                        if (live) androidx.compose.foundation.Canvas(Modifier.size(12.dp)) {
+                            val st = 1.8.dp.toPx()
+                            drawLine(GlypherColors.Black, androidx.compose.ui.geometry.Offset(0f, size.height * .55f), androidx.compose.ui.geometry.Offset(size.width * .36f, size.height * .9f), st, androidx.compose.ui.graphics.StrokeCap.Round)
+                            drawLine(GlypherColors.Black, androidx.compose.ui.geometry.Offset(size.width * .36f, size.height * .9f), androidx.compose.ui.geometry.Offset(size.width, size.height * .12f), st, androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
+                        else Box(Modifier.size(7.dp).graphicsLayer { alpha = pulse }.background(GlypherColors.Red, CircleShape))
+                        Text(
+                            if (live) "Glyph is set" else "Enable Glyph",
+                            Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelLarge, color = GlypherColors.Black, maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Row(
+                Modifier.weight(1f).heightIn(min = 52.dp).press(CircleShape, GlypherColors.Outline) { nav.go(Routes.SIMULATOR) }.padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                dev.glypher.app.ui.PlayIcon(false)
+                Text("Simulator", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelLarge, color = GlypherColors.White)
             }
         }
     }
@@ -280,23 +377,32 @@ private fun Tile(title: String, caption: String, modifier: Modifier, onClick: ()
 private fun ConnectedApps(runtime: GlypherRuntime, apps: List<ConnectedApp>, nav: Navigator) {
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     asking?.let { owner -> AskSheet(runtime, owner) { allowed -> asking = null; if (allowed == true) nav.go(Routes.app(owner)) } }
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-        SectionTitle("Connected apps", Modifier.padding(start = 24.dp, end = 12.dp))
-        Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(end = 18.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
+    Row(Modifier.padding(start = 4.dp)) {
+        Row {
             apps.forEach { app ->
                 val waiting = app.access == ConnectedApp.Access.ASK
                 val name = app.pack.name.ifBlank { app.owner }
-                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                     Box(
                         Modifier.matchParentSize().press(CircleShape, GlypherColors.Black) { if (waiting) asking = app.owner else nav.go(Routes.app(app.owner)) }
-                            .semantics { contentDescription = if (waiting) "$name, waiting for your OK" else name },
+                            .semantics { contentDescription = if (waiting) "$name, waiting for your OK" else if (app.access == ConnectedApp.Access.DENIED) "$name, off" else name },
                         contentAlignment = Alignment.Center,
-                    ) { AppIcon(app.owner, 28, name) }
+                    ) {
+                        val off = app.access == ConnectedApp.Access.DENIED
+                        // Switched off: the icon goes grey and quiet, with a small rounded × badge on its corner.
+                        Box(Modifier.size(24.dp).clip(CircleShape).graphicsLayer { alpha = if (off) 0.4f else 1f }) {
+                            AppIcon(app.owner, 24, name)
+                        }
+                        if (off) Box(Modifier.align(Alignment.BottomEnd).padding(1.dp).size(15.dp).background(GlypherColors.Black, CircleShape).padding(2.dp).background(GlypherColors.Card, CircleShape), contentAlignment = Alignment.Center) {
+                            androidx.compose.foundation.Canvas(Modifier.size(6.dp)) {
+                                val w = 1.8.dp.toPx()
+                                drawLine(GlypherColors.White, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, size.height), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(GlypherColors.White, androidx.compose.ui.geometry.Offset(size.width, 0f), androidx.compose.ui.geometry.Offset(0f, size.height), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                            }
+                        }
+                    }
                     // Beside the pressable circle, not in it, so it isn't cut off; the black rim lifts it off the icon.
-                    if (waiting) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(11.dp).background(GlypherColors.Black, CircleShape).padding(2.dp).background(GlypherColors.Red, CircleShape))
+                    if (waiting) Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(10.dp).background(GlypherColors.Black, CircleShape).padding(2.dp).background(GlypherColors.Red, CircleShape))
                 }
             }
         }
@@ -305,16 +411,16 @@ private fun ConnectedApps(runtime: GlypherRuntime, apps: List<ConnectedApp>, nav
 
 /** Event filters as small pills: the chosen one white, the rest quiet. */
 @Composable
-private fun Chips(labels: List<String>, selected: Int, select: (Int) -> Unit) {
+private fun Chips(labels: List<String>, selected: Int, modifier: Modifier = Modifier, select: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 2.dp),
+        modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         labels.forEachIndexed { i, label ->
             val on = i == selected
             Box(
                 Modifier.press(CircleShape, if (on) GlypherColors.White else GlypherColors.Card, if (on) GlypherColors.White else GlypherColors.CardPressed) { select(i) }
-                    .heightIn(min = 40.dp).padding(horizontal = 16.dp),
+                    .height(40.dp).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) GlypherColors.Black else GlypherColors.Muted, maxLines = 1)
@@ -323,11 +429,20 @@ private fun Chips(labels: List<String>, selected: Int, select: (Int) -> Unit) {
     }
 }
 
-/** A round 44 dp button for the Events header, the same size whatever it holds. */
+/** A round 40 dp button for the Events header, the same size whatever it holds. */
 @Composable
 private fun RoundButton(description: String, on: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit) {
     Box(
-        Modifier.size(44.dp).press(CircleShape, if (on) GlypherColors.White else GlypherColors.Card, onClick = onClick).semantics { contentDescription = description },
+        Modifier.size(40.dp).press(CircleShape, if (on) GlypherColors.White else GlypherColors.Card, onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { icon() }
+}
+
+
+/** Nothing's mark as a small dot-matrix "N", the way their own wordmark is built from dots. */
+@Composable
+private fun NothingMark(color: Color, modifier: Modifier) = androidx.compose.foundation.Canvas(modifier) {
+    val cells = listOf("#...#", "##..#", "#.#.#", "#..##", "#...#")
+    val step = size.width / 5
+    cells.forEachIndexed { y, row -> row.forEachIndexed { x, c -> if (c == '#') drawCircle(color, step * 0.36f, androidx.compose.ui.geometry.Offset(step * (x + .5f), step * (y + .5f))) } }
 }

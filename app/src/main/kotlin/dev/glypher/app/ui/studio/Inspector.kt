@@ -176,6 +176,7 @@ internal fun MotionInspector(state: EditorState, layer: Layer) {
         Stepper("Left / right", "${layer.transform.offsetX + pose.x}", { state.setPose(layer, dx = -1) }, { state.setPose(layer, dx = 1) })
         Stepper("Up / down", "${layer.transform.offsetY + pose.y}", { state.setPose(layer, dy = -1) }, { state.setPose(layer, dy = 1) })
         CommitSlider("Opacity", if (keyed) pose.opacity else layer.opacity, 0f..1f, { "${(it * 100).roundToInt()}%" }) { state.setPose(layer, opacity = it) }
+        CommitSlider("Brightness", layer.brightness, 0.1f..2f, { "${(it * 100).roundToInt()}%" }) { v -> state.updateLayer(layer.id) { it.copy(brightness = v) } }
         Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("Add keyframe here", primary = true) { state.addKeyframeHere(layer) }
             if (keyed) Pill("Clear keyframes") { state.updateLayer(layer.id) { it.copy(keyframes = emptyList()) } }
@@ -577,9 +578,9 @@ private fun WidgetInspector(state: EditorState, layer: Layer, src: WidgetSource)
                 slide("minuteBright", "Minute brightness", 0f..255f, 255f)
             }
             WidgetKind.CLOCK_ARCS, WidgetKind.CLOCK_ORBIT -> ToggleLine("Seconds", checked = p["seconds"] != "false") { set("seconds", if (it) null else "false") }
-            WidgetKind.CLOCK_BINARY -> Text("Hours and minutes, one column per digit. Follows the 12/24-hour setting.", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+            WidgetKind.CLOCK_BINARY -> Unit
             WidgetKind.CLOCK_HOUR_RING -> HourFormat(p["format24"]) { set("format24", it) }
-            WidgetKind.TIMER -> Text("Counts up from when the glyph starts showing, e.g. how long a call has lasted.", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+            WidgetKind.TIMER -> Unit
                 .also { PillRow(DIGIT_STYLES, p["style"] ?: "roll") { set("style", it) } }
             else -> {
                 Text("Shows", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)

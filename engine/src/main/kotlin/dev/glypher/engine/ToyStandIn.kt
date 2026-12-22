@@ -26,7 +26,10 @@ internal class ToyStandIn(private val context: Context, private val scope: Corou
 
     val active: Boolean @Synchronized get() = limit != null
 
-    fun remember(bound: Boolean) = prefs.edit().putBoolean(BOUND, bound).apply()
+    fun remember(bound: Boolean) = prefs.edit().putBoolean(BOUND, bound).apply { if (bound) putBoolean(EVER, true) }.apply()
+
+    /** The system has bound the toy at least once: it has been picked as the Glyph Toy. */
+    val everBound: Boolean get() = prefs.getBoolean(EVER, false)
 
     val wasBound: Boolean get() = prefs.getBoolean(BOUND, false)
 
@@ -62,6 +65,7 @@ internal class ToyStandIn(private val context: Context, private val scope: Corou
 
     private companion object {
         const val BOUND = "bound"
+        const val EVER = "ever"
         const val GRACE_MS = 20_000L
         const val LIMIT_MS = 60 * 60_000L
     }

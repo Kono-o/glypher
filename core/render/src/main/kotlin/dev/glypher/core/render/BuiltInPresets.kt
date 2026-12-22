@@ -3,6 +3,7 @@ package dev.glypher.core.render
 import dev.glypher.core.matrix.Frame
 import dev.glypher.core.matrix.MatrixSpec
 import dev.glypher.core.matrix.MutableFrame
+import dev.glypher.core.model.Transition
 import dev.glypher.core.model.BlendMode
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.DisplayMode
@@ -326,7 +327,7 @@ object BuiltInPresets {
         music, musicEq, musicVinyl, musicPulse, musicNote,
         progress, progressRing, progressBar, progressDots,
         notification, notificationFlash, notificationBell, notificationBurst, notificationChase,
-    ).plus(MorePresets.scenes).plus(CreativePresets.scenes).plus(LayeredPresets.scenes).plus(EventPresets.scenes).plus(DeliveryPresets.scenes).map(LayerParts::expand)
+    ).plus(MorePresets.scenes).plus(CreativePresets.scenes).plus(LayeredPresets.scenes).plus(EventPresets.scenes).plus(DeliveryPresets.scenes).plus(PowerPresets.scenes).plus(IdlePresets.scenes).map(LayerParts::expand)
         // Drawn as whole pictures: their dots are shades and their frames change shape, so there are no parts to take apart.
         .plus(SignalPresets.scenes).plus(PortraitPresets.scenes)
 
@@ -338,6 +339,8 @@ object BuiltInPresets {
             Rule("builtin.rule.call", "Incoming call", WhileContext(ContextKey.CALL_RINGING), RuleAction(callIncoming.id)),
             Rule("builtin.rule.call.active", "On a call", WhileContext(ContextKey.CALL_ACTIVE), RuleAction(callActive.id)),
             Rule("builtin.rule.alarm", "Alarm ringing", WhileContext(ContextKey.ALARM_RINGING), RuleAction(MorePresets.alarmBell.id)),
+            // Like Nothing's own: up while the buttons are pressed, following the level live, gone a moment after.
+            Rule("builtin.rule.volume.live", "Volume", WhileContext(ContextKey.VOLUME_CHANGING), RuleAction("builtin.volume.fill", transition = Transition.CUT)),
             Rule("builtin.rule.qr", "Scanning a code", WhileContext(ContextKey.QR_SCANNING), RuleAction("builtin.qr.scan")),
             // One-shots: play once, take over briefly, then whatever was showing comes back.
             oneShot("missed", "Missed call", EventKey.CALL_MISSED, MorePresets.missedCall.id),

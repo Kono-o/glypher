@@ -30,3 +30,12 @@ Still to confirm by eye on the back of the phone: that the physical matrix match
 
 Updating Glypher kills it (`killDueToPackageUpdate`, 02:29:01) while its last frame stays on the LEDs. Nothing OS
 (`com.nothing.thirdparty`) did not bind the toy again until the phone was locked and unlocked (02:34:43). See `ToyStandIn`.
+
+## Which toy is the Always-on Glyph Toy (2026-12-22)
+
+The system only binds a toy service while the always-on display is up, so "bound" can't say whether
+Glypher is picked while the screen is on. `com.nothing.thirdparty` exposes its toy list at
+`content://com.nothing.glyphtoyprovider` (columns include `package_name`, `service_name`, `is_aod`,
+`is_aod_active`); the row with `is_aod_active=1` is the chosen AOD toy. Glypher reads only its own row and
+watches the URI for changes, so picking or unpicking shows at once (`glyph/ToySelection.kt`). If the
+query fails it falls back to the last bind.

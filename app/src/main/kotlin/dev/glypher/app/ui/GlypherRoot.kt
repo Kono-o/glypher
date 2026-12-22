@@ -162,10 +162,10 @@ private fun Navigation(runtime: GlypherRuntime) {
                 if (targetState.second in tabs && initialState.second in tabs) {
                     return@AnimatedContent fadeIn(tween(180)) togetherWith fadeOut(tween(100))
                 }
+                // Pages grow in from the centre and fade; going back, the page shrinks away into the one below.
                 val forward = targetState.first >= initialState.first
-                val dir = if (forward) 1 else -1
-                (slideInHorizontally(tween(260)) { it / 5 * dir } + fadeIn(tween(220))) togetherWith
-                    (slideOutHorizontally(tween(260)) { -it / 5 * dir } + fadeOut(tween(160)))
+                if (forward) (androidx.compose.animation.scaleIn(tween(240), initialScale = 0.94f) + fadeIn(tween(200))) togetherWith fadeOut(tween(140))
+                else fadeIn(tween(200)) togetherWith (androidx.compose.animation.scaleOut(tween(220), targetScale = 0.94f) + fadeOut(tween(160)))
             },
             label = "nav",
         ) { (_, route) ->

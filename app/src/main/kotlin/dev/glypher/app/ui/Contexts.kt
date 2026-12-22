@@ -44,7 +44,7 @@ enum class GlyphContext(
     /** Glyphs with this tag were made for this event and are offered first. */
     override val tag: String = "",
 ) : GlyphEvent {
-    CLOCK("Clock", "Shown when nothing else is happening", SceneCategory.CLOCK, EventGroup.EVERYDAY, null, null),
+    CLOCK("Idle", "When nothing else is happening", SceneCategory.CLOCK, EventGroup.EVERYDAY, null, null),
     CHARGING("Charging", "While the phone is plugged in", SceneCategory.CHARGING, EventGroup.EVERYDAY, "builtin.rule.charging", WhileContext(ContextKey.CHARGING)),
     INCOMING_CALL("Incoming call", "While the phone rings", SceneCategory.CALL, EventGroup.EVERYDAY, "builtin.rule.call", WhileContext(ContextKey.CALL_RINGING)),
     ON_CALL("On a call", "For as long as a call is connected", SceneCategory.IN_CALL, EventGroup.EVERYDAY, "builtin.rule.call.active", WhileContext(ContextKey.CALL_ACTIVE)),
@@ -72,6 +72,7 @@ enum class GlyphContext(
     CHARGER_OUT("Charger disconnected", "Unplugged", SceneCategory.DISCONNECTED, EventGroup.POWER, "builtin.rule.charger.out", OnEvent(EventKey.CHARGER_DISCONNECTED), "charger"),
     BATTERY_FULL("Battery full", "Charged to 100%", SceneCategory.SUCCESS, EventGroup.POWER, "builtin.rule.battery.full", OnEvent(EventKey.BATTERY_FULL), "full"),
     BATTERY_LOW("Battery low", "Dropped to 15%", SceneCategory.ALERT, EventGroup.POWER, "builtin.rule.battery.low", OnEvent(EventKey.BATTERY_LOW), "low"),
+    VOLUME("Volume changed", "Shows the level as you press the buttons", SceneCategory.ALERT, EventGroup.SOUND, "builtin.rule.volume.live", WhileContext(ContextKey.VOLUME_CHANGING), "volume"),
     HEADPHONES_IN("Earphones connected", "Buds in, wired or wireless", SceneCategory.CONNECTED, EventGroup.SOUND, "builtin.rule.headphones.in", OnEvent(EventKey.HEADPHONES_CONNECTED), "earphones"),
     HEADPHONES_OUT("Earphones disconnected", "Taken off or switched off", SceneCategory.DISCONNECTED, EventGroup.SOUND, "builtin.rule.headphones.out", OnEvent(EventKey.HEADPHONES_DISCONNECTED), "earphones"),
     DOWNLOAD_DONE("Download finished", "A progress bar reached the end", SceneCategory.SUCCESS, EventGroup.TIME, "builtin.rule.download.done", OnEvent(EventKey.PROGRESS_DONE), "download"),

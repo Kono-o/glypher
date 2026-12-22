@@ -48,6 +48,7 @@ import dev.glypher.app.ui.GlyphEvent
 import dev.glypher.app.ui.Navigator
 import dev.glypher.app.ui.Page
 import dev.glypher.app.ui.Pill
+import dev.glypher.app.ui.PlayIcon
 import dev.glypher.app.ui.ScenePreview
 import dev.glypher.app.ui.SectionHeader
 import dev.glypher.app.ui.press
@@ -175,56 +176,64 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
     // Leaving must not leave a pretend call behind that outlives its film.
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (film?.isActive == true) { film?.cancel(); runtime.hub.clearSimulation() } } }
 
-    fun title(ruleId: String?) = if (ruleId == null || ruleId == "idle") "Clock" else events.firstOrNull { it.ruleId == ruleId }?.title ?: "Rule"
+    fun title(ruleId: String?) = if (ruleId == null || ruleId == "idle") "Idle" else events.firstOrNull { it.ruleId == ruleId }?.title ?: "Rule"
 
     Page("Simulator", nav::back, actions = {
         if (overrides.isNotEmpty() || battery != null || film != null) Pill("Stop all", primary = true) { stop() }
     }, pinned = {
-        Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().background(GlypherColors.Card, RoundedCornerShape(28.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            MatrixView(director.frame, Modifier.size(148.dp), "Live matrix")
-            Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                val p = director.presentation
-                Text((caption ?: title(p.key)).uppercase(), style = DotStyle.copy(fontSize = 16.sp, letterSpacing = 0.5.sp), color = if (caption != null) GlypherColors.Red else GlypherColors.Muted)
-                Text(scenes[p.sceneId ?: director.decision?.base?.sceneId]?.name ?: "Dark", style = MaterialTheme.typography.titleLarge, color = GlypherColors.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    when {
-                        p.transition != null -> "${Transitions.label(p.transition!!)}${p.fromKey?.let { " from ${title(it)}" }.orEmpty()}"
-                        p.phase == Presenter.Phase.ENTER -> "Intro"
-                        p.phase == Presenter.Phase.EXIT -> "Outro"
-                        else -> "Playing"
-                    },
-                    style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
-                )
-                // The stack as it is right now, top first.
-                val stack = director.trace.filter { it.status == RuleStatus.SHOWING || it.status == RuleStatus.ACTIVE_HIDDEN }
-                Column(Modifier.padding(top = 8.dp).heightIn(min = 46.dp)) {
-                    stack.take(3).forEach { r ->
-                        val lit = r.status == RuleStatus.SHOWING
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(6.dp).background(if (lit) GlypherColors.Red else GlypherColors.Outline, CircleShape))
-                            Text(title(r.ruleId) + if (lit) "" else " · waiting underneath", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = if (lit) GlypherColors.White else GlypherColors.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+        // The matrix centre stage, what it's showing under it, and the stack as small chips.
+        Column(
+            Modifier.padding(horizontal = 16.dp).fillMaxWidth().background(GlypherColors.Card, RoundedCornerShape(28.dp)).padding(vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val p = director.presentation
+            MatrixView(director.frame, Modifier.size(150.dp), "Live matrix")
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (caption != null) Box(Modifier.padding(end = 8.dp).size(7.dp).background(GlypherColors.Red, CircleShape))
+                Text((caption ?: title(p.key)).uppercase(), style = DotStyle.copy(fontSize = 15.sp, letterSpacing = 0.5.sp), color = if (caption != null) GlypherColors.White else GlypherColors.Muted, maxLines = 1)
+            }
+            Text(scenes[p.sceneId ?: director.decision?.base?.sceneId]?.name ?: "Dark", style = MaterialTheme.typography.titleLarge, color = GlypherColors.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val stage = when {
+                p.transition != null -> "${Transitions.label(p.transition!!)}${p.fromKey?.let { " from ${title(it)}" }.orEmpty()}"
+                p.phase == Presenter.Phase.ENTER -> "Intro"
+                p.phase == Presenter.Phase.EXIT -> "Outro"
+                else -> null
+            }
+            Text(stage ?: " ", style = MaterialTheme.typography.bodySmall, color = GlypherColors.Muted)
+            val stack = director.trace.filter { it.status == RuleStatus.SHOWING || it.status == RuleStatus.ACTIVE_HIDDEN }
+            if (stack.isNotEmpty()) Row(
+                Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                stack.forEach { r ->
+                    val lit = r.status == RuleStatus.SHOWING
+                    Row(
+                        Modifier.background(if (lit) GlypherColors.White else GlypherColors.Black, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(title(r.ruleId) + if (lit) "" else " · waiting", style = MaterialTheme.typography.labelMedium, color = if (lit) GlypherColors.Black else GlypherColors.Muted, maxLines = 1)
                     }
-                    if (stack.size > 3) Text("+ ${stack.size - 3} more", style = MaterialTheme.typography.bodySmall, color = GlypherColors.Faint)
                 }
             }
         }
-        Choices(listOf("Films", "Ongoing" + overrides.count { it.value }.let { if (it > 0) " · $it" else "" }, "One-offs"), tab) { tab = it }
+        Choices(listOf("Stories", "Ongoing" + overrides.count { it.value }.let { if (it > 0) " · $it" else "" }, "Moments"), tab) { tab = it }
     }, section = tab) {
         when (tab) {
             0 -> {
                 items(FILMS, key = { it.title }) { f ->
                     val on = playing == f
                     Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth().press(RoundedCornerShape(24.dp), GlypherColors.Card) { if (on) stop() else roll(f) }
-                            .border(1.5.dp, if (on) GlypherColors.Red else GlypherColors.Card, RoundedCornerShape(24.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+                        Modifier.padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth().press(RoundedCornerShape(22.dp), GlypherColors.Card) { if (on) stop() else roll(f) }
+                            .border(1.5.dp, if (on) GlypherColors.Red else GlypherColors.Card, RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(f.title, style = MaterialTheme.typography.titleLarge, color = GlypherColors.White)
-                            Text(if (on) caption.orEmpty() else f.about, style = MaterialTheme.typography.bodyMedium, color = if (on) GlypherColors.Red else GlypherColors.Muted)
+                        Box(Modifier.size(40.dp).background(if (on) GlypherColors.Red else GlypherColors.White, CircleShape), contentAlignment = Alignment.Center) {
+                            PlayIcon(on, if (on) GlypherColors.White else GlypherColors.Black)
                         }
-                        Text(if (on) "Stop" else "Play", style = MaterialTheme.typography.bodyLarge, color = GlypherColors.White)
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text(f.title, style = MaterialTheme.typography.titleMedium, color = GlypherColors.White)
+                            Text(if (on) caption.orEmpty() else f.about, style = MaterialTheme.typography.bodySmall, color = if (on) GlypherColors.Red else GlypherColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 item("values") {
@@ -246,17 +255,28 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
                     val variants = events.filter { it.trigger == OnEvent(EventKey.NOTIFICATION) }.flatMap { m -> profile?.let(m::action)?.variants.orEmpty() }
                     val people = profile?.who.orEmpty().filter { it.enabled && it.isReady && (it.messageSceneId != null || it.signalSceneId != null) }
                     if (variants.isNotEmpty() || people.isNotEmpty()) item("who") {
-                        Text("A notification from…", Modifier.padding(start = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+                        SectionHeader("Messages from")
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            people.forEach { w -> Pill(ruleTitle(w)) { runtime.pretendMessage(w) } }
+                            people.forEach { w ->
+                                // Their picture and name, the way they show up in People & apps.
+                                Row(
+                                    Modifier.press(CircleShape, GlypherColors.Card) { runtime.pretendMessage(w) }.padding(start = 6.dp, end = 16.dp).heightIn(min = 44.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    dev.glypher.app.ui.people.Avatar(w.names.firstOrNull() ?: ruleTitle(w), 32)
+                                    Text(ruleTitle(w), Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelLarge, color = GlypherColors.White)
+                                }
+                            }
                             variants.forEach { v ->
                                 Pill(v.label) { if (v.match == LookVariant.Match.APP) runtime.fire(EventKey.NOTIFICATION, v.value) else runtime.fire(EventKey.NOTIFICATION, person = v.value) }
                             }
                         }
                     }
                 }
-                items(shown.chunked(3), key = { it.first().key }) { row ->
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                shown.groupBy { it.group }.toSortedMap().forEach { (group, inGroup) ->
+                item("g.$group") { SectionHeader(group.title) }
+                items(inGroup.chunked(4), key = { it.first().key }) { row ->
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { m ->
                             val key = (m.trigger as? WhileContext)?.context
                             val on = key != null && overrides[key] == true || m is ConnectedEvent && AppIds.state(m.owner, m.event) in going.apps
@@ -268,23 +288,17 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
                                 }
                                     .border(1.5.dp, if (lit) GlypherColors.Red else if (on) GlypherColors.White else GlypherColors.Card, RoundedCornerShape(22.dp))
                                     .semantics { contentDescription = m.title + if (on) ", on" else "" }
-                                    .graphicsLayer { alpha = if (enabled) 1f else 0.45f }.padding(horizontal = 6.dp, vertical = 12.dp).heightIn(min = 112.dp),
+                                    .graphicsLayer { alpha = if (enabled) 1f else 0.45f }.padding(horizontal = 4.dp, vertical = 10.dp).heightIn(min = 96.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                ScenePreview(scenes[profile?.let(m::sceneId)], t, ctx, 60.dp)
-                                Text(m.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = GlypherColors.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                ScenePreview(scenes[profile?.let(m::sceneId)], t, ctx, 48.dp)
+                                Text(m.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelSmall, color = GlypherColors.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 if (!enabled) Text("OFF", style = MaterialTheme.typography.labelSmall, color = GlypherColors.Muted)
                             }
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                item("hint") {
-                    Text(
-                        if (tab == 1) "Tap to switch one on; tap several to see which one wins. Faded ones are switched off and won't show."
-                        else "Tap to play once. Faded ones are switched off. Some rest for a few seconds between plays.",
-                        Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
-                    )
                 }
             }
         }

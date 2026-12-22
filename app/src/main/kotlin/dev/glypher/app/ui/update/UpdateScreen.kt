@@ -145,7 +145,7 @@ fun UpdateScreen(runtime: GlypherRuntime, nav: Navigator) {
             item("stage") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Stage(runtime, state, party)
-                    Text(
+                    FadeText(
                         when (val s = shown) {
                             null -> "Welcome to ${updater.installed}"
                             is UpdateState.Available -> "Glypher ${s.release.version} is out"
@@ -158,7 +158,7 @@ fun UpdateScreen(runtime: GlypherRuntime, nav: Navigator) {
                         },
                         Modifier.padding(top = 20.dp), style = MaterialTheme.typography.headlineSmall, color = GlypherColors.White, textAlign = TextAlign.Center,
                     )
-                    Text(
+                    FadeText(
                         when (val s = shown) {
                             null -> "Updated from $came. Everything you made is where you left it."
                             is UpdateState.Available -> "You have ${updater.installed}. ${megabytes(s.release.size)} to download."
@@ -173,8 +173,14 @@ fun UpdateScreen(runtime: GlypherRuntime, nav: Navigator) {
                     )
                     val part by animateFloatAsState(if (state is UpdateState.Ready || state is UpdateState.Installing) 1f else (state as? UpdateState.Downloading)?.part ?: 0f, tween(160), label = "part")
                     if (part > 0f || state is UpdateState.Downloading) DotBar(part, Modifier.padding(top = 14.dp))
-                    Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        when (val s = shown) {
+                    androidx.compose.animation.AnimatedContent(
+                        shown, Modifier.padding(top = 20.dp),
+                        transitionSpec = { (androidx.compose.animation.fadeIn(tween(220)) + androidx.compose.animation.scaleIn(tween(220), initialScale = 0.9f)) togetherWith androidx.compose.animation.fadeOut(tween(120)) },
+                        label = "actions",
+                        contentKey = { it?.let { k -> k::class } to (it as? UpdateState.Failed)?.reason },
+                    ) { target ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        when (val s = target) {
                             null -> Pill("Nice", primary = true) { came = null; nav.back() }
                             is UpdateState.Available -> Pill("Download", primary = true) { updater.download(s.release) }
                             is UpdateState.Downloading -> Pill("Stop") { updater.cancel() }
@@ -183,6 +189,7 @@ fun UpdateScreen(runtime: GlypherRuntime, nav: Navigator) {
                             UpdateState.Checking, is UpdateState.Installing -> Unit
                             else -> Pill("Check again") { updater.check() }
                         }
+                    }
                     }
                 }
             }
@@ -330,4 +337,18 @@ private fun Confetti(modifier: Modifier) {
             }
         }
     }
+}
+
+
+/** Words that cross-fade and lift a little when they change, instead of snapping. */
+@Composable
+private fun FadeText(text: String, modifier: Modifier, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, textAlign: TextAlign) {
+    androidx.compose.animation.AnimatedContent(
+        text, modifier,
+        transitionSpec = {
+            (androidx.compose.animation.fadeIn(tween(240, 60)) + androidx.compose.animation.slideInVertically(tween(260)) { it / 3 }) togetherWith
+                (androidx.compose.animation.fadeOut(tween(140)) + androidx.compose.animation.slideOutVertically(tween(200)) { -it / 4 })
+        },
+        contentAlignment = Alignment.Center, label = "words",
+    ) { Text(it, style = style, color = color, textAlign = textAlign) }
 }

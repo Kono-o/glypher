@@ -22,7 +22,8 @@ import kotlin.math.sqrt
  * leave plenty of darkness between them.
  */
 internal object SignalPresets {
-    private const val STEP = 50
+    private const val STEP = 40
+    private const val TRAIL = 0.45
 
     /** Is the LED at ([x], [y]) lit, [t] seconds in? */
     fun interface Shape { fun lit(x: Int, y: Int, t: Double): Boolean }
@@ -31,9 +32,12 @@ internal object SignalPresets {
         val out = ArrayList<FrameData>()
         var last: Frame? = null
         var held = 0
+        // What just went out lingers for a moment at half, then a quarter: a soft trail behind every move.
+        var glow = IntArray(MatrixSpec.CELLS)
         for (k in 0 until (seconds * 1000 / STEP).roundToInt()) {
             val t = k * STEP / 1000.0 + 1e-6
-            val f = Frame.of(IntArray(MatrixSpec.CELLS) { if (shape.lit(it % 13, it / 13, t)) 255 else 0 })
+            glow = IntArray(MatrixSpec.CELLS) { if (shape.lit(it % 13, it / 13, t)) 255 else (glow[it] * TRAIL).toInt().let { v -> if (v < 40) 0 else v } }
+            val f = Frame.of(glow.copyOf())
             if (f == last) { held += STEP; continue }
             last?.let { out += fd(it, held) }
             last = f; held = STEP

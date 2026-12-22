@@ -5,7 +5,7 @@
 <h3 align="center">A studio, a toy box and a brain for the Glyph Matrix<br>of the Nothing Phone (4a) Pro</h3>
 
 <p align="center">
-  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/badge/release-v0.0.5-f63535?style=flat-square&labelColor=111" alt="Latest release v0.0.5"></a>
+  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/badge/release-v0.0.6-f63535?style=flat-square&labelColor=111" alt="Latest release v0.0.6"></a>
   <a href="https://github.com/Kono-o/glypher/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/Kono-o/glypher/android.yml?style=flat-square&labelColor=111&label=tests" alt="Tests"></a>
   <a href="https://github.com/Kono-o/glypher/releases"><img src="https://img.shields.io/github/downloads/Kono-o/glypher/total?style=flat-square&color=333&labelColor=111" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-333?style=flat-square&labelColor=111" alt="MIT licence"></a>
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#install"><b>Install v0.0.5</b></a> ·
+  <a href="#install"><b>Install v0.0.6</b></a> ·
   <a href="#events">Events</a> ·
   <a href="#people--apps">People &amp; apps</a> ·
   <a href="#animals">Animals</a> ·
@@ -141,13 +141,13 @@ version, and you can switch that off. [More](PRIVACY.md)
 **Glypher Connect** puts your own app on the matrix. Say what happens, and Glypher shows it: your events, your live
 values, and glyphs you design in Studio, with all the effects and transitions on this page.
 
-<table align="center">
+<table align="center" width="100%">
   <tr align="center">
-    <td><img src="guide/src/media/reps_lifting.gif" alt="A barbell going up and down over a rep counter" width="120"><br>Working out</td>
-    <td><img src="guide/src/media/reps_rest_ring.gif" alt="A ring that empties around the seconds left" width="120"><br>Resting</td>
-    <td><img src="guide/src/media/download.gif" alt="Liquid rising behind a percentage" width="120"><br>Downloading</td>
-    <td><img src="guide/src/media/coffee.gif" alt="A steaming cup that slowly empties" width="120"><br>Brewing</td>
-    <td><img src="guide/src/media/route.gif" alt="A route drawing itself, then its distance" width="120"><br>Arrived</td>
+    <td width="20%"><img src="guide/src/media/reps_lifting.gif" alt="A barbell going up and down over a rep counter" width="100%"><br>Workout</td>
+    <td width="20%"><img src="guide/src/media/reps_rest_ring.gif" alt="A ring that empties around the seconds left" width="100%"><br>Resting</td>
+    <td width="20%"><img src="guide/src/media/download.gif" alt="Liquid rising behind a percentage" width="100%"><br>Downloading</td>
+    <td width="20%"><img src="guide/src/media/coffee.gif" alt="A steaming cup that slowly empties" width="100%"><br>Brewing</td>
+    <td width="20%"><img src="guide/src/media/route.gif" alt="A route drawing itself, then its distance" width="100%"><br>Arrived</td>
   </tr>
 </table>
 

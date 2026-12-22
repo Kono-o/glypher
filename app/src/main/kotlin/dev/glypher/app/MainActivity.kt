@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     // matrix only if Glypher is the active Always-on Glyph Toy, or while a toy is being played.
     override fun onStart() {
         super.onStart()
+        runtime.recheckToy()
         started++
         runtime.hold(holder)
         runtime.toys.resume()
@@ -57,4 +58,5 @@ class MainActivity : ComponentActivity() {
     private companion object {
         var started = 0
     }
+
 }

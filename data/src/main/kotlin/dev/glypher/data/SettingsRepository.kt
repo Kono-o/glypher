@@ -40,6 +40,8 @@ data class GlypherSettings(
     /** Laid over every glyph unless an event has its own. */
     val effect: LayerEffect? = null,
     val toyHaptics: Boolean = true,
+    /** Dim the matrix in the dark and brighten it in daylight, from the light sensor. */
+    val autoDim: Boolean = false,
     /** Look for a new version when the app opens, at most once a day. */
     val autoUpdate: Boolean = true,
     /** Media apps switched on or off for the music event, on top of `MediaPlayers`' lists. */
@@ -69,6 +71,7 @@ class SettingsRepository(private val context: Context) {
         val clockFormat = stringPreferencesKey("clock_format")
         val effect = stringPreferencesKey("effect")
         val toyHaptics = booleanPreferencesKey("toy_haptics")
+        val autoDim = booleanPreferencesKey("auto_dim")
         val autoUpdate = booleanPreferencesKey("auto_update")
         val mediaApps = stringPreferencesKey("media_apps")
         val automation = booleanPreferencesKey("automation")
@@ -150,6 +153,7 @@ class SettingsRepository(private val context: Context) {
             val e = next.effect
             if (e == null) p.remove(Keys.effect) else p[Keys.effect] = "${e.kind.name} ${e.amount} ${e.periodMs} ${e.size} ${e.angle}"
             p[Keys.toyHaptics] = next.toyHaptics
+            p[Keys.autoDim] = next.autoDim
             p[Keys.autoUpdate] = next.autoUpdate
             p[Keys.automation] = next.automation
             p[Keys.lightsSeen] = next.lightsSeen
@@ -177,6 +181,7 @@ class SettingsRepository(private val context: Context) {
                 }
             },
             toyHaptics = this[Keys.toyHaptics] ?: d.toyHaptics,
+            autoDim = this[Keys.autoDim] ?: d.autoDim,
             autoUpdate = this[Keys.autoUpdate] ?: d.autoUpdate,
             automation = this[Keys.automation] ?: d.automation,
             lightsSeen = this[Keys.lightsSeen] ?: d.lightsSeen,

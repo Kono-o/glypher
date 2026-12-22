@@ -143,6 +143,7 @@ private fun Library(runtime: GlypherRuntime, nav: Navigator, onOpen: (Scene) -> 
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         ScenePreview(scene, t, ctx, 112.dp)
+                        dev.glypher.app.ui.KindTag(scene.category, Modifier.padding(top = 8.dp))
                         Text(scene.name, Modifier.padding(top = 10.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                         Text(
                             AppIds.ownerOf(scene.id)?.let { o -> (ConnectedEvent.names[o] ?: o) + if (mine) "" else " · Remix" } ?: if (!mine) "${categoryTitle(scene.category)} · Remix" else "My glyph",

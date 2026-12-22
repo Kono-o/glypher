@@ -3,7 +3,22 @@
 Versions follow [semantic versioning](https://semver.org). The notes of each GitHub release are
 what the app shows on its Updates page.
 
-## Unreleased
+## 0.0.6 (2026-12-22)
+
+- **Volume on the matrix**, the way Nothing does it: press the buttons and the level shows at once, follows every press live, and goes a moment after the last. Seven looks to pick from
+- **Brightness on Home**: three segments to tap or drag, with **auto dimming** that follows the room light
+- **Knows when Glyph is set**: the Home button says "Glyph is set" the moment Glypher is picked as the Always-on Glyph Toy, and "Enable Glyph" (straight to the toy list) when it isn't
+- **Notifications fade** in and out quickly on top instead of popping in
+- **Clock is now Idle**, with nine new idle animations, and every glyph says what it is: pop-up, sticky, idle or picture
+- **New charger glyphs** for USB-C, wall plugs, three-pin, the car, wireless pads, magnets and power banks, and **battery saver** glyphs for on and off
+- **Ringtones and notifications** move more smoothly with soft trails, and people and app pictures have depth
+- **People & apps** follow renamed contacts, and have their own transitions
+- **Flow** has a Style tab for the default transition, effect, smoothness and refresh; arrows show which way things flow
+- **Events**: in and out transitions sit above the intro and outro, playing live; + Event, filters with search that opens in place, and one button for all connected apps
+- **Simulator** redone around the live matrix, with stories, ongoing states and moments by group
+- **Studio**: a brightness control for each layer, and glyph type tags
+- **Light or dark app icon**, picked in Hub
+- Calmer pages that grow in from the centre, boxes that grow and shrink smoothly, icons on menus, and fewer explanations in the way
 
 - **Glypher Connect**: other apps can bring their own events, live values and glyphs, like a workout app showing your reps and counting down your rest. Nothing shows until you allow the app, and you can change every glyph and transition it brings. Connected apps sit on Home as a row of icons; tap one for its events and glyphs. While an app's event shows, its icon is beside the event's name
 - **Projects**: make your own events and values and set them off from Tasker, Home Assistant or adb, or export them as the file an app developer needs

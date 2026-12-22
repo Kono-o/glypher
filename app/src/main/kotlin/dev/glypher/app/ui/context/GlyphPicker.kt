@@ -39,7 +39,14 @@ import dev.glypher.engine.GlypherRuntime
 @Composable
 internal fun FullDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Column(Modifier.fillMaxSize().background(GlypherColors.Black).systemBarsPadding().imePadding()) { content() }
+        // Grows in from the centre with a fade, like the pages do.
+        val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
+        androidx.compose.animation.AnimatedVisibility(
+            shown,
+            enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(220), initialScale = 0.94f) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
+        ) {
+            Column(Modifier.fillMaxSize().background(GlypherColors.Black).systemBarsPadding().imePadding()) { content() }
+        }
     }
 }
 
@@ -60,7 +67,7 @@ internal fun GlyphPickerDialog(runtime: GlypherRuntime, title: String, category:
     val shown = remember(scenes, query, filter) {
         ordered(scenes, category, tag).filter { s ->
             val mine = !AppIds.isReadOnly(s.id)
-            val fits = filter != 0 || query.isNotBlank() || category == null || mine || s.category == category || tag in s.tags
+            val fits = filter != 0 || query.isNotBlank() || category == null || mine || s.category == category || (category == SceneCategory.CLOCK && s.category == SceneCategory.AMBIENT) || tag in s.tags
             fits && (filter != 1 || mine) && listOf(s.name, s.description, s.tags.joinToString(" ")).any { it.contains(query.trim(), true) }
         }
     }
@@ -74,7 +81,7 @@ internal fun GlyphPickerDialog(runtime: GlypherRuntime, title: String, category:
     }) {
         itemsIndexed(shown, key = { _, s -> s.id }) { i, s ->
             Box(Modifier.padding(horizontal = 16.dp, vertical = 1.dp)) {
-                RadioRow(groupShape(i, shown.size), s.name, s.description, s.id == selected, { ScenePreview(s, t, ctx, 58.dp) }) { onPick(s) }
+                RadioRow(groupShape(i, shown.size), s.name, dev.glypher.app.ui.glyphKind(s.category) + " · " + s.description, s.id == selected, { ScenePreview(s, t, ctx, 58.dp) }) { onPick(s) }
             }
         }
     }

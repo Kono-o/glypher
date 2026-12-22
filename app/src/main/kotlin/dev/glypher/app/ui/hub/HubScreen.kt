@@ -1,4 +1,19 @@
 package dev.glypher.app.ui.hub
+import dev.glypher.app.ui.press
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.sp
+import dev.glypher.app.ui.TransitionPreview
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+
+import androidx.compose.foundation.layout.fillMaxSize
 
 import dev.glypher.app.ui.ChoiceRow
 import androidx.compose.foundation.layout.Spacer
@@ -47,16 +62,16 @@ fun HubScreen(runtime: GlypherRuntime, nav: Navigator) {
     fun update(f: (GlypherSettings) -> GlypherSettings) = scope.launch { runtime.settings.update(f) }
 
     Page(title = "Hub", onBack = null) {
-        item("setup") { dev.glypher.app.ui.setup.SetupSection(runtime) }
-        item("lights") {
+        item("setup") {
             val lights = rememberLights()
             val on = lights.values.count { it == NothingLight.State.ON }
             val check = lights.values.count { it == NothingLight.State.UNKNOWN }
-            SectionHeader("Nothing's lights")
-            Group(listOf { shape: Shape ->
+            // Nothing's own lights are the last thing to set up: switch off what would play over Glypher.
+            dev.glypher.app.ui.setup.SetupSection(runtime, listOf { shape: Shape ->
                 NavRow(
-                    shape, if (on > 0) "$on can play over Glypher" else if (check > 0) "$check to check yourself" else "None in the way",
-                    if (on > 0) lights.filterValues { it == NothingLight.State.ON }.keys.joinToString { it.title } + ". See how to switch them off" else "The phone's own ringtone, notification and charging lights",
+                    shape, "Nothing's lights",
+                    if (on > 0) lights.filterValues { it == NothingLight.State.ON }.keys.joinToString { it.title } + " can play over Glypher" else if (check > 0) "$check to check yourself" else "None in the way",
+                    trailing = if (on == 0 && check == 0) "On" else null,
                 ) { nav.go(Routes.LIGHTS) }
             })
         }
@@ -67,74 +82,30 @@ fun HubScreen(runtime: GlypherRuntime, nav: Navigator) {
                 NavRow(shape, if (v.glyphs == 0) "Import, bring back" else if (v.glyphs == 1) "1 glyph" else "${v.glyphs} glyphs", v.problem ?: if (v.glyphs == 0) "Add .glypher files, or glyphs from an earlier install" else "Saved in ${v.folder}. Import, export, delete") { nav.go(Routes.FILES) }
             })
         }
-        item(key = "output") {
-            SectionHeader("Matrix")
-            Group(
-                listOf(
-                    { shape: Shape ->
-                        SliderRow(shape, "Brightness", "${(s.brightness * 100).toInt()}%", s.brightness, 0.05f..1f) { v -> update { it.copy(brightness = v) } }
-                    },
-                    { shape: Shape ->
-                        SliderRow(shape, "Smoothness", "${s.maxFps} fps", s.maxFps.toFloat(), 1f..60f) { v -> update { it.copy(maxFps = v.toInt()) } }
-                    },
-                    { shape: Shape ->
-                        SliderRow(
-                            shape, "Refresh interval", if (s.reassertMs == 0) "off" else "every ${s.reassertMs / 1000.0}s", s.reassertMs.toFloat(), 0f..10_000f,
-                            hint = "Re-sends the picture after Nothing's own lights may have covered it",
-                        ) { v -> update { it.copy(reassertMs = (v / 500).toInt() * 500) } }
-                    },
-                ),
-            )
-        }
-        item(key = "clock") {
-            SectionHeader("Clock")
-            Group(
-                listOf { shape: Shape ->
-                    ChoiceRow(shape, "Time format", listOf("12-hour" to ClockFormat.H12, "24-hour" to ClockFormat.H24, "Auto" to ClockFormat.SYSTEM), s.clockFormat) { f -> update { it.copy(clockFormat = f) } }
-                },
-            )
-        }
-        item(key = "transitions") {
-            val t = rememberPreviewTime()
-            val ctx = rememberPreviewContext(runtime)
-            SectionHeader("Transitions")
-            Text(
-                "How one glyph hands over to the next, e.g. from the clock to charging. Each event can pick its own.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = GlypherColors.Muted,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
-            )
-            TransitionPicker(s.transition, t, ctx, s.transitionMs.toLong(), includeDefault = false, defaultKind = s.transition) { kind ->
-                update { it.copy(transition = kind) }
-            }
-            Spacer(Modifier.height(10.dp))
-            Group(
-                listOf { shape: Shape ->
-                    SliderRow(shape, "Duration", "%.2fs".format(s.transitionMs / 1000f), s.transitionMs.toFloat(), 150f..1_500f) { v ->
-                        update { it.copy(transitionMs = (v / 50).toInt() * 50) }
-                    }
-                },
-            )
-        }
-        item(key = "effects") {
-            SectionHeader("Effects")
-            Text(
-                "A finishing touch laid over every glyph. Each event can have its own, or none.",
-                style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
-            )
-            EffectPicker(s.effect, rememberPreviewTime(), rememberPreviewContext(runtime)) { e -> update { it.copy(effect = e) } }
-        }
-        item(key = "toys") {
-            SectionHeader("Toys")
-            Group(listOf { shape: Shape -> dev.glypher.app.ui.ToggleRow(shape, "Vibration", "Feel the dice land and the compass tick", s.toyHaptics) { on -> update { it.copy(toyHaptics = on) } } })
-        }
         item(key = "connect") {
             SectionHeader("Connected apps")
             val apps by runtime.packs.apps.collectAsStateWithLifecycle()
             Group(listOf { shape: Shape ->
                 val on = apps.values.count { !it.isProject && it.isOn }
-                NavRow(shape, "Apps and projects", if (on == 0) "Let other apps light the matrix, or make a pack for yours" else "$on ${if (on == 1) "app" else "apps"} connected") { nav.go(Routes.CONNECT) }
+                val shown = apps.values.filter { !it.isProject }.take(4)
+                NavRow(
+                    shape, "Apps and projects", if (on == 0) "Let other apps light the matrix, or make a pack for yours" else "$on ${if (on == 1) "app" else "apps"} connected",
+                    // The apps themselves, overlapping a little, in place of a generic icon.
+                    leading = if (shown.isEmpty()) null else ({
+                        Box(Modifier.width((22 + 16 * (shown.size - 1)).dp).height(34.dp)) {
+                            shown.forEachIndexed { i, app ->
+                                Box(Modifier.offset(x = (16 * i).dp).align(Alignment.CenterStart).size(26.dp).background(GlypherColors.Card, CircleShape).padding(2.dp)) {
+                                    dev.glypher.app.ui.connect.AppIcon(app.owner, 22, app.pack.name)
+                                }
+                            }
+                        }
+                    }),
+                ) { nav.go(Routes.CONNECT) }
             })
+        }
+        item(key = "icon") {
+            SectionHeader("App icon")
+            AppIconChoice()
         }
         item(key = "updates") {
             SectionHeader("Updates")
@@ -189,5 +160,105 @@ private fun DataRow(shape: Shape, label: String, value: String) {
     RowSurface(shape, onClick = null, minHeight = 56.dp) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = GlypherColors.Muted, modifier = Modifier.weight(0.4f))
         Text(value, style = MaterialTheme.typography.labelMedium, color = GlypherColors.White, modifier = Modifier.weight(0.6f))
+    }
+}
+
+
+/** The look every glyph change and every glyph gets unless it picks its own: shown in Flow, under Style. */
+@Composable
+fun DefaultStyle(runtime: GlypherRuntime) {
+    val scope = rememberCoroutineScope()
+    val s by runtime.settings.settings.collectAsStateWithLifecycle(GlypherSettings())
+    fun update(f: (GlypherSettings) -> GlypherSettings) = scope.launch { runtime.settings.update(f) }
+    val t = rememberPreviewTime()
+    val ctx = rememberPreviewContext(runtime)
+    val effect = s.effect
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 36.dp)) {
+        item("preview") {
+            // Everything below, playing at once: the clock handing over to charging and back, with the effect on top.
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(150.dp).background(GlypherColors.Card, CircleShape), contentAlignment = Alignment.Center) {
+                    val glow = effect?.let { e -> dev.glypher.core.render.BuiltInPresets.clock.let { c -> c.copy(layers = c.layers.map { l -> l.copy(effects = l.effects + e) }) } }
+                    TransitionPreview(s.transition, t, ctx, s.transitionMs.toLong(), 136.dp, glow ?: dev.glypher.core.render.BuiltInPresets.clock, dev.glypher.core.render.BuiltInPresets.charging)
+                }
+                Text(
+                    dev.glypher.core.render.Transitions.label(s.transition) + " · " + "%.2fs".format(s.transitionMs / 1000f) + (effect?.let { " · " + it.kind.name.lowercase().replaceFirstChar(Char::uppercase) } ?: ""),
+                    Modifier.padding(top = 10.dp), style = dev.glypher.app.ui.theme.DotStyle.copy(fontSize = 13.sp), color = GlypherColors.Muted,
+                )
+            }
+        }
+        item("transitions") {
+            SectionHeader("Transition")
+            TransitionPicker(s.transition, t, ctx, s.transitionMs.toLong(), includeDefault = false, defaultKind = s.transition) { kind -> update { it.copy(transition = kind) } }
+            Spacer(Modifier.height(10.dp))
+            Group(listOf { shape: Shape ->
+                SliderRow(shape, "Duration", "%.2fs".format(s.transitionMs / 1000f), s.transitionMs.toFloat(), 150f..1_500f) { v -> update { it.copy(transitionMs = (v / 50).toInt() * 50) } }
+            })
+        }
+        item("effects") {
+            SectionHeader("Effect")
+            EffectPicker(effect, t, ctx) { e -> update { it.copy(effect = e) } }
+            if (effect != null) {
+                Spacer(Modifier.height(10.dp))
+                Group(listOf(
+                    { shape: Shape -> SliderRow(shape, "Strength", "${(effect.amount * 100).toInt()}%", effect.amount, 0.05f..1f) { v -> update { it.copy(effect = effect.copy(amount = v)) } } },
+                    { shape: Shape -> SliderRow(shape, "Speed", "%.1fs".format(effect.periodMs / 1000f), effect.periodMs.toFloat(), 200f..4_000f) { v -> update { it.copy(effect = effect.copy(periodMs = (v / 100).toInt() * 100)) } } },
+                    { shape: Shape -> SliderRow(shape, "Size", "${(effect.size * 100).toInt()}%", effect.size, 0.1f..1f) { v -> update { it.copy(effect = effect.copy(size = v)) } } },
+                ))
+            }
+        }
+        item("motion") {
+            SectionHeader("Motion")
+            Group(listOf(
+                { shape: Shape -> SliderRow(shape, "Smoothness", "${s.maxFps} fps", s.maxFps.toFloat(), 1f..60f) { v -> update { it.copy(maxFps = v.toInt()) } } },
+                { shape: Shape ->
+                    SliderRow(shape, "Refresh interval", if (s.reassertMs == 0) "off" else "every ${s.reassertMs / 1000.0}s", s.reassertMs.toFloat(), 0f..10_000f) { v -> update { it.copy(reassertMs = (v / 500).toInt() * 500) } }
+                },
+            ))
+        }
+        item("toys") {
+            SectionHeader("Toys")
+            Group(listOf { shape: Shape -> dev.glypher.app.ui.ToggleRow(shape, "Vibration", "Feel the dice land and the compass tick", s.toyHaptics) { on -> update { it.copy(toyHaptics = on) } } })
+        }
+    }
+}
+
+
+/** Dark or light launcher icon: two aliases of the main screen, one switched on at a time. */
+@Composable
+private fun AppIconChoice() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pm = context.packageManager
+    fun alias(name: String) = android.content.ComponentName(context, "dev.glypher.app.$name")
+    var light by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(pm.getComponentEnabledSetting(alias("IconLight")) == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+    }
+    fun pick(toLight: Boolean) {
+        if (toLight == light) return
+        val on = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        val off = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        // The one being switched on goes first, so there is never a moment without an icon.
+        pm.setComponentEnabledSetting(alias(if (toLight) "IconLight" else "IconDark"), on, android.content.pm.PackageManager.DONT_KILL_APP)
+        pm.setComponentEnabledSetting(alias(if (toLight) "IconDark" else "IconLight"), off, android.content.pm.PackageManager.DONT_KILL_APP)
+        light = toLight
+    }
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        listOf(false to dev.glypher.app.R.mipmap.ic_launcher, true to dev.glypher.app.R.mipmap.ic_launcher_inverted).forEach { (isLight, res) ->
+            val chosen = isLight == light
+            val border by androidx.compose.animation.animateColorAsState(if (chosen) GlypherColors.White else GlypherColors.Card, label = "icon")
+            androidx.compose.foundation.layout.Column(
+                Modifier.weight(1f).press(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), GlypherColors.Card) { pick(isLight) }
+                    .border(2.dp, border, androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).padding(vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val bitmap = androidx.compose.runtime.remember(res) {
+                    androidx.core.content.ContextCompat.getDrawable(context, res)?.let { d ->
+                        android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888).also { b -> d.setBounds(0, 0, 192, 192); d.draw(android.graphics.Canvas(b)) }.asImageBitmap()
+                    }
+                }
+                bitmap?.let { androidx.compose.foundation.Image(it, null, Modifier.size(64.dp).clip(CircleShape)) }
+                Text(if (isLight) "Light" else "Dark", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelLarge, color = if (chosen) GlypherColors.White else GlypherColors.Muted)
+            }
+        }
     }
 }

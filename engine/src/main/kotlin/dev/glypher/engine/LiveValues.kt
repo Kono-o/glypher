@@ -33,7 +33,8 @@ class LiveValues(private val context: Context) : (String) -> String? {
     override fun invoke(name: String): String? {
         if (name !in NAMES) return null
         val now = SystemClock.elapsedRealtime()
-        cache[name]?.let { (at, value) -> if (now - at < 950) return value }
+        // Volume is cheap to read and has to follow the buttons at once.
+        if (name != "volume.percent") cache[name]?.let { (at, value) -> if (now - at < 950) return value }
         return (try { read(name, now) } catch (e: RuntimeException) { null }).also { cache[name] = now to it }
     }
 

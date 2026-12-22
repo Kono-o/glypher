@@ -294,3 +294,46 @@ class DeviceStateSource : ContextSource {
         )
     }
 }
+
+/** The media volume moving, by the buttons or any app. The level itself is read live as `{volume.percent}`. */
+class VolumeSource : ContextSource {
+    override val name = "Volume"
+    private var receiver: BroadcastReceiver? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var settle: Runnable? = null
+
+    override fun start(context: Context, hub: ContextHub) {
+        val done = Runnable { hub.setActive(ContextKey.VOLUME_CHANGING, false) }
+        settle = done
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                if (intent.getIntExtra(EXTRA_STREAM, -1) != AudioManager.STREAM_MUSIC) return
+                val now = intent.getIntExtra(EXTRA_VALUE, -1)
+                val before = intent.getIntExtra(EXTRA_PREVIOUS, -1)
+                // Fired again for the same level when another app touches the stream; only real moves count.
+                if (now < 0 || now == before) return
+                // Stays up while presses keep coming, and lets go a moment after the last.
+                handler.removeCallbacks(done)
+                hub.setActive(ContextKey.VOLUME_CHANGING, true)
+                handler.postDelayed(done, HOLD_MS)
+            }
+        }
+        receiver = r
+        ContextCompat.registerReceiver(context, r, IntentFilter(ACTION), ContextCompat.RECEIVER_EXPORTED)
+    }
+
+    override fun stop(context: Context) {
+        receiver?.let { safely("unregister $name") { context.unregisterReceiver(it) } }
+        receiver = null
+        settle?.let(handler::removeCallbacks)
+    }
+
+    private companion object {
+        const val HOLD_MS = 1_400L
+        // Sent by the system to everyone; the names have been stable since Android 4 but aren't in the SDK.
+        const val ACTION = "android.media.VOLUME_CHANGED_ACTION"
+        const val EXTRA_STREAM = "android.media.EXTRA_VOLUME_STREAM_TYPE"
+        const val EXTRA_VALUE = "android.media.EXTRA_VOLUME_STREAM_VALUE"
+        const val EXTRA_PREVIOUS = "android.media.EXTRA_PREV_VOLUME_STREAM_VALUE"
+    }
+}

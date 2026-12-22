@@ -128,8 +128,8 @@ class Compositor(
             val ms = lengthOf(tr)
             if (end != null && end - tl < ms) px = Transitions.mix(tr.kind, Frame.of(px), Frame.BLANK, 1 - (end - tl).toFloat() / ms, glow = false).toIntArray()
         }
-        val opacity = (layer.opacity * pose.opacity).coerceIn(0f, 1f)
-        for (i in acc.indices) acc[i] = combine(layer.blend, acc[i], (px[i] * opacity).toInt())
+        val opacity = (layer.opacity * pose.opacity).coerceIn(0f, 1f) * layer.brightness.coerceIn(0.1f, 2f)
+        for (i in acc.indices) acc[i] = combine(layer.blend, acc[i], (px[i] * opacity).toInt().coerceAtMost(255))
     }
 
     private fun placed(buf: MutableFrame, spec: Layer, pose: Motion.Pose): IntArray {
@@ -169,12 +169,12 @@ class Compositor(
     }
 
     private fun blend(acc: IntArray, layer: MutableFrame, spec: Layer, pose: Motion.Pose) {
-        val opacity = (spec.opacity * pose.opacity).coerceIn(0f, 1f)
+        val opacity = (spec.opacity * pose.opacity).coerceIn(0f, 1f) * spec.brightness.coerceIn(0.1f, 2f)
         val tf = transformOf(spec, pose)
         for (y in 0 until MatrixSpec.SIZE) for (x in 0 until MatrixSpec.SIZE) {
             val i = MatrixSpec.index(x, y)
             val (sx, sy) = sourceCoords(x, y, tf)
-            val src = (layer[sx, sy] * opacity).toInt()
+            val src = (layer[sx, sy] * opacity).toInt().coerceAtMost(255)
             acc[i] = combine(spec.blend, acc[i], src)
         }
     }
