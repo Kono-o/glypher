@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- This module was also published with a richer model, Gradle metadata,  -->
+  <!-- which should be used instead. Do not delete the following line which  -->
+  <!-- is to indicate to Gradle or any Gradle module metadata file consumer  -->
+  <!-- that they should prefer consuming it instead. -->
+  <!-- do_not_remove: published-with-gradle-metadata -->
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>dev.glypher</groupId>
+  <artifactId>connect</artifactId>
+  <version>1.1.0</version>
+  <packaging>aar</packaging>
+  <name>Glypher Connect</name>
+  <description>Show your app's events on the Glyph Matrix of the Nothing Phone (4a) Pro, through Glypher</description>
+  <url>https://kono-o.github.io/glypher/</url>
+  <licenses>
+    <license>
+      <name>MIT</name>
+      <url>https://github.com/Kono-o/glypher/blob/main/LICENSE</url>
+    </license>
+  </licenses>
+  <scm>
+    <url>https://github.com/Kono-o/glypher</url>
+  </scm>
+</project>

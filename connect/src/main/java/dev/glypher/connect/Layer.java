@@ -235,6 +235,9 @@ public final class Layer {
 
     public Layer opacity(float opacity) { put(json, "opacity", round(opacity)); return this; }
 
+    /** Plays the layer's animation and keyframes backwards. Since 1.1.0. */
+    public Layer reverse() { put(json, "reverse", true); return this; }
+
     public Layer blend(Blend blend) { put(json, "blend", blend.name()); return this; }
 
     /** Moves it by so many LEDs; negative is left and up. */

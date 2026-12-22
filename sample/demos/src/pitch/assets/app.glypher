@@ -5,6 +5,7 @@
  "name": "Pitch",
  "about": "Live football scores",
  "author": "Glypher demo",
+ "website": "https://kono-o.github.io/glypher/",
  "events": [
   {
    "id": "goal",
@@ -36,14 +37,18 @@
    "name": "Home",
    "kind": "number",
    "sample": "2",
-   "max": 20
+   "max": 20,
+   "about": "Goals scored by the home side",
+   "unit": "goals"
   },
   {
    "id": "away",
    "name": "Away",
    "kind": "number",
    "sample": "1",
-   "max": 20
+   "max": 20,
+   "about": "Goals scored by the visitors",
+   "unit": "goals"
   }
  ],
  "glyphs": [

@@ -189,7 +189,7 @@ The rule engine stays derived-state (it says *what* should show); the presenter,
 - Every hand-over (different rule, different glyph for the same rule, end of an outro, from/to
   dark) runs a `Transition` (`Transitions.mix`, a pure function of two frames and progress). The
   effect is, in order: `Profile.routes[destination][source]` (set in Flow, one direction
-  only), the outgoing rule's `exitTransition` if that event is over, the incoming rule's transition, the setting (default Dissolve, 450 ms). `AUTO` means
+  only), the outgoing rule's `exitTransition` if that event is over, the incoming rule's transition, the setting (default Fade, 450 ms). An intro hands over to its main glyph with a fade unless `introHandover` says otherwise. `AUTO` means
   "next in line". `Status.fromKey` names the source while a hand-over runs.
 - An outro plays only if the outgoing rule is no longer active *and* the next target is lower
   priority; an incoming call never waits. A more important target interrupts an outro; the

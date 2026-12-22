@@ -78,6 +78,8 @@ data class Layer(
     val exit: LayerTransition? = null,
     /** Playback speed of the layer's own animation (1 = as made). */
     val speed: Float = 1f,
+    /** Play the layer's own animation and its keyframes backwards. */
+    val reverse: Boolean = false,
 )
 
 /** Any hand-over effect, used between "nothing" and the layer. */
@@ -416,6 +418,34 @@ enum class GeneratorKind {
     BLOOM,
     /** A square tunnel rushing past. params: periodMs, count (sides). */
     TUNNEL,
+    /** Puffs rising, widening and thinning. params: periodMs, count, wind. */
+    SMOKE,
+    /** Layers of stars drifting sideways, twinkling. params: periodMs, count. */
+    STARFIELD,
+    /** Now and then a star shooting across. params: periodMs, count. */
+    SHOOTING_STARS,
+    /** Motes wandering in a draught, now and then catching the light. params: periodMs, count. */
+    DUST,
+    /** Drops landing, each spreading a ring. params: periodMs, count. */
+    PUDDLE,
+    /** Molecules bouncing round a box. params: periodMs, count, speed. */
+    GAS,
+    /** Water pouring from the top, splashing at the bottom. params: periodMs, count, width. */
+    WATERFALL,
+    /** Sparks raining from a point and skittering along the bottom. params: periodMs, count. */
+    WELDING,
+    /** Charge drawn in to the middle until it flashes. params: periodMs, count. */
+    CHARGE,
+    /** Packets of charge climbing up wires. params: periodMs, lanes. */
+    CURRENT,
+    /** Particles circling a drain. params: periodMs, count. */
+    WHIRLPOOL,
+    /** Petals drifting down, turning. params: periodMs, count, wind. */
+    PETALS,
+    /** Comets on tilted ellipses. params: periodMs, count. */
+    COMETS,
+    /** Soft rings breathing out from the middle. params: periodMs, rings. */
+    PULSE_RINGS,
 }
 
 /** Reserved for the scripting milestone (sandboxed QuickJS). Renders blank until implemented. */

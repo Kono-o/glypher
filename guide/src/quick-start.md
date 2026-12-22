@@ -8,7 +8,8 @@ A **pack** is one file with everything your app can show. You make it on the pho
 
 1. Open **Hub › Connected apps › New project** and give it your app's name.
 2. On **Events**, tap **+ Moment** and call it `Hello`. Its id, `hello`, is shown underneath. That's what your code will say.
-3. Tap **Try it**. The matrix gives a thumbs up: every new event starts with a built-in glyph.
+3. Open the **Simulator** from Home and tap `Hello` under **Moments**. The matrix gives a thumbs up: every new event starts
+   with a built-in glyph.
 4. On **Glyphs**, tap **+ New glyph**, draw something and save. Then choose it under **Events › Glyph & style › My glyphs**.
 5. Tap **Export** and send the file to your computer.
 
@@ -43,7 +44,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("dev.glypher:connect:1.0.0")
+    implementation("dev.glypher:connect:1.1.0")
 }
 ```
 

@@ -33,7 +33,8 @@ class PresenterTest {
     ).associateBy { it.id }
 
     private val idle = Target("idle", "clock", 0)
-    private fun charging(since: Long = 0) = Target("rule.charging", "charging", since, enterSceneId = "intro", exitSceneId = "outro", priority = 5)
+    private fun charging(since: Long = 0, handover: Transition = Transition.CUT) =
+        Target("rule.charging", "charging", since, enterSceneId = "intro", exitSceneId = "outro", priority = 5, introHandover = handover)
     private fun call(since: Long) = Target("rule.call", "call", since, priority = 0)
 
     private class Run(val p: Presenter = Presenter()) {
@@ -54,6 +55,19 @@ class PresenterTest {
         assertTrue("half way should be partly lit, was $mid", mid in 1..254)
         assertEquals(255, r.step(idle, 400).frame[6, 6])
         assertNull(r.step(idle, 401).status.transition)
+    }
+
+    @Test
+    fun `an intro fades into the main glyph unless told otherwise`() {
+        val r = run()
+        r.step(idle, 0, kind = Transition.CUT)
+        r.step(charging(1000, Transition.AUTO), 1000, setOf("rule.charging"), kind = Transition.CUT)
+        // The handover starts 200 ms before the 600 ms intro ends and takes 400 ms.
+        r.step(charging(1000, Transition.AUTO), 1400, setOf("rule.charging"), kind = Transition.CUT)
+        val during = r.step(charging(1000, Transition.AUTO), 1600, setOf("rule.charging"), kind = Transition.CUT)
+        assertEquals(Phase.MAIN, during.status.phase)
+        assertTrue("main glyph half faded in, was ${during.frame[2, 6]}", during.frame[2, 6] in 1..254)
+        assertEquals(255, r.step(charging(1000, Transition.AUTO), 1900, setOf("rule.charging"), kind = Transition.CUT).frame[2, 6])
     }
 
     @Test

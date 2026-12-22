@@ -4,6 +4,7 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 
 /**
  * A `.glypher` pack: everything one app brings to Glypher. The events it can report, the values it
@@ -22,6 +23,10 @@ data class AppPack(
     val name: String = "",
     val about: String = "",
     val author: String = "",
+    /** Where people can read more: a web page, a privacy policy, an address to write to. */
+    val website: String = "",
+    val privacy: String = "",
+    val contact: String = "",
     val events: List<AppEvent> = emptyList(),
     val values: List<AppValue> = emptyList(),
     val glyphs: List<Scene> = emptyList(),
@@ -75,6 +80,11 @@ data class AppPack(
                 e.endsWith?.let { if (value(it)?.kind != AppValue.Kind.TIMER) add("event \"${e.id}\" ends with \"$it\", which is not a timer value") }
                 e.then?.let { if (event(it)?.kind != AppEvent.Kind.MOMENT) add("event \"${e.id}\" is followed by \"$it\", which is not a moment") }
             } else if (e.endsWith != null || e.then != null || e.outro != null) add("event \"${e.id}\" is a moment; only states have endsWith, then and outro")
+        }
+        for (v in values) {
+            if (v.kind == AppValue.Kind.NUMBER && v.max <= v.min) add("value \"${v.id}\": max must be more than min")
+            if (v.step <= 0.0) add("value \"${v.id}\": step must be more than 0")
+            if (v.choices.size > 32) add("value \"${v.id}\": 32 choices at most")
         }
         for (g in glyphs) {
             if (g.layers.size > MAX_LAYERS) add("glyph \"${g.id}\" has more than $MAX_LAYERS layers")
@@ -170,7 +180,21 @@ data class AppValue(
     /** The range a gauge covers, for numbers. */
     val min: Double = 0.0,
     val max: Double = 100.0,
+    /** What it is, in a sentence: "Goals scored by the home side". */
+    val about: String = "",
+    /** What a number counts, shown after it: "reps", "kg", "%". */
+    val unit: String = "",
+    /** The smallest change of a number: 1 for counts, 0.5 for half steps. */
+    val step: Double = 1.0,
+    /** For text: the few things it can say, if it is one of a set ("Home", "Away"). */
+    val choices: List<String> = emptyList(),
 ) {
+    /** "0 to 10 goals", for people reading about it. */
+    fun range(): String? = if (kind != Kind.NUMBER) null else "${num(min)} to ${num(max)}${unit.ifBlank { null }?.let { " $it" } ?: ""}"
+
+    /** A number without a trailing ".0". */
+    fun num(v: Double): String = if (v == Math.floor(v) && abs(v) < 1e15) v.toLong().toString() else v.toString()
+
     @Serializable
     enum class Kind { @SerialName("text") TEXT, @SerialName("number") NUMBER, @SerialName("timer") TIMER }
 

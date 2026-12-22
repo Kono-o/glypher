@@ -766,6 +766,7 @@ class GeneratorRenderer {
 
     private fun draw(source: GeneratorSource, p: Map<String, Double>, t: Long, out: MutableFrame) {
         if (moreParticles(source.kind, source.seed, p, t, out)) return
+        if (flowParticles(source.kind, source.seed, p, t, out)) return
         when (source.kind) {
             GeneratorKind.GRAVITY, GeneratorKind.FOUNTAIN, GeneratorKind.HELIX,
             GeneratorKind.METEORS, GeneratorKind.AURORA, GeneratorKind.PULSAR,

@@ -5,6 +5,7 @@
  "name": "Reps",
  "about": "Sets, reps and rest on the back of the phone",
  "author": "Glypher",
+ "website": "https://kono-o.github.io/glypher/",
  "events": [
   {
    "id": "set_done",
@@ -59,20 +60,25 @@
    "name": "Reps",
    "kind": "number",
    "sample": "12",
-   "max": 30
+   "max": 30,
+   "about": "Reps done in this set",
+   "unit": "reps"
   },
   {
    "id": "set",
    "name": "Set",
    "kind": "number",
    "sample": "3",
-   "max": 10
+   "max": 10,
+   "about": "Which set you are on",
+   "min": 1
   },
   {
    "id": "rest",
    "name": "Rest",
    "kind": "timer",
-   "sample": "60"
+   "sample": "60",
+   "about": "Rest between sets, counted down by Glypher"
   }
  ],
  "glyphs": [

@@ -15,7 +15,7 @@ object Motion {
         val keys = layer.keyframes.sortedBy { it.atMs }
         if (keys.isEmpty()) return REST
         if (keys.size == 1) return keys[0].let { Pose(it.x, it.y, it.opacity) }
-        val time = loopTime(layer, rel, keys.last().atMs)
+        val time = loopTime(layer, rel, keys.last().atMs).let { if (layer.reverse) keys.last().atMs - it + keys.first().atMs else it }
         if (time <= keys.first().atMs) return keys.first().let { Pose(it.x, it.y, it.opacity) }
         if (time >= keys.last().atMs) return keys.last().let { Pose(it.x, it.y, it.opacity) }
         val i = keys.indexOfLast { it.atMs <= time }

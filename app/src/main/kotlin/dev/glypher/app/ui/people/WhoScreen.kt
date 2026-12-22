@@ -142,7 +142,7 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
             dev.glypher.app.ui.TransitionPicker(rule.transition, t, ctx, settings.transitionMs.toLong(), includeDefault = true, defaultKind = dev.glypher.core.model.Transition.FADE, to = scenes[rule.signalSceneId ?: usualSignal(profile)], autoLabel = "Usual") { change(rule.copy(transition = it)) }
             if (rule.messageSceneId != null) {
                 SectionHeader("Notification to picture")
-                dev.glypher.app.ui.TransitionPicker(rule.handover, t, ctx, settings.transitionMs.toLong(), includeDefault = true, defaultKind = dev.glypher.core.model.Transition.CUT, from = scenes[rule.signalSceneId ?: usualSignal(profile)], to = scenes[rule.messageSceneId], autoLabel = "Usual") { change(rule.copy(handover = it)) }
+                dev.glypher.app.ui.TransitionPicker(rule.handover, t, ctx, settings.transitionMs.toLong(), includeDefault = true, defaultKind = dev.glypher.core.model.Transition.FADE, from = scenes[rule.signalSceneId ?: usualSignal(profile)], to = scenes[rule.messageSceneId], autoLabel = "Usual") { change(rule.copy(handover = it)) }
             }
             TryIt(runtime, rule)
             if (saved) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Pill("Delete rule", onClick = ::deleteRule) }

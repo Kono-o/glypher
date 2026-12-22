@@ -26,7 +26,7 @@ In code, `ring`, `fill`, `bar`, `dots`, `dial` and `number` cover the common one
 
 Every gauge takes `min` and `max`, the values that count as empty and full (`range(0.0, 30.0)` in code).
 
-**Fonts** for text and numbers: `3x5`, `4x5`, `5x7`, `round`, and more in Studio. An unknown name falls back to `3x5`.
+**Fonts** for text and numbers: `3x5`, `4x5`, `5x7`, `round`, `serif`, `garamond`, `lcd`, `arcade`, `smooth-serif` and the others in Studio's font list (every id is in `PixelFont.kt`). An unknown name falls back to `3x5`.
 
 ## Particles
 
@@ -78,6 +78,20 @@ Each takes `periodMs`, how long one round lasts, unless it says otherwise. All o
 | `SWARM` | A flock turning together. Settings: `periodMs`, `count`. |
 | `BLOOM` | Petals opening and closing. Settings: `periodMs`, `count` (petals). |
 | `TUNNEL` | A square tunnel rushing past. Settings: `periodMs`, `count` (sides). |
+| `SMOKE` | Puffs rising, widening and thinning. Settings: `periodMs`, `count`, `wind`. |
+| `STARFIELD` | Layers of stars drifting sideways, twinkling. Settings: `periodMs`, `count`. |
+| `SHOOTING_STARS` | Now and then a star shooting across. Settings: `periodMs`, `count`. |
+| `DUST` | Motes wandering in a draught. Settings: `periodMs`, `count`. |
+| `PUDDLE` | Drops landing, each spreading a ring. Settings: `periodMs`, `count`. |
+| `GAS` | Molecules bouncing round a box. Settings: `periodMs`, `count`, `speed`. |
+| `WATERFALL` | Water pouring from the top, splashing at the bottom. Settings: `periodMs`, `count`, `width`. |
+| `WELDING` | Sparks raining from a point. Settings: `periodMs`, `count`. |
+| `CHARGE` | Charge drawn in to the middle until it flashes. Settings: `periodMs`, `count`. |
+| `CURRENT` | Packets of charge climbing up wires. Settings: `periodMs`, `lanes`. |
+| `WHIRLPOOL` | Particles circling a drain. Settings: `periodMs`, `count`. |
+| `PETALS` | Petals drifting down, turning. Settings: `periodMs`, `count`, `wind`. |
+| `COMETS` | Comets on tilted ellipses. Settings: `periodMs`, `count`. |
+| `PULSE_RINGS` | Soft rings breathing out from the middle. Settings: `periodMs`, `rings`. |
 
 ## Effects
 

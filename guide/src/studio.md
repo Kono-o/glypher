@@ -26,8 +26,9 @@ Under **Glyph › Try values** there is a slider for each value your glyph uses.
 
 ## Try the whole thing
 
-**Try it** on an event does exactly what your app will do, including the transitions in and out. States stay on until you
-tap **Stop**. For the hard cases, open the **Simulator** from Home: start your state, then let a call come in.
+The **Simulator** on Home does exactly what your app will do, including the transitions in and out: your moments are under
+**Moments**, your states under **Ongoing** (they stay on until you tap them again), and your values on **Stories**, to set by
+hand. For the hard cases, start your state, then let a call come in.
 
 **Glyph & style** opens the event's own page, for intros and outros, transitions, effects, and playing on top of other
 glyphs. All of it goes into the export.

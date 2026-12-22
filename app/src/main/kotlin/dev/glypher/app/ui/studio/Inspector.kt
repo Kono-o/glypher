@@ -5,6 +5,7 @@ import dev.glypher.app.ui.Tiles
 import dev.glypher.app.ui.Deed
 import dev.glypher.app.ui.Segments
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -48,6 +49,7 @@ import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.core.matrix.Frame
 import dev.glypher.core.matrix.MatrixSpec
 import dev.glypher.core.matrix.MutableFrame
+import dev.glypher.core.matrix.FontKind
 import dev.glypher.core.matrix.PixelFont
 import dev.glypher.core.model.BlendMode
 import dev.glypher.core.model.Ease
@@ -209,6 +211,9 @@ internal fun MotionInspector(state: EditorState, layer: Layer) {
         }
         ToggleLine("Keep running", "Spinners and scrolling text don't restart when the timeline loops", layer.freeRun) { v ->
             state.updateLayer(layer.id) { it.copy(freeRun = v) }
+        }
+        ToggleLine("Play backwards", "Frames, particles and movement run in reverse", layer.reverse) { v ->
+            state.updateLayer(layer.id) { it.copy(reverse = v) }
         }
     }
     InspectorSection("Layer") {
@@ -401,15 +406,30 @@ private fun TextInspector(state: EditorState, layer: Layer, src: TextSource) {
 /** Row that puts a font in the middle of the matrix. */
 private fun centred(font: String) = (MatrixSpec.SIZE - PixelFont.byId(font).height) / 2
 
-/** Every font, drawn on the matrix with what the layer says. */
+/** Every font, drawn on the matrix with what the layer says, filtered by kind. */
 @Composable
 internal fun FontPicker(selected: String, text: String, digits: Boolean = false, onPick: (String) -> Unit) {
     val plain = text.replace(Regex("""\{[^\}]*\}"""), "").trim()
-    LazyRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), state = rememberLazyListState(PixelFont.ALL.indexOfFirst { it.id == selected }.coerceAtLeast(0))) {
-        itemsIndexed(PixelFont.ALL, key = { _, f -> f.id }) { _, font ->
-            val frame = remember(font.id, plain) {
+    val sample = if (digits) "10" else plain.ifEmpty { "Ag" }
+    // Fonts with only digits are no use for words.
+    val usable = remember(sample) { PixelFont.ALL.filter { !it.digitsOnly || sample.all { c -> c.isDigit() || c in " :.-" } } }
+    val kinds = remember(usable) { usable.map { it.kind }.distinct() }
+    var kind by remember { mutableStateOf<FontKind?>(null) }
+    val shown = usable.filter { kind == null || it.kind == kind }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        (listOf<FontKind?>(null) + kinds).forEach { k ->
+            val on = k == kind
+            Text(
+                k?.label ?: "All",
+                Modifier.clip(CircleShape).background(if (on) GlypherColors.White else GlypherColors.Card).clickable { kind = k }.padding(horizontal = 14.dp, vertical = 7.dp),
+                style = MaterialTheme.typography.bodySmall, color = if (on) GlypherColors.Black else GlypherColors.White,
+            )
+        }
+    }
+    LazyRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), state = rememberLazyListState(shown.indexOfFirst { it.id == selected }.coerceAtLeast(0))) {
+        itemsIndexed(shown, key = { _, f -> f.id }) { _, font ->
+            val frame = remember(font.id, sample) {
                 // As much of the layer's own words as fits, or a sample.
-                val sample = if (digits) "10" else plain.ifEmpty { "Ag" }
                 val fits = (sample.length downTo 1).map(sample::take).firstOrNull { font.measure(it) <= MatrixSpec.SIZE } ?: sample.take(1)
                 MutableFrame().also { font.draw(it, fits, (MatrixSpec.SIZE - font.measure(fits)) / 2, (MatrixSpec.SIZE - font.height) / 2, 255) }.toFrame()
             }
@@ -472,6 +492,20 @@ internal val GENERATORS: List<Triple<String, GeneratorKind, List<ParamSpec>>> = 
     Triple("Radar", GeneratorKind.RADAR, listOf(p("periodMs", "Sweep", 600f, 8000f, 2600f), p("count", "Echoes", 0f, 8f, 3f))),
     Triple("Bloom", GeneratorKind.BLOOM, listOf(p("periodMs", "Open and close", 800f, 10000f, 3000f), p("count", "Petals", 2f, 12f, 5f))),
     Triple("Tunnel", GeneratorKind.TUNNEL, listOf(p("periodMs", "Speed", 500f, 8000f, 2400f), p("count", "Sides", 3f, 12f, 4f))),
+    Triple("Smoke", GeneratorKind.SMOKE, listOf(p("periodMs", "Rise time", 1000f, 9000f, 3600f), p("count", "Puffs", 2f, 20f, 9f), p("wind", "Wind", -1f, 1f, 0.2f, false))),
+    Triple("Starfield", GeneratorKind.STARFIELD, listOf(p("periodMs", "Drift time", 1500f, 20000f, 6000f), p("count", "Stars", 4f, 60f, 24f))),
+    Triple("Shooting stars", GeneratorKind.SHOOTING_STARS, listOf(p("periodMs", "Between", 800f, 8000f, 2600f), p("count", "Stars", 1f, 6f, 2f))),
+    Triple("Dust", GeneratorKind.DUST, listOf(p("periodMs", "Drift time", 2000f, 20000f, 8000f), p("count", "Motes", 3f, 40f, 16f))),
+    Triple("Puddle", GeneratorKind.PUDDLE, listOf(p("periodMs", "Ring time", 500f, 5000f, 1600f), p("count", "Drops", 1f, 8f, 3f))),
+    Triple("Gas", GeneratorKind.GAS, listOf(p("periodMs", "Cycle", 1000f, 12000f, 4000f), p("count", "Molecules", 2f, 30f, 10f), p("speed", "Speed", 0.2f, 3f, 1f, false))),
+    Triple("Waterfall", GeneratorKind.WATERFALL, listOf(p("periodMs", "Fall time", 500f, 4000f, 1400f), p("count", "Drops", 4f, 50f, 22f), p("width", "Width", 1f, 12f, 5f, false))),
+    Triple("Welding", GeneratorKind.WELDING, listOf(p("periodMs", "Spark life", 300f, 3000f, 900f), p("count", "Sparks", 4f, 40f, 20f))),
+    Triple("Charge", GeneratorKind.CHARGE, listOf(p("periodMs", "Build time", 500f, 5000f, 1600f), p("count", "Particles", 4f, 40f, 16f))),
+    Triple("Current", GeneratorKind.CURRENT, listOf(p("periodMs", "Climb time", 300f, 4000f, 1200f), p("lanes", "Wires", 1f, 7f, 4f))),
+    Triple("Whirlpool", GeneratorKind.WHIRLPOOL, listOf(p("periodMs", "Swirl time", 800f, 8000f, 3000f), p("count", "Particles", 4f, 50f, 22f))),
+    Triple("Petals", GeneratorKind.PETALS, listOf(p("periodMs", "Fall time", 1500f, 12000f, 5200f), p("count", "Petals", 1f, 20f, 8f), p("wind", "Wind", -1.5f, 1.5f, 0.6f, false))),
+    Triple("Comets", GeneratorKind.COMETS, listOf(p("periodMs", "Lap time", 800f, 10000f, 3200f), p("count", "Comets", 1f, 6f, 3f))),
+    Triple("Pulse rings", GeneratorKind.PULSE_RINGS, listOf(p("periodMs", "Pulse", 400f, 6000f, 2200f), p("rings", "Rings", 1f, 5f, 3f))),
     Triple("Burst", GeneratorKind.BURST, listOf(p("periodMs", "Speed", 300f, 3000f, 900f), p("spokes", "Spokes", 2f, 16f, 8f))),
 )
 

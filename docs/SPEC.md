@@ -117,8 +117,9 @@ Priorities: **P0** = MVP (v0.1), **P1** = v0.2-0.3, **P2** = later.
 - **Frames timeline** (P0): thumbnails strip, add/duplicate/delete/reorder, per-frame duration,
   loop mode (loop / once / ping-pong), onion skin (previous frame at 25%), play/pause.
 - **Layers** (P0): add/remove/reorder/hide, opacity, blend (max, normal, add, subtract, multiply,
-  mask), transform (offset, rotate 90° steps, flip).
-- **Text layer** (P0): template with variables, 3 × 5 pixel font (more fonts P1), modes static /
+  mask), transform (offset, rotate 90° steps, flip), play backwards (`reverse`).
+- **Text layer** (P0): template with variables, fonts grouped by kind (hand-drawn pixel, digits, serif, sans, mono,
+  display, and smooth ones that light LEDs at in-between brightness), modes static /
   marquee / auto, speed, vertical position, alignment, brightness.
 - **Widget layers** (P0 clock, ring, level; P1 bars): stacked clock, progress ring, level fill,
   bars; each bound to variables.
@@ -205,8 +206,10 @@ connected apps, §6.9). Fallback syntax `{name:default}`. P1: `date`, `notif.cou
   untied names count in the rule's apps. Picking someone from "Wrote or called lately" ties the name to
   the app they wrote in. Profile pictures come from the contact picker or the sender's notification.
 - **Hand-overs inside an event**: an event with an intro (or outro) can choose the transition from intro
-  to main glyph (`introHandover`, default straight on) and from main glyph to outro (`outroHandover`,
+  to main glyph (`introHandover`, default a fade) and from main glyph to outro (`outroHandover`,
   default a quick fade), by tapping the line between the stages.
+- **Trying things out**: only the Simulator plays events and sets values by hand, connected apps' included;
+  the rest of the app shows and edits.
 - **Calls from apps**: WhatsApp, Discord, Instagram, Telegram and any app that posts a call
   notification (`CATEGORY_CALL`) ring and hold calls like phone calls: ringing for incoming call
   notifications (call type, or a full-screen intent without a running timer), in a call for the

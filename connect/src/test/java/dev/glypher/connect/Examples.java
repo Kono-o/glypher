@@ -91,10 +91,10 @@ final class Examples {
         return Arrays.asList(value("rest", AppValue.Kind.TIMER), value("brew", AppValue.Kind.TIMER), value("km", AppValue.Kind.TEXT), value("percent", AppValue.Kind.NUMBER));
     }
 
-    private static AppValue value(String id, AppValue.Kind kind) { return new AppValue(id, "", kind, "", 0, 100); }
+    private static AppValue value(String id, AppValue.Kind kind) { return new AppValue(id, "", kind, "", 0, 100, "", "", 1, Collections.<String>emptyList()); }
 
     static Frame draw(Scene s, long t, long timerMs) {
-        AppPack pack = new AppPack("glypher-pack", 1, "25111p", "", "", "", Collections.emptyList(), values(), Collections.singletonList(s));
+        AppPack pack = new AppPack("glypher-pack", 1, "25111p", "", "", "", "", "", "", Collections.emptyList(), values(), Collections.singletonList(s));
         return drawInstalled(pack.scenes("com.x").get(0), t, timerMs);
     }
 

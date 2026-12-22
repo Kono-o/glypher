@@ -321,12 +321,12 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
                     ) { kind -> save { p -> event.updateAction(p) { if (which == 2) it.copy(transition = kind) else it.copy(exitTransition = kind) } } }
                 } else item("pick") {
                     Text(
-                        if (which == 0) "How the intro hands over to the main glyph. Default goes straight on." else "How the main glyph hands over to the outro. Default is a quick fade.",
+                        if (which == 0) "How the intro hands over to the main glyph. Default is a fade." else "How the main glyph hands over to the outro. Default is a quick fade.",
                         Modifier.padding(horizontal = 24.dp).padding(bottom = 14.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
                     )
                     TransitionPicker(
                         (if (which == 0) act?.introHandover else act?.outroHandover) ?: Transition.AUTO, t, ctx, settings.transitionMs.toLong(),
-                        includeDefault = true, defaultKind = if (which == 0) Transition.CUT else Transition.FADE,
+                        includeDefault = true, defaultKind = Transition.FADE,
                         from = if (which == 0) intro else selected, to = if (which == 0) selected else outro,
                     ) { kind -> save { p -> event.updateAction(p) { if (which == 0) it.copy(introHandover = kind) else it.copy(outroHandover = kind) } } }
                 }

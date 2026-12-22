@@ -33,7 +33,7 @@ data class GlypherSettings(
     val reassertMs: Int = 3_000,
     val onboardingDone: Boolean = false,
     /** How one look hands over to the next when a rule doesn't choose its own. */
-    val transition: Transition = Transition.DISSOLVE,
+    val transition: Transition = Transition.FADE,
     /** Length of a hand-over in ms. */
     val transitionMs: Int = 450,
     val clockFormat: ClockFormat = ClockFormat.SYSTEM,
@@ -147,7 +147,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.previewOnly] = next.previewOnly
             p[Keys.reassertMs] = next.reassertMs.coerceAtLeast(0)
             p[Keys.onboardingDone] = next.onboardingDone
-            p[Keys.transition] = next.transition.takeIf { it != Transition.AUTO }?.name ?: Transition.DISSOLVE.name
+            p[Keys.transition] = next.transition.takeIf { it != Transition.AUTO }?.name ?: Transition.FADE.name
             p[Keys.transitionMs] = next.transitionMs.coerceIn(0, 3_000)
             p[Keys.clockFormat] = next.clockFormat.name
             val e = next.effect

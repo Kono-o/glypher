@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Parameters of one generator run, with the cycle already worked out. */
-private class Run(val seed: Long, val p: Map<String, Double>, val t: Long, period: Double) {
+internal class Run(val seed: Long, val p: Map<String, Double>, val t: Long, period: Double) {
     val period = p["periodMs"] ?: period
     val time = t / this.period
     /** 0..1 through the current cycle, and which cycle it is. */

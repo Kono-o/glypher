@@ -1,6 +1,6 @@
 # The library
 
-`implementation("dev.glypher:connect:1.0.0")` from `https://kono-o.github.io/glypher/maven`. Android 6.0 or later, written in
+`implementation("dev.glypher:connect:1.1.0")` from `https://kono-o.github.io/glypher/maven`. Android 6.0 or later, written in
 Java, no dependencies. Its source comes with it, so your IDE shows the documentation.
 
 ## Glypher
@@ -53,7 +53,7 @@ they're carried out in order.
 
 | Then add | |
 |---|---|
-| `from(ms)`, `between(startMs, endMs)`, `once()` | when |
+| `from(ms)`, `between(startMs, endMs)`, `once()`, `reverse()` | when, and which way (`reverse` since 1.1.0) |
 | `key(atMs, dx, dy, opacity)`, `key(…, ease)` | [keyframes](../code.md#keyframes) |
 | `enter(transition, ms)`, `exit(transition, ms)`, `effect(effect, amount, periodMs)` | how it moves |
 | `font(name)`, `y(row)`, `scroll(ledsPerSecond)` | text |

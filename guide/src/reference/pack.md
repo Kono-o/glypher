@@ -10,6 +10,9 @@ A pack is JSON. Glypher writes it for you, and you only need this page to edit o
   "name": "Reps",
   "about": "Sets, reps and rest on the back of the phone",
   "author": "You",
+  "website": "https://example.com",
+  "privacy": "https://example.com/privacy",
+  "contact": "you@example.com",
 
   "events": [
     { "id": "set_done", "name": "Set done", "about": "The moment you finish a set",
@@ -20,8 +23,10 @@ A pack is JSON. Glypher writes it for you, and you only need this page to edit o
   ],
 
   "values": [
-    { "id": "reps", "name": "Reps", "kind": "number", "sample": "12", "max": 30 },
-    { "id": "rest", "name": "Rest", "kind": "timer", "sample": "90" }
+    { "id": "reps", "name": "Reps", "about": "Reps done in this set", "kind": "number",
+      "sample": "12", "max": 30, "unit": "reps" },
+    { "id": "rest", "name": "Rest", "kind": "timer", "sample": "90" },
+    { "id": "side", "name": "Side", "kind": "text", "choices": ["Left", "Right"] }
   ],
 
   "glyphs": [
@@ -36,7 +41,8 @@ A pack is JSON. Glypher writes it for you, and you only need this page to edit o
 }
 ```
 
-`format`, `version` and `device` are always as above. All ids are lower-case letters, digits and `_`, start with a letter and
+`format`, `version` and `device` are always as above. `website`, `privacy` and `contact` (a web address or an email) are
+optional and show on your app's About page in Glypher; only `https://`, `http://` and `mailto:` links are opened. All ids are lower-case letters, digits and `_`, start with a letter and
 have at most 32 characters.
 
 ## Events
@@ -64,9 +70,13 @@ The order matters: among your own events, the first one wins.
 | Field | |
 |---|---|
 | `id`, `name` | |
+| `about` | what it is, in a sentence |
 | `kind` | `"text"` (if left out), `"number"` or `"timer"` |
 | `sample` | shown while designing. For a timer, its length in seconds |
-| `min`, `max` | a number's range, 0 to 100 if left out |
+| `min`, `max` | a number's range, 0 to 100 if left out. Gauges fill across it |
+| `unit` | what a number counts, shown after it: `"reps"`, `"kg"` |
+| `step` | the smallest change of a number, 1 if left out |
+| `choices` | for text that is one of a few things, the things it can say |
 
 ## Glyphs
 
@@ -78,7 +88,7 @@ The order matters: among your own events, the first one wins.
 
 A **layer** has an `id`, a `name` and a `source`. These are optional: `startMs`, `endMs`, `opacity`, `blend`, `transform`
 (`offsetX`, `offsetY`, `rotation`, `flipH`, `flipV`), `keyframes`, `effects` (`kind`, `amount`, `periodMs`), `enter` and
-`exit` (`kind`, `ms`), `speed`, `freeRun`, `visible`.
+`exit` (`kind`, `ms`), `speed`, `freeRun`, `reverse`, `visible`.
 
 A **keyframe** has `atMs` (from when the layer appears), `x`, `y`, `opacity` and `ease` (`SMOOTH`, `LINEAR` or `HOLD`).
 

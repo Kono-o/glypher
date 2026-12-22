@@ -10,6 +10,7 @@ import dev.glypher.core.model.EffectKind
 import dev.glypher.core.model.Layer
 import dev.glypher.core.model.LayerTransition
 import dev.glypher.core.model.LayerSource
+import dev.glypher.core.model.LoopMode
 import dev.glypher.core.model.Rotation
 import dev.glypher.core.model.Scene
 import dev.glypher.core.model.ScriptSource
@@ -58,7 +59,7 @@ class Compositor(
             if (pose.opacity <= 0f) continue
             layerBuf.clear()
             val clock = if (layer.freeRun) t else tl - layer.startMs
-            renderSource(layer.source, sourceTime(layer, clock), ctx, layerBuf)
+            renderSource(layer.source, sourceTime(layer, clock, cycleMs), ctx, layerBuf)
             if (layer.effects.isEmpty() && layer.enter == null && layer.exit == null) blend(acc, layerBuf, layer, pose)
             else finish(acc, layerBuf, layer, pose, clock, tl, ctx, cycleMs)
         }
@@ -82,7 +83,9 @@ class Compositor(
             val rel = tl - layer.startMs
             val clock = if (layer.freeRun) t else rel
             val speed = speedOf(layer)
-            if (speed == 1.0) nextChange(layer.source, clock, ctx)?.let { candidates += t + (it - clock) }
+            // Going backwards, the source can't say when it next changes: tick.
+            if (layer.reverse) candidates += t + GeneratorRenderer.FRAME_MS
+            else if (speed == 1.0) nextChange(layer.source, clock, ctx)?.let { candidates += t + (it - clock) }
             else sourceTime(layer, clock).let { s -> nextChange(layer.source, s, ctx)?.let { candidates += t + kotlin.math.ceil((it - s) / speed).toLong().coerceAtLeast(1) } }
             if (layer.effects.any { Effects.moves(it.kind) }) candidates += t + GeneratorRenderer.FRAME_MS
             layer.enter?.let { if (rel < lengthOf(it)) candidates += t + GeneratorRenderer.FRAME_MS }
@@ -97,7 +100,16 @@ class Compositor(
 
     private fun speedOf(layer: Layer): Double = layer.speed.let { if (it.isNaN() || it.isInfinite()) 1f else it }.coerceIn(0.05f, 10f).toDouble()
 
-    private fun sourceTime(layer: Layer, clock: Long): Long = speedOf(layer).let { if (it == 1.0) clock else (clock * it).toLong() }
+    private fun sourceTime(layer: Layer, clock: Long, cycleMs: Long? = null): Long {
+        val forward = speedOf(layer).let { if (it == 1.0) clock else (clock * it).toLong() }
+        if (!layer.reverse) return forward
+        // Backwards through one round of the layer: its frames, else its window, else the scene's cycle.
+        val frames = (layer.source as? FramesSource)?.let { f -> f.frames.sumOf { it.durationMs.toLong().coerceAtLeast(1) } }
+        val span = frames ?: layer.endMs?.let { it - layer.startMs } ?: cycleMs ?: REVERSE_SPAN
+        if (span <= 0) return forward
+        val once = (layer.source as? FramesSource)?.loop == LoopMode.ONCE
+        return if (once) (span - 1 - forward).coerceAtLeast(0) else span - 1 - Math.floorMod(forward, span)
+    }
 
     private fun lengthOf(tr: LayerTransition): Int = tr.ms.coerceIn(0, 10_000)
 
@@ -110,7 +122,7 @@ class Compositor(
                 for (k in 1..3) {
                     if (clock - k * gap < 0) break
                     buf.clear()
-                    renderSource(layer.source, sourceTime(layer, clock - k * gap), ctx, buf)
+                    renderSource(layer.source, sourceTime(layer, clock - k * gap, cycleMs), ctx, buf)
                     // Moving layers leave a trail along their own path, too.
                     val old = placed(buf, layer, if (layer.keyframes.isEmpty()) pose else Motion.pose(layer, tl - layer.startMs - k * gap))
                     val level = Effects.amount(effect) * (1 - k / 4f)
@@ -211,3 +223,6 @@ class Compositor(
         val IDENTITY = Transform()
     }
 }
+
+/** How far back a reversed layer with no length of its own runs before it starts over: an hour. */
+private const val REVERSE_SPAN = 3_600_000L

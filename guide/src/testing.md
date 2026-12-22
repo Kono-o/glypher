@@ -25,8 +25,9 @@ glypher.setProblemListener { call, code -> Log.w("Matrix", "$call: $code") }
 ## Test without the back of the phone
 
 - **Home** in Glypher mirrors the matrix, with the name of the event showing.
-- **Connected apps › your app** has a **Try it** button for each event and shows your values as they arrive.
-- **Simulator** fakes calls, charging and notifications, so you can see how your events get along with the rest.
+- **Connected apps › your app** shows your values as they arrive, with their ranges.
+- **Simulator** plays your events and sets your values by hand, and fakes calls, charging and notifications, so you can see
+  how your events get along with the rest.
 
 The library works the same on an emulator with Glypher installed, but there's no matrix, and Nothing's fonts are missing.
 

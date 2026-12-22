@@ -79,7 +79,7 @@ public class ConnectTest {
             for (int t = 0; t < 2000 && !lit; t += 50) lit = Arrays.stream(Examples.draw(s, t, 20_000 + t).toIntArray()).anyMatch(v -> v > 0);
             assertTrue(g.id() + " stays dark", lit);
             // What a pack may hold is what an app may make.
-            AppPack pack = new AppPack("glypher-pack", 1, "25111p", "x", "", "", Collections.emptyList(), Examples.values(), Collections.singletonList(s));
+            AppPack pack = new AppPack("glypher-pack", 1, "25111p", "x", "", "", "", "", "", Collections.emptyList(), Examples.values(), Collections.singletonList(s));
             assertEquals(Collections.emptyList(), pack.problems());
         }
     }

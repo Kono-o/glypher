@@ -90,5 +90,33 @@ public enum Particles {
     /** Petals opening and closing. params: periodMs, count (petals). */
     BLOOM,
     /** A square tunnel rushing past. params: periodMs, count (sides). */
-    TUNNEL
+    TUNNEL,
+    /** Puffs rising, widening and thinning. params: periodMs, count, wind. Since 1.1.0. */
+    SMOKE,
+    /** Layers of stars drifting sideways, twinkling. params: periodMs, count. Since 1.1.0. */
+    STARFIELD,
+    /** Now and then a star shooting across. params: periodMs, count. Since 1.1.0. */
+    SHOOTING_STARS,
+    /** Motes wandering in a draught. params: periodMs, count. Since 1.1.0. */
+    DUST,
+    /** Drops landing, each spreading a ring. params: periodMs, count. Since 1.1.0. */
+    PUDDLE,
+    /** Molecules bouncing round a box. params: periodMs, count, speed. Since 1.1.0. */
+    GAS,
+    /** Water pouring from the top, splashing at the bottom. params: periodMs, count, width. Since 1.1.0. */
+    WATERFALL,
+    /** Sparks raining from a point. params: periodMs, count. Since 1.1.0. */
+    WELDING,
+    /** Charge drawn in to the middle until it flashes. params: periodMs, count. Since 1.1.0. */
+    CHARGE,
+    /** Packets of charge climbing up wires. params: periodMs, lanes. Since 1.1.0. */
+    CURRENT,
+    /** Particles circling a drain. params: periodMs, count. Since 1.1.0. */
+    WHIRLPOOL,
+    /** Petals drifting down, turning. params: periodMs, count, wind. Since 1.1.0. */
+    PETALS,
+    /** Comets on tilted ellipses. params: periodMs, count. Since 1.1.0. */
+    COMETS,
+    /** Soft rings breathing out from the middle. params: periodMs, rings. Since 1.1.0. */
+    PULSE_RINGS
 }

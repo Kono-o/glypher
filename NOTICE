@@ -13,6 +13,9 @@ AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines, kotlinx.serialization: Ap
 
 Matrix fonts: the proportional and serif pixel fonts were rasterised from DejaVu (Bitstream Vera
   licence, public domain changes) and Liberation (SIL Open Font License 1.1), then adjusted by hand.
+  TracedFonts.kt is rasterised by scripts/make-fonts.py from EB Garamond, Lato, Quicksand, Oxanium,
+  Cantarell, JetBrains Mono and Liberation Serif (all SIL Open Font License 1.1), Bitstream Charter
+  (Bitstream licence) and Gohu (WTFPL).
 
 Octicons (the GitHub mark in About): MIT License, Copyright (c) GitHub, Inc. The mark itself is a
   trademark of GitHub, Inc.

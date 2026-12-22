@@ -212,9 +212,11 @@ class Presenter(
         current?.let { st ->
             if (st.phase == Phase.ENTER) {
                 val len = onceLength(st.enterSceneId, scenes)
-                val ms = handoverMs(st.introHandover, transitionMs)
+                // Unless told otherwise, the intro fades into the main glyph.
+                val kind = st.introHandover.takeIf { it != Transition.AUTO } ?: Transition.FADE
+                val ms = handoverMs(kind, transitionMs)
                 if (st.time(now) >= len - lead(len, ms)) {
-                    handover = if (ms > 0) Handover(leaving(st, scenes, now, ctx), st.introHandover, now, ms) else handover
+                    handover = if (ms > 0) Handover(leaving(st, scenes, now, ctx), kind, now, ms) else handover
                     st.enter(Phase.MAIN, now, ms)
                 }
             }

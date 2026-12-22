@@ -370,7 +370,6 @@ private fun StopSheet(runtime: GlypherRuntime, view: FlowView, key: String, save
     val event = if (rule == null) GlyphContext.CLOCK else GlyphEvent.of(profile, rule)
     /** +1 = choosing what comes before, -1 = what comes after. */
     var adding by remember(key) { mutableIntStateOf(0) }
-    val overrides by runtime.hub.simulatorOverrides.collectAsStateWithLifecycle()
 
     Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         ScenePreview(view.scene(key), view.t, view.ctx, 84.dp)
@@ -382,16 +381,6 @@ private fun StopSheet(runtime: GlypherRuntime, view: FlowView, key: String, save
     }
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (event != null) Pill("Change glyph", primary = true) { go(Routes.context(event)) }
-        when (val trigger = rule?.trigger) {
-            is WhileContext -> (overrides[trigger.context] == true).let { on -> Pill(if (on) "Stop test" else "Try it", selected = on, fill = GlypherColors.Outline) { runtime.setSimulated(trigger.context, !on) } }
-            is WhileApp, is OnApp -> if (event is ConnectedEvent) {
-                val going by runtime.hub.snapshot.collectAsStateWithLifecycle()
-                val on = AppIds.state(event.owner, event.event) in going.apps
-                Pill(if (on) "Stop test" else "Try it", selected = on, fill = GlypherColors.Outline) { runtime.apps.tryOut(event.owner, event.event) }
-            }
-            is OnEvent -> Pill("Try it", fill = GlypherColors.Outline) { runtime.hub.emitNow { dev.glypher.core.rules.ContextEvent(trigger.event, it, sourcePackage = "simulator") } }
-            else -> Unit
-        }
     }
     if (rule != null) {
         val rank = profile.rules.indexOf(rule)

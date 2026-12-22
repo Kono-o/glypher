@@ -3,6 +3,16 @@
 Versions follow [semantic versioning](https://semver.org). The notes of each GitHub release are
 what the app shows on its Updates page.
 
+## 0.0.7 (2026-12-22)
+
+- 22 more charging glyphs: a socket that smiles, a cable snaking in, bar-by-bar battery, hamster wheel, sprout, sunshine, gather, current, shockwave, whirlpool, strike, fizz, sweep, fuel gauge, Tesla coil, comets, sparks, pour, hyperdrive, recharge, refuel and starlight.
+- 14 new particle effects for Studio and glyphs: smoke, starfield, shooting stars, dust, puddle, gas, waterfall, welding, charge, current, whirlpool, petals, comets and pulse rings.
+- 28 new fonts in Studio, grouped by kind. Hand-drawn pixel fonts: Pixel 5x8 with real lower case and its italic, Compact 4x6, Narrow digits 3x7, Arcade and Arcade bold, and three seven-segment LCDs (one with ghost segments). Shadow, Glow and Serif shadow. And 17 rasterised from open fonts, hard-edged (Garamond, Garamond italic, Book, Poster, Rounded, Techno, Humanist, Code, Terminal, Garamond tall, Grotesk, Newsprint, Techno tall) and smooth (Smooth serif, italic, sans and round). Fonts can now light LEDs at in-between brightness.
+- Studio: **Play backwards** on any layer runs its frames, particles and movement in reverse.
+- Transitions fade by default: intros now fade into the main glyph, people's pictures fade in, and the app-wide transition is a fade.
+- Only the Simulator plays things: the play buttons on connected apps and "Try it" in Flow are gone. Connected apps' values are set by hand in the Simulator, on Stories.
+- Connected apps: values can say what they are, their unit, step and choices, and the Values tab shows them with their range and what they say now. Apps can give a website, privacy policy and contact, shown on a fuller About page with the app's version. Glypher Connect 1.1.0 adds the new particles and `Layer.reverse()`.
+
 ## 0.0.6 (2026-12-22)
 
 - **Volume on the matrix**, the way Nothing does it: press the buttons and the level shows at once, follows every press live, and goes a moment after the last. Seven looks to pick from

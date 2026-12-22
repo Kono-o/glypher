@@ -154,6 +154,8 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
     val overrides by runtime.hub.simulatorOverrides.collectAsStateWithLifecycle()
     val battery by runtime.hub.simulatedBattery.collectAsStateWithLifecycle()
     val going by runtime.hub.snapshot.collectAsStateWithLifecycle()
+    val allApps by runtime.packs.apps.collectAsStateWithLifecycle()
+    val connected = allApps.values.sortedBy { it.pack.name.lowercase() }
     val scope = rememberCoroutineScope()
     val scenes = LocalScenes.current.associateBy { it.id }
     val profile = rememberActiveProfile(runtime).profile
@@ -245,6 +247,15 @@ fun SimulatorScreen(runtime: GlypherRuntime, nav: Navigator) {
                                 percent = it
                                 runtime.setSimulated(ContextKey.LIVE_PROGRESS, true, mapOf("progress.percent" to "$it"))
                             }
+                        }
+                    }
+                }
+                // Connected apps' values, set by hand as if the app had sent them.
+                connected.filter { it.pack.values.isNotEmpty() && (it.isOn || it.isProject) }.forEach { app ->
+                    item("app.${app.owner}") {
+                        SectionHeader(app.pack.name.ifBlank { app.owner })
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            Card { app.pack.values.forEach { v -> dev.glypher.app.ui.connect.TryValue(runtime, app.owner, v) } }
                         }
                     }
                 }
