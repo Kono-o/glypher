@@ -16,6 +16,7 @@ look different. Test with the oldest Glypher you care about if you use brand-new
 | Version | Needs Glypher | |
 |---|---|---|
 | 1.0.0 | 0.0.6 | first version |
+| 1.1.0 | 0.0.7 | 14 more particles, `Layer.reverse()`. In packs: `about`, `unit`, `step` and `choices` for values; `website`, `privacy` and `contact` for the app |
 
 ## Licence
 

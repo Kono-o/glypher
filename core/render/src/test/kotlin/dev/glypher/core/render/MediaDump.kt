@@ -1,7 +1,17 @@
 package dev.glypher.core.render
 
 import dev.glypher.core.matrix.Frame
+import dev.glypher.core.matrix.MatrixSpec
+import dev.glypher.core.matrix.MutableFrame
+import dev.glypher.core.matrix.PixelFont
+import dev.glypher.core.model.EffectKind
+import dev.glypher.core.model.GeneratorKind
+import dev.glypher.core.model.Scene
+import dev.glypher.core.model.SceneCategory
+import dev.glypher.core.model.TextMode
 import dev.glypher.core.model.Transition
+import dev.glypher.core.model.WidgetKind
+import dev.glypher.core.render.Kit.fx
 import org.junit.Test
 import java.io.File
 import java.time.ZoneOffset
@@ -13,13 +23,19 @@ import java.time.ZoneOffset
 class MediaDump {
     private val compositor = Compositor()
     private val scenes = BuiltInPresets.scenes.associateBy { it.id.removePrefix("builtin.") }
-    private fun look(id: String, at: Long) = compositor.render(
-        scenes.getValue(id), at,
+    private fun look(id: String, at: Long) = render(scenes.getValue(id), at)
+    private fun render(scene: Scene, at: Long) = compositor.render(
+        scene, at,
         RenderContext(
-            values = mapOf("battery.level" to "64", "progress.percent" to "42", "media.title" to "Song", "media.artist" to "Band", "call.name" to "Sam"),
+            values = mapOf("battery.level" to "64", "progress.percent" to "42", "media.title" to "Song", "media.artist" to "Band", "call.name" to "Sam", "volume.percent" to "55"),
             wallClockMs = 1_797_291_223_957L + at, zone = ZoneOffset.UTC,
         ),
     )
+    private fun made(vararg layers: dev.glypher.core.model.Layer, len: Long? = null) = Kit.look("media", "Media", SceneCategory.AMBIENT, "", *layers, len = len)
+
+    /** Labelled tiles: `label|frame|frame…` per line. */
+    private fun labelled(out: File, name: String, tiles: List<Pair<String, List<Frame>>>) =
+        File(out, name).writeText(tiles.joinToString("\n") { (label, frames) -> (listOf(label) + frames.map { it.toBase64() }).joinToString("|") })
 
     /** A glyph's frames; one that plays once and goes dark is cut there, so that it starts again. */
     private fun playing(id: String): List<Frame> {
@@ -69,6 +85,45 @@ class MediaDump {
                 (listOf(id) + (0 until WALL_FRAMES).map { look(id, it * 70L % round).toBase64() }).joinToString("|")
             },
         )
+        // The new families: charging, transitions, effects, particles, fonts, app pictures, live text.
+        File(out, "charging").writeText(CHARGING.joinToString("\n") { id -> (listOf(id) + playing("charger.$id").let { f -> (0 until WALL_FRAMES).map { f[it % f.size] } }.map { it.toBase64() }).joinToString("|") })
+        val from = Frame.of(IntArray(MatrixSpec.CELLS) { Icons.SMILE[it] })
+        val to = Frame.of(IntArray(MatrixSpec.CELLS) { Icons.HEART[it] })
+        labelled(File(out), "transitions", TRANSITIONS.map { kind ->
+            Transitions.label(kind) to (0 until WALL_FRAMES).map { t ->
+                when {
+                    t < 18 -> from
+                    t < 34 -> Transitions.mix(kind, from, to, (t - 17) / 16f)
+                    t < 66 -> to
+                    t < 82 -> Transitions.mix(kind, to, from, (t - 65) / 16f)
+                    else -> from
+                }
+            }
+        })
+        labelled(File(out), "effects", EFFECTS.map { kind ->
+            val scene = made(Kit.icon("Heart", to).fx(kind, 0.7f, 1200))
+            kind.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() } to (0 until WALL_FRAMES).map { render(scene, it * 50L) }
+        })
+        labelled(File(out), "particles", PARTICLES.map { kind ->
+            val scene = made(Kit.gen("Particles", kind))
+            kind.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() } to (0 until WALL_FRAMES).map { render(scene, 4000 + it * 50L) }
+        })
+        labelled(File(out), "fonts", FONTS.map { id ->
+            val font = PixelFont.byId(id)
+            val words = if (font.digitsOnly) listOf("12", "45", "09", "7:3") else listOf("Ag", "Hi", "12", "ok")
+            font.label to (0 until WALL_FRAMES).map { t ->
+                val w = words[t / 24 % words.size].let { w -> (w.length downTo 1).map(w::take).first { font.measure(it) <= 13 || it.length == 1 } }
+                MutableFrame().also { font.draw(it, w, (13 - font.measure(w)) / 2, (13 - font.height) / 2) }.toFrame()
+            }
+        })
+        labelled(File(out), "apps", APPS.map { id ->
+            val duration = (scenes.getValue("portrait.apps.$id").layers.single().source as dev.glypher.core.model.FramesSource).frames.sumOf { it.durationMs }
+            (scenes.getValue("portrait.apps.$id").name) to (0 until WALL_FRAMES).map { look("portrait.apps.$id", it * 70L % duration) }
+        })
+        labelled(File(out), "variables", VARIABLES.map { (label, layers) ->
+            val scene = made(*layers.toTypedArray())
+            label to (0 until WALL_FRAMES).map { render(scene, it * 70L) }
+        })
         File(out, "story").writeText(
             STORY.indices.joinToString("\n") { k ->
                 val (caption, id, kind) = STORY[k]
@@ -81,6 +136,34 @@ class MediaDump {
     }
 
     private companion object {
+        val CHARGING = "socket cable segments hamster sprout solar gather current shockwave strike fizz sweep weld pour warp usbc".split(" ")
+        val TRANSITIONS = listOf(
+            Transition.FADE, Transition.DISSOLVE, Transition.IRIS, Transition.STARDUST, Transition.VORTEX, Transition.SHUTTER,
+            Transition.RECHARGE, Transition.GLITCH, Transition.ZAP, Transition.BLINDS, Transition.RIPPLE, Transition.STARBURST,
+            Transition.FLIP, Transition.MELT, Transition.RAINFALL, Transition.PIXELATE,
+        )
+        val EFFECTS = listOf(
+            EffectKind.PULSE, EffectKind.TWINKLE, EffectKind.SHIMMER, EffectKind.WOBBLE, EffectKind.SWING, EffectKind.GLITCH,
+            EffectKind.ECHO, EffectKind.SPOTLIGHT, EffectKind.SPARKS, EffectKind.DRIP, EffectKind.ORBITERS, EffectKind.SHOCKWAVE,
+            EffectKind.GLOW, EffectKind.OUTLINE, EffectKind.HALFTONE, EffectKind.KALEIDOSCOPE,
+        )
+        val PARTICLES = listOf(
+            GeneratorKind.FIREWORKS, GeneratorKind.GALAXY, GeneratorKind.TORNADO, GeneratorKind.SNOW, GeneratorKind.LAVA, GeneratorKind.SWARM,
+            GeneratorKind.SMOKE, GeneratorKind.STARFIELD, GeneratorKind.SHOOTING_STARS, GeneratorKind.PUDDLE, GeneratorKind.WATERFALL,
+            GeneratorKind.WELDING, GeneratorKind.CHARGE, GeneratorKind.WHIRLPOOL, GeneratorKind.PETALS, GeneratorKind.COMETS,
+        )
+        val FONTS = "5x8 5x8-italic arcade 4x6 lcd-ghost 3x7 garamond garamond-italic book poster rounded techno code terminal smooth-serif shadow".split(" ")
+        val APPS = "whatsapp instagram discord telegram messenger signal snapchat x reddit youtube spotify gmail slack github twitch tiktok".split(" ")
+        val VARIABLES: List<Pair<String, List<dev.glypher.core.model.Layer>>> = listOf(
+            "The time" to listOf(Kit.widget("Clock", WidgetKind.CLOCK_STACKED)),
+            "Battery" to listOf(Kit.widget("Fill", WidgetKind.LEVEL_FILL, "value" to "{battery.level}", "wave" to "true", opacity = 0.4f), Kit.widget("Number", WidgetKind.BIG_VALUE, "value" to "{battery.level}")),
+            "Song" to listOf(Kit.text("Song", "{media.title} · {media.artist}", 4, TextMode.MARQUEE, font = "5x7", speed = 12f)),
+            "Caller" to listOf(Kit.text("Caller", "{call.name} is calling", 3, TextMode.MARQUEE, font = "serif", speed = 12f)),
+            "Progress" to listOf(Kit.widget("Ring", WidgetKind.PROGRESS_RING, "value" to "{progress.percent}"), Kit.widget("Number", WidgetKind.BIG_VALUE, "value" to "{progress.percent}", "font" to "3x5")),
+            "Volume" to listOf(Kit.widget("Dial", WidgetKind.NEEDLE, "value" to "{volume.percent}")),
+            "The day" to listOf(Kit.text("Day", "{time:EEE}", 4, font = "3x5")),
+            "Seconds" to listOf(Kit.widget("Seconds", WidgetKind.ROLLING, "value" to "{time:ss}", "y" to "4", "font" to "4x5")),
+        )
         const val WALL_FRAMES = 96
         const val FADE = 9
         val WALL = (

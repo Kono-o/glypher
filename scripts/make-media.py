@@ -80,11 +80,19 @@ def squeeze(source, filters, target, colours=64):
     subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, source), "-filter_complex", graph, "-loop", "0", str(target)], check=True)
 
 
+# Which part of each recording to keep, in seconds.
+CLIPS = (
+    ("home", 1.0, 13.5), ("events", 2.0, 13.5), ("people", 0.5, 25.0), ("studio", 0.5, 38.0), ("text", 0.5, 32.0),
+    ("flow", 1.0, 17.5), ("simulator", 0.5, 15.5), ("toys", 0.5, 21.0), ("connect", 0.5, 21.0),
+)
+
+
 def recording(name, video, start, end, hold=1.5):
-    """A screen recording from the phone, without its status bar, which may show somebody's notifications."""
+    """A screen recording from the phone, without its status bar, which may show somebody's notifications,
+    or the gesture bar. Made for the (4a) Pro's 1260 x 2800 screen."""
     squeeze(
         ["-ss", start, "-to", end, "-i", video],
-        f"fps=15,crop=iw:ih-110-60:0:110,scale=420:-2:flags=lanczos,tpad=stop_mode=clone:stop_duration={hold},",
+        f"fps=12,crop=iw:ih-150-90:0:150,scale=360:-2:flags=lanczos,tpad=stop_mode=clone:stop_duration={hold},",
         OUT / name, 64,
     )
     print(name, round((OUT / name).stat().st_size / 1e6, 2), "MB")
@@ -111,6 +119,31 @@ def grid(name, items, cols, pitch=11, gap=8, pad=10, ms=70):
     places = [(k % cols * (cell + gap), k // cols * (cell + gap)) for k in range(len(items))]
     for x, y in places:
         ImageDraw.Draw(base).rounded_rectangle([x, y, x + cell - 1, y + cell - 1], 18, fill=CARD)
+    images = []
+    for t in range(len(items[0][1])):
+        im = base.copy()
+        for (_, frames), (x, y) in zip(items, places):
+            matrix(im, frames[t], x + pad, y + pad, pitch, CARD)
+        images.append(im)
+    save(name, images, ms)
+
+
+def labelled(name, items, cols, pitch=10, gap=8, pad=10, ms=60, size=19):
+    """A grid like the one above, each tile named underneath: transitions, effects, fonts and the rest."""
+    cell = 13 * pitch + pad * 2
+    text = size + 14
+    lines = -(-len(items) // cols)
+    base = Image.new("L", (cols * (cell + gap) - gap, lines * (cell + text + gap) - gap))
+    places = [(k % cols * (cell + gap), k // cols * (cell + text + gap)) for k in range(len(items))]
+    d = ImageDraw.Draw(base)
+    small = font(size)
+    for (label, _), (x, y) in zip(items, places):
+        d.rounded_rectangle([x, y, x + cell - 1, y + cell + text - 1], 18, fill=CARD)
+        w = d.textlength(label, font=small)
+        while w > cell - 12 and len(label) > 4:
+            label = label[:-2] + "…"
+            w = d.textlength(label, font=small)
+        d.text((x + (cell - w) / 2, y + cell - 2), label, font=small, fill=150)
     images = []
     for t in range(len(items[0][1])):
         im = base.copy()
@@ -282,9 +315,14 @@ if __name__ == "__main__":
         grid("people.gif", list(rows(source, "people")), 8)
         grid("signals.gif", list(rows(source, "signals")), 8)
         montage(list(rows(source, "every")))
+        grid("charging.gif", list(rows(source, "charging")), 8)
+        labelled("transitions.gif", list(rows(source, "transitions")), 8, ms=50)
+        labelled("effects.gif", list(rows(source, "effects")), 8, ms=50)
+        labelled("particles.gif", list(rows(source, "particles")), 8, ms=50)
+        labelled("fonts.gif", list(rows(source, "fonts")), 8, ms=50, size=16)
+        labelled("apps.gif", list(rows(source, "apps")), 8)
+        labelled("variables.gif", list(rows(source, "variables")), 8)
     # Screen recordings, if there are any: home.mp4, studio.mp4 and so on (adb shell screenrecord).
-    for name, start, end in (
-        ("home", 1.2, 3.6), ("studio", 0, 9.5), ("toys", 0.6, 6.5), ("flow", 0.8, 7), ("simulator", 0.6, 11), ("update", 0, 7.4),
-    ):
+    for name, start, end in CLIPS:
         if len(sys.argv) > 2 and (clip := pathlib.Path(sys.argv[2]) / f"{name}.mp4").exists():
             recording(f"app-{name}.gif", clip, start, end)
