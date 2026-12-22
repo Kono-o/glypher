@@ -1,42 +1,53 @@
 # Asking for access
 
-An app shows nothing until its user says so in Glypher. Ask when they've just shown interest, not on first launch:
+Offer an explicit action such as **Show workout on the matrix** next to the workout settings. Tap it to call `glypher.askAccess(activity)`. Glypher previews the pack and asks the user to allow or decline it.
+
+## Decide what to show
+
+The callback runs on the main thread. Here the result is a label for a settings row. A missing pack is a packaging problem for the developer to investigate.
 
 ```kotlin
-glypher.askAccess(activity)
+import dev.glypher.connect.Glypher
+import dev.glypher.connect.Glypher.Access
 ```
 
-A sheet slides up over your app with your glyphs playing, and two buttons: **Allow** and **Don't allow**. If you want the answer straight away, it
-arrives in `onActivityResult` with `Glypher.REQUEST_ACCESS`: `RESULT_OK` means allowed.
-
-## Showing where things stand
-
 ```kotlin
-glypher.access { access ->          // on the main thread
-    when (access) {
-        Access.ALLOWED       -> showCustomiseButton()
-        Access.ASK,
-        Access.DENIED        -> showAllowButton()
-        Access.NOT_INSTALLED -> hideTheWholeSection()
-        Access.NO_PACK       -> error("Glypher can't read assets/app.glypher")
+fun labelFor(access: Access): String? = when (access) {
+    Access.ALLOWED -> "Customise glyphs"
+    Access.ASK, Access.DENIED -> "Enable glyphs"
+    Access.NOT_INSTALLED, Access.NO_PACK -> null
+}
+
+val listener = Glypher.AccessListener { access ->
+    val label = labelFor(access)
+    button.visibility = if (label == null) android.view.View.GONE else android.view.View.VISIBLE
+    button.text = label
+    button.setOnClickListener {
+        if (access == Access.ALLOWED) glypher.openSettings(activity)
+        else glypher.askAccess(activity)
     }
 }
 ```
 
-People can also switch your app on or off in Glypher. To hear about it:
+Here `activity` is the current Activity and `button` is an Android Button. Keep the listener as a field while that screen exists. If someone declines, let them return to the setting when they choose.
+
+## Handle changes outside the app
 
 ```kotlin
-glypher.addAccessListener(listener)   // onStart
-glypher.removeAccessListener(listener) // onStop
+// In onStart
+glypher.addAccessListener(listener)
+glypher.access(listener)
+
+// In onStop
+glypher.removeAccessListener(listener)
 ```
 
-## You don't have to check first
+The initial query covers changes made while the screen was closed. The listener covers changes while it is open. Remove the same listener instance you registered. In Compose, use `DisposableEffect` as in the [sample Activity](https://github.com/Kono-o/glypher/blob/main/sample/workout/src/main/kotlin/dev/glypher/sample/workout/MainActivity.kt).
 
-Calls made without access are ignored, so there's no need to wrap each one in an `if`. States that are on when the user taps
-**Allow** appear at that moment: a workout that's already running shows up at once.
+If you handle activity results directly, check for `Glypher.REQUEST_ACCESS` and `Activity.RESULT_OK`. A successful result means the user granted access. Physical display still depends on Always-on Glyph Toy selection and priority.
 
-## Good manners
+## What if a session is already running?
 
-- Put the button in your settings, next to the feature it belongs to.
-- Hide it when Glypher isn't installed. Most phones don't have a matrix.
-- If the answer is no, leave it at that. Keep the button, drop the reminders.
+The library remembers active states and their values in the current process. When access is granted, it resends them. A workout started before approval can become visible immediately. Earlier one-off moments are not replayed.
+
+After process recreation, restore an ongoing session from your own app data. For a countdown, send the original deadline with `Timer.between` to avoid restarting it. If the deadline has passed, skip the start. [Timer examples](values.md#timers)

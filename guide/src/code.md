@@ -1,7 +1,8 @@
 # Glyphs made in code
 
-Most glyphs are best drawn in Studio. Code is for those you can't know in advance: the route someone just ran, today's chart,
-a level from your game.
+Use a live value when only a number or label changes. Use a generated glyph when the shape itself depends on data, such as a route, a chart or a game board.
+
+The examples use `import dev.glypher.connect.*` and `import kotlin.math.*`. The first example assumes an event called `arrived`, a placeholder glyph called `route` and a value called `km`. For a downloadable version with matching event and glyph IDs, see [Run route and distance](recipes/play.md#run-route-and-distance).
 
 ```kotlin
 val points = listOf(intArrayOf(2, 5), intArrayOf(5, 2), intArrayOf(7, 4), intArrayOf(10, 3), intArrayOf(10, 5))
@@ -84,6 +85,7 @@ movement. They work on every layer: drawings, text, gauges.
 
 ```kotlin
 // at ms, LEDs right, LEDs down, light
+val ball = arrayOf(".###.", "#####", "#####", "#####", ".###.")
 Layer.drawing(*ball)
     .key(0, -9, -3, 1f)
     .key(450, -3, 4, 1f, Ease.LINEAR)
@@ -167,6 +169,12 @@ Glyph.create("download").length(3000)
 <div>
 
 ```kotlin
+val window = arrayOf(
+    "...#####...", ".##.....##.", ".#.......#.",
+    "#.........#", "#.........#", "#.........#",
+    "#.........#", "#.........#", ".#.......#.",
+    ".##.....##.", "...#####..."
+)
 Glyph.create("washing").length(1200)
     .add(Layer.drawing(*window))
     .add(Layer.particles(Particles.SPIN)

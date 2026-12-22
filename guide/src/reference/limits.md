@@ -12,7 +12,7 @@ What `setProblemListener` and the log tell you.
 | `denied` | the user switched your app off | respect it |
 | `no_pack` | `assets/app.glypher` is missing or has mistakes | look for `GlypherConnect` in the log |
 | `unknown_event` | the pack has no such event | check the spelling, and that the new pack is in the app |
-| `wrong_kind` | `moment` on a state, or `start` on a moment | |
+| `wrong_kind` | `moment` on a state, or `start` on a moment | Compare the call with the event kind in the installed pack |
 | `unknown_value` | the pack has no such value | nothing of that call was used |
 | `bad_value` | not a number, or not a timer | nothing of that call was used |
 | `bad_glyph` | a glyph made in code can't be used | the log says why |
@@ -24,7 +24,7 @@ New codes may be added, so treat one you don't know as "it didn't work".
 
 | | |
 |---|---|
-| Calls | 10 a second, with room for bursts of 30. `update` gathers, so you won't notice |
+| Calls | 10 per second, with bursts of up to 30. The library batches rapid value updates |
 | Events, values | 32 each |
 | Glyphs | 64 in a pack, 16 made in code |
 | One glyph | 24 layers and 300 frames; 200 kB when made in code |

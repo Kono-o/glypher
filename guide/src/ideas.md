@@ -1,59 +1,48 @@
-# How it fits together
+# Events, values and priority
 
-One idea explains the rest: **your app says what is happening, and Glypher decides what shows.** You never draw to the matrix,
-wait for your turn or clean up after a phone call.
+Suppose a file transfer reaches 63%. The **event** is the transfer, the **value** is 63, and the **glyph** is a wave with a number on top. Separating those three lets someone replace the wave with a bar without changing how your app reports progress.
 
-```text
-your app                          Glypher                               the matrix
-────────                          ───────                               ──────────
-"resting", 90 s        ──▶   finds the glyph for "resting"
-                             nothing more important going on?    ──▶    clock ⇝ rest ring
-(a call comes in)            calls come first                    ──▶    rest ring ⇝ ringing
-(the call ends)              still resting?                      ──▶    ringing ⇝ rest ring
-                             the 90 s are over                   ──▶    rest ring ⇝ clock
-```
+<div class="row">
+<figure><img src="media/recipe_download.gif" alt="Liquid behind digits">Fill and number</figure>
+<figure><img src="media/recipe_backup.gif" alt="A spiral of dots">Dot fill</figure>
+<figure><img src="media/recipe_printing.gif" alt="Bar with percentage">Bar</figure>
+</div>
 
 ## Moments and states
 
-|  | Moment | State |
+| Question | Moment | State |
 |---|---|---|
-| **Is** | something that happens | something that goes on |
-| **Examples** | set done, goal, order placed | resting, driving, on air |
-| **Shows** | its glyph once, then it's over | its glyph over and over until you stop it |
-| **You call** | `moment("set_done")` | `start("resting")` … `stop("resting")` |
-| **Can have** | an intro | an intro and an outro |
+| What does it represent? | A change or result | An ongoing condition |
+| How does it end? | After its configured loops | When stopped, timed out or its linked timer expires |
+| How do I trigger it? | `moment("saved")` | `start("download")` |
+| What if the screen is busy? | A short signal may be missed | Still eligible when the interruption ends, if active |
+| What can surround it? | An intro | An intro and an outro |
 
-If you're unsure, ask whether it makes sense to say "while". *While* resting: a state. *While* goal? A moment.
-
-A moment plays over a state and hands back to it, so "set done" can flash up during "working out". You don't need to
-stop one for the other.
+**Would the information still be useful to someone who looks over a minute later?** A download in progress usually would. A brief confirmation that a file was saved usually wouldn’t.
 
 ## Values
 
-A **value** is something your glyphs can show: a number, a text or a timer. A glyph with the text `{reps}` always shows the
-last thing you said about `reps`:
-
 ```kotlin
-glypher.update("reps", 12)
+glypher.start("download", mapOf("percent" to 0))
+// In a progress callback
+glypher.update("percent", 63)
+// Once the file is saved
+glypher.stop("download")
+glypher.moment("saved")
 ```
 
-Values and events are separate. Update a value whenever it changes, whether or not its glyph is on.
+A value belongs to the app’s pack. Updating `percent` alone never starts a transfer. It changes the reading for every layer bound to `{percent}`. Pass the initial value with `start` so the first frame has the correct reading.
 
 ## The pack
 
-Your **pack**, `assets/app.glypher`, lists your events, values and glyphs. Because it's a file in your app, Glypher can show
-people what you offer before your app has ever run.
+The [jobs pack](packs/jobs.glypher) contains all three example designs above. Look up `download` in its `events` list, follow the `glyph` field to the matching design, then find `{percent}` in both layers. The `values` list defines the range and sample for that input.
+
+The event ID is the stable name used by your code. The glyph ID is a design choice. They can be different, as in the [workout pack](workout.md), where `resting` displays `rest_ring`.
 
 ## Who comes first
 
-When several things want the matrix, the order decides:
+By default, ringing, calls and alarms take priority over connected moments. Notifications follow, then connected states, longer-running phone events such as charging and music, and finally the clock. Among your states, the one listed first takes priority.
 
-1. Ringing, calls and alarms
-2. **Your moments**
-3. Notifications
-4. **Your states**
-5. Charging, music and other lasting things
-6. The clock
+Try starting `download`, then `retry`. The chase covers the wave. Update `percent` to 80 while the chase is visible, then stop `retry`. The wave should return at 80%. Stopping `download` as well would leave nothing to resume.
 
-Among your own events, the one listed first in the pack wins. That's only where they start out: people can reorder everything in Glypher's Flow, and your app can neither see nor
-change it. So don't build something that relies on being seen: a glyph is a nice extra, never the only way to learn something.
+People can reorder events in **Flow**, disable one, or choose a different glyph. Keep important feedback in the app even when the integration has access.

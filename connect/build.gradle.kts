@@ -44,3 +44,8 @@ afterEvaluate {
         repositories.maven { name = "guide"; url = uri(rootProject.file("guide/maven")) }
     }
 }
+
+// A cookbook edit must invalidate the cached parser and renderer checks.
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.layout.projectDirectory.dir("guide/src/packs"))
+}

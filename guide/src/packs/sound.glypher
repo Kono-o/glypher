@@ -1,0 +1,247 @@
+{
+  "format": "glypher-pack",
+  "version": 1,
+  "device": "25111p",
+  "name": "Media and signals",
+  "about": "Recording, playback and quiet notifications",
+  "events": [
+    {
+      "id": "muted",
+      "name": "Microphone muted",
+      "kind": "state",
+      "glyph": "muted"
+    },
+    {
+      "id": "on_air",
+      "name": "Broadcasting",
+      "kind": "state",
+      "glyph": "on_air"
+    },
+    {
+      "id": "record",
+      "name": "Recording time",
+      "kind": "state",
+      "glyph": "record"
+    },
+    {
+      "id": "track",
+      "name": "Track title",
+      "kind": "state",
+      "glyph": "track"
+    },
+    {
+      "id": "level",
+      "name": "Volume",
+      "kind": "moment",
+      "glyph": "level"
+    },
+    {
+      "id": "audience",
+      "name": "Listener count",
+      "kind": "moment",
+      "glyph": "audience"
+    },
+    {
+      "id": "scene",
+      "name": "Scene cue",
+      "kind": "moment",
+      "glyph": "scene"
+    }
+  ],
+  "values": [
+    {
+      "id": "title",
+      "name": "Title",
+      "sample": "Orbit",
+      "kind": "text"
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "sample": "55",
+      "kind": "number",
+      "unit": "%"
+    },
+    {
+      "id": "listeners",
+      "name": "Listeners",
+      "sample": "8",
+      "kind": "number",
+      "max": 99
+    },
+    {
+      "id": "live",
+      "name": "Live",
+      "sample": "65",
+      "kind": "timer"
+    },
+    {
+      "id": "cue",
+      "name": "Cue",
+      "sample": "B",
+      "kind": "text",
+      "choices": [
+        "A",
+        "B",
+        "C"
+      ]
+    }
+  ],
+  "glyphs": [
+    {
+      "id": "muted",
+      "name": "Microphone muted",
+      "layers": [
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "X",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "on_air",
+      "name": "Broadcasting",
+      "layers": [
+        {
+          "id": "ripple",
+          "name": "Ripple",
+          "source": {
+            "type": "generator",
+            "kind": "RIPPLE",
+            "params": {
+              "periodMs": 1000
+            }
+          },
+          "opacity": 0.4
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "O",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          },
+          "effects": [
+            {
+              "kind": "PULSE",
+              "amount": 0.8,
+              "periodMs": 1000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "record",
+      "name": "Recording time",
+      "layers": [
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{live}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "track",
+      "name": "Track title",
+      "layers": [
+        {
+          "id": "equalizer",
+          "name": "Equalizer",
+          "source": {
+            "type": "generator",
+            "kind": "EQUALIZER",
+            "params": {}
+          },
+          "opacity": 0.2
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{title}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "level",
+      "name": "Volume",
+      "layers": [
+        {
+          "id": "needle",
+          "name": "Needle",
+          "source": {
+            "type": "widget",
+            "kind": "NEEDLE",
+            "params": {
+              "value": "{volume}"
+            }
+          }
+        }
+      ],
+      "cycleMs": 1800
+    },
+    {
+      "id": "audience",
+      "name": "Listener count",
+      "layers": [
+        {
+          "id": "rolling",
+          "name": "Rolling",
+          "source": {
+            "type": "widget",
+            "kind": "ROLLING",
+            "params": {
+              "value": "{listeners}"
+            }
+          }
+        }
+      ],
+      "cycleMs": 1800
+    },
+    {
+      "id": "scene",
+      "name": "Scene cue",
+      "layers": [
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{cue}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          },
+          "enter": {
+            "kind": "PUSH_UP",
+            "ms": 250
+          }
+        }
+      ],
+      "cycleMs": 1500
+    }
+  ]
+}

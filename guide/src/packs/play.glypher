@@ -1,0 +1,251 @@
+{
+  "format": "glypher-pack",
+  "version": 1,
+  "device": "25111p",
+  "name": "Sport and games",
+  "about": "Scores, sessions and milestones",
+  "events": [
+    {
+      "id": "goal",
+      "name": "Goal",
+      "kind": "moment",
+      "glyph": "goal"
+    },
+    {
+      "id": "laps",
+      "name": "Lap counter",
+      "kind": "state",
+      "glyph": "laps"
+    },
+    {
+      "id": "lives",
+      "name": "Lives left",
+      "kind": "state",
+      "glyph": "lives"
+    },
+    {
+      "id": "turn",
+      "name": "Your turn",
+      "kind": "moment",
+      "glyph": "turn",
+      "onTop": true
+    },
+    {
+      "id": "arrived",
+      "name": "Route summary",
+      "kind": "moment",
+      "glyph": "arrived"
+    },
+    {
+      "id": "habit",
+      "name": "Daily streak",
+      "kind": "moment",
+      "glyph": "habit"
+    },
+    {
+      "id": "unlock",
+      "name": "Level unlocked",
+      "kind": "moment",
+      "glyph": "unlock",
+      "transition": "IRIS"
+    }
+  ],
+  "values": [
+    {
+      "id": "score",
+      "name": "Score",
+      "sample": "2-1",
+      "kind": "text"
+    },
+    {
+      "id": "count",
+      "name": "Count",
+      "sample": "12",
+      "kind": "number",
+      "max": 30
+    },
+    {
+      "id": "health",
+      "name": "Health",
+      "sample": "3",
+      "kind": "number",
+      "max": 5
+    },
+    {
+      "id": "km",
+      "name": "Km",
+      "sample": "5.2",
+      "kind": "text"
+    },
+    {
+      "id": "streak",
+      "name": "Streak",
+      "sample": "7",
+      "kind": "number",
+      "max": 99
+    }
+  ],
+  "glyphs": [
+    {
+      "id": "goal",
+      "name": "Goal",
+      "layers": [
+        {
+          "id": "fireworks",
+          "name": "Fireworks",
+          "source": {
+            "type": "generator",
+            "kind": "FIREWORKS",
+            "params": {}
+          },
+          "opacity": 1,
+          "endMs": 1200
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{score}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          },
+          "startMs": 1200
+        }
+      ],
+      "cycleMs": 3600
+    },
+    {
+      "id": "laps",
+      "name": "Lap counter",
+      "layers": [
+        {
+          "id": "rolling",
+          "name": "Rolling",
+          "source": {
+            "type": "widget",
+            "kind": "ROLLING",
+            "params": {
+              "value": "{count}",
+              "font": "4x5",
+              "y": "4"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "lives",
+      "name": "Lives left",
+      "layers": [
+        {
+          "id": "progress_ring",
+          "name": "Progress_Ring",
+          "source": {
+            "type": "widget",
+            "kind": "PROGRESS_RING",
+            "params": {
+              "value": "{health}",
+              "max": "5",
+              "segments": "5"
+            }
+          }
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{health}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "turn",
+      "name": "Your turn",
+      "layers": [
+        {
+          "id": "orbit",
+          "name": "Orbit",
+          "source": {
+            "type": "generator",
+            "kind": "ORBIT",
+            "params": {
+              "periodMs": 1000
+            }
+          },
+          "opacity": 1
+        }
+      ],
+      "cycleMs": 2000
+    },
+    {
+      "id": "arrived",
+      "name": "Route summary",
+      "layers": [
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{km}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ],
+      "cycleMs": 2600
+    },
+    {
+      "id": "habit",
+      "name": "Daily streak",
+      "layers": [
+        {
+          "id": "sparkle",
+          "name": "Sparkle",
+          "source": {
+            "type": "generator",
+            "kind": "SPARKLE",
+            "params": {}
+          },
+          "opacity": 0.3
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{streak}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ],
+      "cycleMs": 2300
+    },
+    {
+      "id": "unlock",
+      "name": "Level unlocked",
+      "layers": [
+        {
+          "id": "warp",
+          "name": "Warp",
+          "source": {
+            "type": "generator",
+            "kind": "WARP",
+            "params": {}
+          },
+          "opacity": 1
+        }
+      ],
+      "cycleMs": 1800
+    }
+  ]
+}

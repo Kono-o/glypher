@@ -1,40 +1,36 @@
-# Your app, on the back of the phone
+# Glypher Connect
 
-The Nothing Phone (4a) Pro has a round matrix of 137 LEDs on its back. [Glypher](https://github.com/Kono-o/glypher) runs it:
-it decides what shows, and when. **Glypher Connect** lets your app join in.
+[Glypher](https://github.com/Kono-o/glypher) controls the 137 LEDs on the back of the Nothing Phone (4a) Pro. **Connect** lets an Android app send events and values to Glypher. You design how they look in Studio, and the person using your app can change those designs.
 
 <div class="row">
-<figure><img src="media/reps_lifting.gif" alt="A barbell going up and down over a rep counter">Working out</figure>
-<figure><img src="media/reps_rest_ring.gif" alt="A ring that empties around the seconds left">Resting</figure>
-<figure><img src="media/download.gif" alt="Liquid rising behind a percentage">Downloading</figure>
-<figure><img src="media/coffee.gif" alt="A steaming cup that slowly empties">Brewing</figure>
-<figure><img src="media/route.gif" alt="A route drawing itself, then its distance">Arrived</figure>
+<figure><img src="media/reps_lifting.gif" alt="A barbell above the current rep count">Counting reps</figure>
+<figure><img src="media/reps_rest_ring.gif" alt="A shrinking ring around the seconds left">Rest between sets</figure>
+<figure><img src="media/download.gif" alt="A wave rising behind a percentage">File transfer</figure>
+<figure><img src="media/coffee.gif" alt="A steaming cup that empties">Tea timer</figure>
+<figure><img src="media/route.gif" alt="A route appears above the distance">Run summary</figure>
 </div>
 
-You say what is happening:
+## Where to start
+
+| I want to… | Start with |
+|---|---|
+| Try a glyph on my phone without writing code | [Open a cookbook pack in the Simulator](cookbook.md#using-a-pack) |
+| Add a first event to an Android app | [Quick start](quick-start.md) |
+| See how a complete app handles interruptions | [Workout tracker walkthrough](workout.md) |
+| Design a glyph around my own data | [Studio exercise](studio.md#build-a-download-indicator) or [drawing in code](code.md) |
+| Trigger a glyph from a home automation | [Tasker, Home Assistant and adb](automation.md) |
+| Diagnose a missing glyph | [Troubleshooting](testing.md) |
+
+## What happens when you start a timer?
+
+In the [timers pack](packs/time.glypher), the `brewing` event displays a cup. The cup reads a timer called `brew`. After the user grants access, one call starts a four-minute countdown.
 
 ```kotlin
-val glypher = Glypher.connect(context)
-
-glypher.start("resting", mapOf("rest" to Timer.seconds(90)))
+glypher.start("brewing", mapOf("brew" to Timer.seconds(240)))
 ```
 
-Glypher does the rest. It fades out the clock, plays your glyph, counts the ninety seconds down, steps aside for a
-phone call, comes back after it, and hands over to the clock when you're done.
+Glypher draws the steam and calculates the liquid level. If a call takes priority for a minute, the cup returns with a minute less tea. When the timer expires, Glypher closes the state and plays the pack’s **Ready** animation.
 
-## What you get
+Three pieces make this work. The **pack** defines what your app can show. The **library** sends the start time and duration. **Glypher** handles animation, priority and the physical display.
 
-- **Events**: moments that happen, and states that go on.
-- **Glyphs** designed in Glypher's Studio, with layers, text, gauges, particles, keyframes, 44 effects and 34 transitions. No drawing code, unless you like [scripts](code.md#scripts).
-- **Live values**: numbers, text and timers that your glyphs show.
-- **Customising for free**: your users can change every glyph and transition, without you building a settings screen.
-
-## What it costs
-
-One small library without dependencies, one file in your assets, and a line of code for each thing that happens. On phones
-without Glypher those lines do nothing.
-
-> **Glypher works on the Phone (4a) Pro only**, and shows on the matrix while it is the chosen Always-on Glyph Toy.
-> Connect needs Glypher **0.0.6** or newer.
-
-Ready? The [quick start](quick-start.md) takes about ten minutes.
+> This guide uses Connect **1.1.0** and Glypher **0.0.7** or newer. The library supports Android 6.0 and above. Physical output requires the Phone (4a) Pro with Glypher selected as the Always-on Glyph Toy. You can use the on-screen preview on other devices. [Version details](reference/versions.md)

@@ -47,7 +47,7 @@ have at most 32 characters.
 
 ## Events
 
-The order matters: among your own events, the first one wins.
+Within a priority group, earlier events take precedence by default. See [the workout example](../workout.md) for two states that overlap.
 
 | Field | |
 |---|---|
@@ -69,7 +69,7 @@ The order matters: among your own events, the first one wins.
 
 | Field | |
 |---|---|
-| `id`, `name` | |
+| `id`, `name` | Stable code identifier and editable display label |
 | `about` | what it is, in a sentence |
 | `kind` | `"text"` (if left out), `"number"` or `"timer"` |
 | `sample` | shown while designing. For a timer, its length in seconds |
@@ -82,11 +82,11 @@ The order matters: among your own events, the first one wins.
 
 | Field | |
 |---|---|
-| `id`, `name`, `description` | |
+| `id`, `name`, `description` | Design identifier, title and optional notes |
 | `cycleMs` | the length of one round. Leave it out for live values without a timeline |
 | `layers` | bottom to top |
 
-A **layer** has an `id`, a `name` and a `source`. These are optional: `startMs`, `endMs`, `opacity`, `blend`, `transform`
+A **layer** has an `id`, a `name` and a `source`. These are optional: `startMs`, `endMs`, `opacity`, `brightness` (0.1–2), `blend`, `transform`
 (`offsetX`, `offsetY`, `rotation`, `flipH`, `flipV`), `keyframes`, `effects` (`kind`, `amount`, `periodMs`), `enter` and
 `exit` (`kind`, `ms`), `speed`, `freeRun`, `reverse`, `visible`.
 

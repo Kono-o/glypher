@@ -1,31 +1,37 @@
 # Summary
 
-[Introduction](introduction.md)
+[Glypher Connect](introduction.md)
 
 # Start here
 
 - [Quick start](quick-start.md)
-- [How it fits together](ideas.md)
+- [Events, values and priority](ideas.md)
+- [Walkthrough · A workout tracker](workout.md)
 
-# Building it
+# Build an integration
 
 - [Designing in Studio](studio.md)
 - [Values and timers](values.md)
 - [Asking for access](access.md)
-- [Letting people make it theirs](customise.md)
-- [Glyphs made in code](code.md)
+- [User customisation](customise.md)
+- [Drawing in code](code.md)
 - [Testing and troubleshooting](testing.md)
 
-# Ideas to copy
+# Cookbook
 
-- [Cookbook](cookbook.md)
-- [Tasker, Home Assistant, adb](automation.md)
+- [Find a recipe](cookbook.md)
+- [Timers and focus](recipes/time.md)
+- [Transfers and background jobs](recipes/jobs.md)
+- [Home and travel](recipes/home.md)
+- [Sport and games](recipes/play.md)
+- [Media and signals](recipes/sound.md)
+- [Tasker, Home Assistant and adb](automation.md)
 
 # Reference
 
-- [The library](reference/library.md)
-- [The .glypher file](reference/pack.md)
-- [Widgets, particles, effects, transitions](reference/parts.md)
+- [Library API](reference/library.md)
+- [Pack format](reference/pack.md)
+- [Widgets, particles, effects and transitions](reference/parts.md)
 - [Replies and limits](reference/limits.md)
-- [Without the library](reference/protocol.md)
-- [Versions and promises](reference/versions.md)
+- [Android protocol](reference/protocol.md)
+- [Versions and compatibility](reference/versions.md)

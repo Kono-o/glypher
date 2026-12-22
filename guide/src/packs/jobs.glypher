@@ -1,0 +1,266 @@
+{
+  "format": "glypher-pack",
+  "version": 1,
+  "device": "25111p",
+  "name": "Jobs and transfers",
+  "about": "Progress, completion and recovery",
+  "events": [
+    {
+      "id": "saved",
+      "name": "Saved",
+      "kind": "moment",
+      "glyph": "saved"
+    },
+    {
+      "id": "failed",
+      "name": "Failed",
+      "kind": "moment",
+      "glyph": "failed"
+    },
+    {
+      "id": "retry",
+      "name": "Reconnecting",
+      "kind": "state",
+      "glyph": "retry"
+    },
+    {
+      "id": "download",
+      "name": "Download",
+      "kind": "state",
+      "glyph": "download"
+    },
+    {
+      "id": "backup",
+      "name": "Backup",
+      "kind": "state",
+      "glyph": "backup"
+    },
+    {
+      "id": "batch",
+      "name": "Files remaining",
+      "kind": "state",
+      "glyph": "batch"
+    },
+    {
+      "id": "build",
+      "name": "Build stage",
+      "kind": "state",
+      "glyph": "build"
+    },
+    {
+      "id": "printing",
+      "name": "Print job",
+      "kind": "state",
+      "glyph": "printing",
+      "maxMinutes": 720
+    }
+  ],
+  "values": [
+    {
+      "id": "percent",
+      "name": "Percent",
+      "sample": "65",
+      "kind": "number",
+      "unit": "%"
+    },
+    {
+      "id": "queue",
+      "name": "Queue",
+      "sample": "4",
+      "kind": "number",
+      "max": 99,
+      "unit": "files"
+    },
+    {
+      "id": "phase",
+      "name": "Phase",
+      "sample": "TEST",
+      "kind": "text",
+      "choices": [
+        "TEST",
+        "BUILD",
+        "SHIP"
+      ]
+    }
+  ],
+  "glyphs": [
+    {
+      "id": "saved",
+      "name": "Saved",
+      "layers": [
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "OK",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          },
+          "enter": {
+            "kind": "ZOOM",
+            "ms": 250
+          }
+        }
+      ],
+      "cycleMs": 1400
+    },
+    {
+      "id": "failed",
+      "name": "Failed",
+      "layers": [
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "X",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          },
+          "effects": [
+            {
+              "kind": "SHAKE",
+              "periodMs": 450,
+              "amount": 0.35
+            }
+          ]
+        }
+      ],
+      "cycleMs": 1600
+    },
+    {
+      "id": "retry",
+      "name": "Reconnecting",
+      "layers": [
+        {
+          "id": "chase",
+          "name": "Chase",
+          "source": {
+            "type": "generator",
+            "kind": "CHASE",
+            "params": {
+              "periodMs": 1500,
+              "segments": 3
+            }
+          },
+          "opacity": 1
+        }
+      ]
+    },
+    {
+      "id": "download",
+      "name": "Download",
+      "layers": [
+        {
+          "id": "level_fill",
+          "name": "Level_Fill",
+          "source": {
+            "type": "widget",
+            "kind": "LEVEL_FILL",
+            "params": {
+              "value": "{percent}",
+              "wave": "true"
+            }
+          },
+          "opacity": 0.35
+        },
+        {
+          "id": "rolling",
+          "name": "Rolling",
+          "source": {
+            "type": "widget",
+            "kind": "ROLLING",
+            "params": {
+              "value": "{percent}",
+              "font": "4x5",
+              "y": "4"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "backup",
+      "name": "Backup",
+      "layers": [
+        {
+          "id": "dot_fill",
+          "name": "Dot_Fill",
+          "source": {
+            "type": "widget",
+            "kind": "DOT_FILL",
+            "params": {
+              "value": "{percent}",
+              "order": "spiral"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "batch",
+      "name": "Files remaining",
+      "layers": [
+        {
+          "id": "orbit",
+          "name": "Orbit",
+          "source": {
+            "type": "generator",
+            "kind": "ORBIT",
+            "params": {}
+          },
+          "opacity": 0.4
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{queue}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "name": "Build stage",
+      "layers": [
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{phase}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "printing",
+      "name": "Print job",
+      "layers": [
+        {
+          "id": "bar",
+          "name": "Bar",
+          "source": {
+            "type": "widget",
+            "kind": "BAR",
+            "params": {
+              "value": "{percent}",
+              "number": "true"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

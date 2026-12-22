@@ -25,3 +25,21 @@
 .row img { width: 128px; height: 128px; display: block; margin-bottom: 8px; }
 @media (max-width: 620px) { .beside { flex-direction: column; } .beside > div { width: 100%; } }
 .beside pre + pre { margin-top: 12px; }
+
+/* Leave space for the sticky toolbar when following a recipe link. */
+.content :is(h2, h3) { scroll-margin-top: 68px; }
+.content main { line-height: 1.62; }
+.content main h2 { margin-top: 2.2em; border-top: 1px solid var(--table-border-color); padding-top: 0.8em; }
+.content main h3 { margin-top: 1.7em; }
+.content main td, .content main th { text-align: left; vertical-align: top; padding: 0.55em 0.75em; }
+.content main pre { line-height: 1.5; }
+.content main .row figure { color: var(--fg); }
+.content main .row a { display: block; }
+.content main .beside p:first-child { margin-top: 0; }
+.content main .beside p:last-child { margin-bottom: 0; }
+@media (max-width: 620px) {
+  .content main .row { gap: 14px; }
+  .content main .row img { width: 104px; height: 104px; }
+  .content main .beside { gap: 12px; }
+  .content main table { display: block; overflow-x: auto; }
+}

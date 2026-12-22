@@ -1,0 +1,235 @@
+{
+  "format": "glypher-pack",
+  "version": 1,
+  "device": "25111p",
+  "name": "Time and focus",
+  "about": "Countdowns, elapsed time and repeating motion",
+  "events": [
+    {
+      "id": "ready",
+      "name": "Ready",
+      "kind": "moment",
+      "glyph": "ready"
+    },
+    {
+      "id": "brewing",
+      "name": "Tea",
+      "kind": "state",
+      "glyph": "brewing",
+      "endsWith": "brew",
+      "then": "ready"
+    },
+    {
+      "id": "working",
+      "name": "Focus",
+      "kind": "state",
+      "glyph": "working",
+      "endsWith": "focus",
+      "then": "ready"
+    },
+    {
+      "id": "speaking",
+      "name": "Talk",
+      "kind": "state",
+      "glyph": "speaking",
+      "endsWith": "talk"
+    },
+    {
+      "id": "stopwatch",
+      "name": "Stopwatch",
+      "kind": "state",
+      "glyph": "stopwatch"
+    },
+    {
+      "id": "shutter",
+      "name": "Photo countdown",
+      "kind": "state",
+      "glyph": "shutter",
+      "endsWith": "delay",
+      "then": "ready"
+    },
+    {
+      "id": "breathing",
+      "name": "Breathing guide",
+      "kind": "state",
+      "glyph": "breathing"
+    }
+  ],
+  "values": [
+    {
+      "id": "brew",
+      "name": "Brew",
+      "sample": "240",
+      "kind": "timer"
+    },
+    {
+      "id": "focus",
+      "name": "Focus",
+      "sample": "1500",
+      "kind": "timer"
+    },
+    {
+      "id": "talk",
+      "name": "Talk",
+      "sample": "480",
+      "kind": "timer"
+    },
+    {
+      "id": "elapsed",
+      "name": "Elapsed",
+      "sample": "45",
+      "kind": "timer"
+    },
+    {
+      "id": "delay",
+      "name": "Delay",
+      "sample": "3",
+      "kind": "timer"
+    }
+  ],
+  "glyphs": [
+    {
+      "id": "ready",
+      "name": "Ready",
+      "layers": [
+        {
+          "id": "burst",
+          "name": "Burst",
+          "source": {
+            "type": "generator",
+            "kind": "BURST",
+            "params": {}
+          },
+          "opacity": 0.45
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "GO",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ],
+      "cycleMs": 1600
+    },
+    {
+      "id": "brewing",
+      "name": "Tea",
+      "layers": [
+        {
+          "id": "cup",
+          "name": "Cup",
+          "source": {
+            "type": "widget",
+            "kind": "CUP",
+            "params": {
+              "value": "{brew.left}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "working",
+      "name": "Focus",
+      "layers": [
+        {
+          "id": "progress_ring",
+          "name": "Progress_Ring",
+          "source": {
+            "type": "widget",
+            "kind": "PROGRESS_RING",
+            "params": {
+              "value": "{focus.percent}"
+            }
+          }
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{focus.minutes}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "speaking",
+      "name": "Talk",
+      "layers": [
+        {
+          "id": "hourglass",
+          "name": "Hourglass",
+          "source": {
+            "type": "widget",
+            "kind": "HOURGLASS",
+            "params": {
+              "value": "{talk.left}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "stopwatch",
+      "name": "Stopwatch",
+      "layers": [
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{elapsed}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "shutter",
+      "name": "Photo countdown",
+      "layers": [
+        {
+          "id": "rolling",
+          "name": "Rolling",
+          "source": {
+            "type": "widget",
+            "kind": "ROLLING",
+            "params": {
+              "value": "{delay.seconds}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "breathing",
+      "name": "Breathing guide",
+      "layers": [
+        {
+          "id": "breathe",
+          "name": "Breathe",
+          "source": {
+            "type": "generator",
+            "kind": "BREATHE",
+            "params": {
+              "periodMs": 8000,
+              "ring": 1
+            }
+          },
+          "opacity": 1
+        }
+      ]
+    }
+  ]
+}

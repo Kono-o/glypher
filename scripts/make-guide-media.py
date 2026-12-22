@@ -31,9 +31,9 @@ def picture(frame):
     return im, mask
 
 
-def main(source):
+def main(source, filename="examples"):
     OUT.mkdir(parents=True, exist_ok=True)
-    for line in (pathlib.Path(source) / "examples").read_text().split("\n"):
+    for line in (pathlib.Path(source) / filename).read_text().split("\n"):
         name, *frames = line.split("|")
         images = []
         for f in frames:
@@ -47,3 +47,5 @@ def main(source):
 
 
 main(sys.argv[1])
+if (pathlib.Path(sys.argv[1]) / "recipes").exists():
+    main(sys.argv[1], "recipes")

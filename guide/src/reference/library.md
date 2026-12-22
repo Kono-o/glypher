@@ -5,8 +5,7 @@ Java, no dependencies. Its source comes with it, so your IDE shows the documenta
 
 ## Glypher
 
-`Glypher.connect(context)` gives you the same instance every time. All calls return at once and can be made from any thread;
-they're carried out in order.
+`Glypher.connect(context)` gives you the same instance every time. Event and value calls queue work in order. Use `access(listener)` on the UI thread. The synchronous `accessNow()` belongs on a worker thread.
 
 | | |
 |---|---|
@@ -71,5 +70,5 @@ What a script draws on. x and y from 0 to 12, light from 0 to 1; where things ov
 
 ```java
 Glypher glypher = Glypher.connect(this);
-glypher.start("resting", Map.of("rest", Timer.seconds(90)));
+glypher.start("resting", java.util.Collections.singletonMap("rest", Timer.seconds(90)));
 ```

@@ -1,157 +1,107 @@
 # Cookbook
 
-Small, complete recipes. Each has the interesting part of the pack and the code that goes with it.
-
-## Workout: reps, rest, go
+Pick a project to try on your phone or look up a pattern you can adapt. Each chapter includes a pack, rendered previews and Kotlin calls that use the IDs in that pack.
 
 <div class="row">
-<figure><img src="media/reps_lifting.gif" alt="A barbell over a number">training</figure>
-<figure><img src="media/reps_set_done.gif" alt="S3 bouncing in with a wave around it">set_done</figure>
-<figure><img src="media/reps_rest_ring.gif" alt="A ring emptying">resting</figure>
-<figure><img src="media/reps_go.gif" alt="GO, flashing">go</figure>
-<figure><img src="media/reps_record.gif" alt="A number in fireworks">record</figure>
+<figure><a href="recipes/time.html"><img src="media/recipe_brewing.gif" alt="Steam above a cup that slowly empties">Timers</a></figure>
+<figure><a href="recipes/jobs.html"><img src="media/recipe_download.gif" alt="A wave rises behind rolling digits">Transfers</a></figure>
+<figure><a href="recipes/home.html"><img src="media/recipe_doorbell.gif" alt="Two waves expand from the centre">Home</a></figure>
+<figure><a href="recipes/play.html"><img src="media/recipe_goal.gif" alt="Fireworks give way to a score">Sport</a></figure>
+<figure><a href="recipes/sound.html"><img src="media/recipe_on_air.gif" alt="A pulsing O with expanding ripples">Media</a></figure>
 </div>
 
-```json
-"events": [
-  { "id": "set_done", "glyph": "set_done", "transition": "ZOOM" },
-  { "id": "go",       "glyph": "go", "loops": 2 },
-  { "id": "record",   "glyph": "record", "transition": "STARBURST" },
-  { "id": "resting",  "kind": "state", "glyph": "rest_ring", "transition": "IRIS",
-    "endsWith": "rest", "then": "go" },
-  { "id": "training", "kind": "state", "glyph": "lifting", "outro": "finished" }
-]
-```
+## Using a pack
+
+1. Download one of the files below. If your browser opens JSON, save the file with its `.glypher` extension.
+2. In Glypher, choose **Hub › Connected apps › Open a pack**. Select the file and inspect its **Events**, **Values** and **Glyphs**.
+3. Open **Home › Simulator**. Trigger a one-off event in **Moments**, toggle a state in **Ongoing**, and change its inputs in **Stories**. Turn off the state before trying another example.
+4. To run the Kotlin examples, bundle that same pack as `app/src/main/assets/app.glypher`, follow the [Android setup](quick-start.md) and grant access. A project imported on the phone and a pack bundled with an app are separate. Export and rebuild to carry edits across.
+
+The snippets assume `val glypher = Glypher.connect(context)`. Use these imports as needed.
 
 ```kotlin
-fun begin()          { glypher.start("training", mapOf("reps" to 0, "set" to 1)) }
-fun rep(n: Int)      { glypher.update("reps", n) }
-fun setDone(n: Int)  {
-    glypher.start("resting", mapOf("rest" to Timer.seconds(90)))
-    glypher.moment("set_done", mapOf("set" to n))
-}
-fun nextSet()        { glypher.stop("resting") }
-fun end()            { glypher.stopAll() }
+import dev.glypher.connect.Glypher
+import dev.glypher.connect.Timer
+import dev.glypher.connect.Glyph
+import dev.glypher.connect.Layer
 ```
 
-Two states are on at once here. *Training* waits underneath *resting* and comes back when it's over, because **the pack
-lists resting first**. This is the
-[sample app](https://github.com/Kono-o/glypher/tree/main/sample/workout), so you can run it.
+Calls separated by comments represent different points in your app’s lifecycle. Running start and stop in the same click handler can end a state before you see it.
 
-## Tea timer: fire and forget
+## Browse by use case
 
-<div class="beside">
-<img src="media/coffee.gif" alt="A steaming cup that empties">
-<div>
+### Timers and focus
 
-```json
-{ "id": "brewing", "kind": "state",
-  "glyph": "cup",
-  "endsWith": "brew", "then": "ready" }
-```
+[Open chapter](recipes/time.md) · [Download time.glypher](packs/time.glypher)
 
-```kotlin
-glypher.start("brewing",
-    mapOf("brew" to Timer.seconds(240)))
-```
+- [Tea timer](recipes/time.md#tea-timer)
+- [Focus session with pause](recipes/time.md#focus-session-with-pause)
+- [Speaker time limit](recipes/time.md#speaker-time-limit)
+- [Elapsed time](recipes/time.md#elapsed-time)
+- [Photo countdown](recipes/time.md#photo-countdown)
+- [Paced breathing](recipes/time.md#paced-breathing)
 
-</div>
-</div>
+### Transfers and background jobs
 
-One call, and the cup empties, the state ends and "ready" plays. The cup is a widget: `Layer.widget("CUP", "Cup", "{brew.left}")`,
-or **Cup** in Studio.
+[Open chapter](recipes/jobs.md) · [Download jobs.glypher](packs/jobs.glypher)
 
-## Upload or download: progress
+- [Download with a result](recipes/jobs.md#download-with-a-result)
+- [Reconnect during a transfer](recipes/jobs.md#reconnect-during-a-transfer)
+- [Backup by file count](recipes/jobs.md#backup-by-file-count)
+- [Queue depth](recipes/jobs.md#queue-depth)
+- [Build pipeline](recipes/jobs.md#build-pipeline)
+- [Long print job](recipes/jobs.md#long-print-job)
 
-<div class="beside">
-<img src="media/download.gif" alt="Liquid rising behind a percentage">
-<div>
+### Home and travel
 
-```kotlin
-glypher.start("downloading",
-    mapOf("percent" to 0))
+[Open chapter](recipes/home.md) · [Download home.glypher](packs/home.glypher)
 
-onProgress { glypher.update("percent", it) }
+- [Doorbell](recipes/home.md#doorbell)
+- [Laundry cycle](recipes/home.md#laundry-cycle)
+- [Vehicle charging](recipes/home.md#vehicle-charging)
+- [Platform change](recipes/home.md#platform-change)
+- [Courier nearby](recipes/home.md#courier-nearby)
+- [Chance of rain](recipes/home.md#chance-of-rain)
+- [Find a phone from a tag](recipes/home.md#find-a-phone-from-a-tag)
 
-onDone { ok ->
-    glypher.stop("downloading")
-    glypher.moment(if (ok) "saved" else "failed")
-}
-```
+### Sport and games
 
-</div>
-</div>
+[Open chapter](recipes/play.md) · [Download play.glypher](packs/play.glypher)
 
-No need to slow `onProgress` down. Built-in glyphs do nicely for the endings: `"glyph": "builtin.success.download"`.
+- [Score after a goal](recipes/play.md#score-after-a-goal)
+- [Lap counter](recipes/play.md#lap-counter)
+- [Five remaining lives](recipes/play.md#five-remaining-lives)
+- [Turn reminder over the board](recipes/play.md#turn-reminder-over-the-board)
+- [Run route and distance](recipes/play.md#run-route-and-distance)
+- [Daily streak](recipes/play.md#daily-streak)
+- [Level unlock](recipes/play.md#level-unlock)
 
-## Delivery: a state that changes its mind
+### Media and signals
 
-Use one state for each stage, and stop the old one after starting the new one. That way they hand over directly, without
-the clock flashing up in between:
+[Open chapter](recipes/sound.md) · [Download sound.glypher](packs/sound.glypher)
 
-```kotlin
-fun stage(now: String, before: String?) {
-    glypher.start(now)
-    before?.let { glypher.stop(it) }
-}
+- [Live broadcast](recipes/sound.md#live-broadcast)
+- [Mute during a stream](recipes/sound.md#mute-during-a-stream)
+- [Recording duration](recipes/sound.md#recording-duration)
+- [Scrolling track title](recipes/sound.md#scrolling-track-title)
+- [Volume dial](recipes/sound.md#volume-dial)
+- [Listener milestone](recipes/sound.md#listener-milestone)
+- [Scene switch confirmation](recipes/sound.md#scene-switch-confirmation)
 
-stage("cooking", null)
-stage("on_the_way", "cooking")
-glypher.update("eta", Timer.between(orderedAt, arrivesAt))
-```
+## Browse by technique
 
-## Football scores: a moment with text
+| Technique | Worked example |
+|---|---|
+| Keep a state underneath a higher-priority one | [Workout tracker](workout.md) or [mute during a stream](recipes/sound.md#mute-during-a-stream) |
+| Let a timer finish a state and play a moment | [Tea timer](recipes/time.md#tea-timer) |
+| Preserve progress across a pause | [Focus session](recipes/time.md#focus-session-with-pause) |
+| Use a single value in two layers | [Download indicator](studio.md#build-a-download-indicator) |
+| Draw on top of another glyph | [Turn reminder](recipes/play.md#turn-reminder-over-the-board) |
+| Replace a static design at runtime | [Run route](recipes/play.md#run-route-and-distance) |
+| Use a broadcast instead of an Android library | [Laundry cycle](automation.md#laundry-from-adb) |
 
-<div class="beside">
-<img src="media/goal.gif" alt="Fireworks and the word GOAL">
-<div>
+## Combining recipes
 
-```kotlin
-glypher.moment("goal", mapOf(
-    "scorer" to "Saka",
-    "score" to "2-1"))
-```
+Each pack is a collection of independent examples. When you combine two, copy the event, its referenced glyphs, its values and any follow-up moment. Check the [pack limits](reference/limits.md#limits) and give unrelated measurements distinct IDs. Two states reading `percent` will both see the latest value, even when one is hidden.
 
-A second layer with `{scorer} {score}` scrolls past after the fireworks.
-
-</div>
-</div>
-
-## Podcast or livestream: on air
-
-<div class="beside">
-<img src="media/on_air.gif" alt="A pulsing dot sending out rings">
-<div>
-
-```kotlin
-Glyph.create("on_air").length(1000)
-    .add(Layer.drawing("###", "###", "###")
-        .effect(Effect.PULSE, 0.8f, 1000))
-    .add(Layer.particles(Particles.RIPPLE)
-        .set("periodMs", 1000)
-        .opacity(0.35f))
-```
-
-</div>
-</div>
-
-Show how long you've been live with `"live" to Timer.since(startedAt)` and `{live}`.
-
-## A run: drawing the route
-
-Scale your points to the matrix, then use `Layer.path`:
-
-```kotlin
-/** Fits a route into 11 x 6 LEDs at the top, with the distance below. */
-fun routeGlyph(points: List<Location>): Glyph {
-    val west = points.minOf { it.longitude }; val east = points.maxOf { it.longitude }
-    val south = points.minOf { it.latitude }; val north = points.maxOf { it.latitude }
-    val size = maxOf(east - west, north - south, 1e-6)
-    val dots = points.map {
-        intArrayOf(3 + ((it.longitude - west) / size * 6).roundToInt(), 6 - ((it.latitude - south) / size * 5).roundToInt())
-    }
-    return Glyph.create("route").length(2600)
-        .add(Layer.path(1000, dots).exit(Transition.FADE, 300))
-        .add(Layer.text("{km}").y(7).from(900).enter(Transition.PUSH_UP, 300).exit(Transition.FADE, 300))
-}
-```
+The previews use the app’s renderer with sample inputs. Long countdowns and transfers are accelerated. A static preview means the glyph changes when its input changes.

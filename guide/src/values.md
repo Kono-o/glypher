@@ -10,7 +10,7 @@ glypher.update(mapOf("km" to 5.2, "pace" to "5:41"))
 glypher.moment("lap", mapOf("lap" to 3))
 ```
 
-Call `update` as often as you like. The library gathers quick changes and sends only the newest.
+The library groups rapid updates and keeps the latest reading for each ID. That suits progress readings. For a milestone that needs its own animation, send a moment. Keep the [call limits](reference/limits.md#limits) in mind.
 
 | Kind | Send | Shown as |
 |---|---|---|
@@ -26,6 +26,22 @@ Write the value's id in braces, in any text or gauge: `{reps}`, `Set {set}`. A g
 largest number, which you set on the Values tab.
 
 You can mix in anything Glypher knows itself, such as `{time:HH:mm}` or `{battery.level}`.
+
+## Describe a value
+
+A useful definition lets someone build a second design without reading your source. In the [games pack](packs/play.glypher), five lives fill the ring. Give the number a name, a realistic sample and a description of what zero means.
+
+```json
+{
+  "id": "health", "kind": "number", "name": "Lives left",
+  "about": "Remaining lives in this round. Zero ends the round.",
+  "min": 0, "max": 5, "step": 1, "unit": "lives", "sample": "3"
+}
+```
+
+Use a gauge maximum of 5 and five segments. Sending 3 should light three segments. A scale of 0–100 would make the same reading almost invisible. When editing JSON directly, check the widget’s own `min` and `max` parameters as well.
+
+For a small vocabulary, add `"choices": ["TEST", "BUILD", "SHIP"]` to a text value. Try each choice in **Simulator › Stories**. The connected app’s **Values** tab shows the readings your code sent.
 
 ## Timers
 
@@ -50,11 +66,18 @@ glypher.start("resting",
 | `Timer.since(start)` | counts up, like a stopwatch |
 | `Timer.paused(left, total)` | stands still |
 
-Times are in milliseconds, as in `System.currentTimeMillis()`. To pause, send a paused timer; to go on, send a new one:
+Only `Timer.seconds` accepts seconds. For `between` and `since`, use wall-clock timestamps in milliseconds. For `paused`, supply durations in milliseconds. The end must follow the start and the remaining duration must be between zero and the total.
+
+To resume, reconstruct the original interval around the new deadline. This keeps the fraction complete unchanged.
 
 ```kotlin
-fun pause()  { glypher.update("rest", Timer.paused(leftMs, totalMs)) }
-fun resume() { now().let { glypher.update("rest", Timer.between(it + leftMs - totalMs, it + leftMs)) } }
+fun pause(leftMs: Long, totalMs: Long) {
+    glypher.update("rest", Timer.paused(leftMs, totalMs))
+}
+fun resume(leftMs: Long, totalMs: Long) {
+    val end = System.currentTimeMillis() + leftMs
+    glypher.update("rest", Timer.between(end - totalMs, end))
+}
 ```
 
 Every timer comes in several forms:
@@ -66,6 +89,8 @@ Every timer comes in several forms:
 | `{rest.minutes}` | `1` |
 | `{rest.left}` | `75`, for a ring that empties |
 | `{rest.percent}` | `25`, for a ring that fills |
+
+The seconds field gives the total seconds left, so a 90-second timer starts at 90. A count-up timer has no total duration, so its percentage fields both return zero. Use elapsed time instead. At one hour the formatted timer switches from minutes and seconds to hours and minutes.
 
 ### Ending with the timer
 

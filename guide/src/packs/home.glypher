@@ -1,0 +1,268 @@
+{
+  "format": "glypher-pack",
+  "version": 1,
+  "device": "25111p",
+  "name": "Home and travel",
+  "about": "Appliances, arrivals and reminders",
+  "events": [
+    {
+      "id": "doorbell",
+      "name": "Doorbell",
+      "kind": "moment",
+      "glyph": "doorbell"
+    },
+    {
+      "id": "done",
+      "name": "Cycle complete",
+      "kind": "moment",
+      "glyph": "done"
+    },
+    {
+      "id": "washing",
+      "name": "Laundry",
+      "kind": "state",
+      "glyph": "washing"
+    },
+    {
+      "id": "charging",
+      "name": "Vehicle charge",
+      "kind": "state",
+      "glyph": "charging"
+    },
+    {
+      "id": "train",
+      "name": "Train platform",
+      "kind": "moment",
+      "glyph": "train"
+    },
+    {
+      "id": "delivery",
+      "name": "Courier nearby",
+      "kind": "state",
+      "glyph": "delivery"
+    },
+    {
+      "id": "forecast",
+      "name": "Rain chance",
+      "kind": "moment",
+      "glyph": "forecast"
+    },
+    {
+      "id": "keys",
+      "name": "Find my keys",
+      "kind": "state",
+      "glyph": "keys",
+      "maxMinutes": 2
+    }
+  ],
+  "values": [
+    {
+      "id": "minutes",
+      "name": "Minutes",
+      "sample": "12",
+      "kind": "number",
+      "unit": "min",
+      "max": 99
+    },
+    {
+      "id": "charge",
+      "name": "Charge",
+      "sample": "70",
+      "kind": "number",
+      "unit": "%"
+    },
+    {
+      "id": "platform",
+      "name": "Platform",
+      "sample": "4B",
+      "kind": "text"
+    },
+    {
+      "id": "rain",
+      "name": "Rain",
+      "sample": "35",
+      "kind": "number",
+      "unit": "%"
+    }
+  ],
+  "glyphs": [
+    {
+      "id": "doorbell",
+      "name": "Doorbell",
+      "layers": [
+        {
+          "id": "ripple",
+          "name": "Ripple",
+          "source": {
+            "type": "generator",
+            "kind": "RIPPLE",
+            "params": {
+              "periodMs": 850
+            }
+          },
+          "opacity": 1
+        }
+      ],
+      "cycleMs": 1700
+    },
+    {
+      "id": "done",
+      "name": "Cycle complete",
+      "layers": [
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "OK",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ],
+      "cycleMs": 1400
+    },
+    {
+      "id": "washing",
+      "name": "Laundry",
+      "layers": [
+        {
+          "id": "spin",
+          "name": "Spin",
+          "source": {
+            "type": "generator",
+            "kind": "SPIN",
+            "params": {
+              "periodMs": 1200,
+              "arms": 2
+            }
+          },
+          "opacity": 0.25
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{minutes}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "charging",
+      "name": "Vehicle charge",
+      "layers": [
+        {
+          "id": "battery",
+          "name": "Battery",
+          "source": {
+            "type": "widget",
+            "kind": "BATTERY",
+            "params": {
+              "value": "{charge}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "train",
+      "name": "Train platform",
+      "layers": [
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{platform}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ],
+      "cycleMs": 3200
+    },
+    {
+      "id": "delivery",
+      "name": "Courier nearby",
+      "layers": [
+        {
+          "id": "progress_ring",
+          "name": "Progress_Ring",
+          "source": {
+            "type": "widget",
+            "kind": "PROGRESS_RING",
+            "params": {
+              "value": "{minutes}",
+              "min": "0",
+              "max": "30"
+            }
+          }
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{minutes}",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "forecast",
+      "name": "Rain chance",
+      "layers": [
+        {
+          "id": "rise",
+          "name": "Rise",
+          "source": {
+            "type": "generator",
+            "kind": "RISE",
+            "params": {}
+          },
+          "opacity": 0.25
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "source": {
+            "type": "text",
+            "template": "{rain}%",
+            "mode": "AUTO",
+            "font": "3x5",
+            "y": 4
+          }
+        }
+      ],
+      "cycleMs": 3500
+    },
+    {
+      "id": "keys",
+      "name": "Find my keys",
+      "layers": [
+        {
+          "id": "scan",
+          "name": "Scan",
+          "source": {
+            "type": "generator",
+            "kind": "SCAN",
+            "params": {
+              "periodMs": 1200
+            }
+          },
+          "opacity": 1
+        }
+      ]
+    }
+  ]
+}

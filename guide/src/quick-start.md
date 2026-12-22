@@ -1,37 +1,25 @@
 # Quick start
 
-We'll make an app say hello on the matrix. You need a Phone (4a) Pro with Glypher, set up as the Always-on Glyph Toy.
+Start with a **Ready** signal you can trigger from a button. Then add a countdown that plays the same signal automatically. Both examples use the same file.
 
-## 1. Make a pack in Glypher
+## 1. Try the design
 
-A **pack** is one file with everything your app can show. You make it on the phone:
+Download [time.glypher](packs/time.glypher) and open it in **Hub › Connected apps › Open a pack**. In **Home › Simulator › Moments**, tap **Ready**. You should see GO over a burst of light.
 
-1. Open **Hub › Connected apps › New project** and give it your app's name.
-2. On **Events**, tap **+ Moment** and call it `Hello`. Its id, `hello`, is shown underneath. That's what your code will say.
-3. Open the **Simulator** from Home and tap `Hello` under **Moments**. The matrix gives a thumbs up: every new event starts
-   with a built-in glyph.
-4. On **Glyphs**, tap **+ New glyph**, draw something and save. Then choose it under **Events › Glyph & style › My glyphs**.
-5. Tap **Export** and send the file to your computer.
-
-<div class="beside">
-<img src="media/hello.gif" alt="A heart that zooms in, beats twice and bursts into stardust">
-<div>
-
-Prefer to begin with something that works? Take the
-[sample app's pack](https://github.com/Kono-o/glypher/blob/main/sample/workout/src/main/assets/app.glypher)
-and open it with **Connected apps › Open a pack**.
-
-</div>
+<div class="row">
+<figure><img src="media/recipe_ready.gif" alt="GO over a burst">Ready · moment</figure>
+<figure><img src="media/recipe_brewing.gif" alt="The level in a steaming cup drops">Brewing · state</figure>
 </div>
 
-## 2. Put it in your app
+This tests the design independently of Android integration. On a Phone (4a) Pro, tap **Enable Glyph** on Home and select Glypher as your Always-on Glyph Toy to see it on the back.
 
-Save the file as `app/src/main/assets/app.glypher`. The name matters: that's where Glypher looks.
+## 2. Bundle the pack
 
-Add the library:
+Copy the download into your Android application module as `app/src/main/assets/app.glypher`. Create the `assets` directory if needed. Check the final name carefully, especially if your file manager hides extensions.
+
+Add the Glypher Maven repository to the existing repositories block in `settings.gradle.kts`.
 
 ```kotlin
-// settings.gradle.kts
 dependencyResolutionManagement {
     repositories {
         google()
@@ -41,37 +29,47 @@ dependencyResolutionManagement {
 }
 ```
 
+In `app/build.gradle.kts`, add the dependency and sync Gradle.
+
 ```kotlin
-// app/build.gradle.kts
 dependencies {
     implementation("dev.glypher:connect:1.1.0")
 }
 ```
 
-There is nothing to add to your manifest. The library works from Android 6.0 and has no dependencies of its own.
+The library supplies the required manifest entries. Build and install your app with the asset included.
 
-## 3. Ask once
+## 3. Connect two buttons
 
-Your app shows nothing until the user agrees. Give them a button:
+For a small test screen, add two buttons to an existing Activity. Here `allowButton` and `readyButton` refer to your views. Put the imports at the top of the file and the listeners in `onCreate` after the views are available.
+
+```kotlin
+import dev.glypher.connect.Glypher
+import dev.glypher.connect.Timer
+```
 
 ```kotlin
 val glypher = Glypher.connect(this)
-
-showOnMatrixButton.setOnClickListener { glypher.askAccess(this) }
+allowButton.setOnClickListener { glypher.askAccess(this) }
+readyButton.setOnClickListener { glypher.moment("ready") }
 ```
 
-A sheet slides up over your app with everything it would show, playing live. After **Allow** they're back where they were.
+Tap the first button, review the pack in Glypher and choose **Allow**. Then tap the second button. You should see the same GO animation as in the Simulator. If only the Simulator works, check [access and packaging](testing.md#nothing-shows).
 
-## 4. Say hello
+## 4. Let a timer trigger the signal
+
+Replace the second listener with this one. Ten seconds makes it easy to watch the whole sequence.
 
 ```kotlin
-glypher.moment("hello")
+readyButton.setOnClickListener {
+    glypher.start("brewing", mapOf("brew" to Timer.seconds(10)))
+}
 ```
 
-Turn the phone over. That's you on the back of it.
+`brewing` is the event ID. `brew` is the timer ID. The cup reads `{brew.left}`, so it should look half full after five seconds. The event’s `then` field triggers `ready` at zero. Keep the screen awake for this test because doze can delay updates.
 
-## Where next
+## 5. Make it yours
 
-- [How it fits together](ideas.md): moments, states and values, in five minutes.
-- [Cookbook](cookbook.md): timers, deliveries, games and more, ready to copy.
-- [The sample app](https://github.com/Kono-o/glypher/tree/main/sample/workout): a whole workout counter in one Kotlin file.
+Open the project’s **Glyphs** tab and edit the cup. Try swapping it for a progress ring bound to `{brew.percent}`. Export the project, replace the asset and rebuild the app. This time the ring should fill as the deadline approaches.
+
+For a new project, use [Studio](studio.md). For an app that already has a running session when access is granted, see [Asking for access](access.md).

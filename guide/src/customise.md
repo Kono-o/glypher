@@ -1,25 +1,30 @@
-# Letting people make it theirs
+# User customisation
 
-Every glyph you ship can be changed by the person using it. You add a button, and Glypher does the rest:
+Someone using your workout app may prefer a quiet ring to a countdown in digits. Give them a way to edit that event directly from the rest settings.
 
 ```kotlin
-glypher.editGlyph(activity, "resting")    // Studio, on what "resting" shows now
-glypher.createGlyph(activity, "resting")  // Studio, on an empty matrix
-glypher.openSettings(activity)            // all your events, glyphs and transitions
+// Attach each action to a separate control
+editButton.setOnClickListener { glypher.editGlyph(activity, "resting") }
+newButton.setOnClickListener { glypher.createGlyph(activity, "resting") }
+settingsButton.setOnClickListener { glypher.openSettings(activity) }
 ```
 
-Studio opens in your app's task. When they save, their glyph is used for that event from then on, and they're back in your app.
+Pass the **event ID** (`resting`). The sample’s default design is called `rest_ring`, but the user may already have replaced it.
 
-Your values are there too, so someone can put `{reps}` next to a clock, or build a gauge you never thought of.
+## What changes after an edit?
 
-## Whose is what
+| Action | Result |
+|---|---|
+| Edit the current design | Studio opens a copy with the current layers. Saving assigns the copy to the event. |
+| Create a design | Studio opens a blank matrix with the app’s values available. |
+| Ship an updated pack | Unmodified events follow the new defaults. Personal overrides stay in place. |
+| Restore the app’s design | The event uses the bundled design again. |
+| Uninstall the connected app | Its events and original glyphs disappear. Personal copies remain. |
 
-- **Your originals never change.** Editing one makes a copy, and "Back to your app's own" undoes it.
-- **Updates are safe.** When your app ships a new pack, events the user left alone follow it. Events they changed stay the way
-  they made them.
-- **Uninstalling your app** removes its events and glyphs. Copies people made are theirs to keep.
+## Design for future updates
 
-## What your app can't see
+Keep IDs stable when renaming a label. A custom ring that reads `{rest.left}` still needs the `rest` timer after you rename the visible label to “Recovery”. If you change the meaning of a value, introduce a new ID and keep supplying the old one while existing designs depend on it.
 
-It isn't told which glyph someone chose, what else is on the matrix, or which other apps are connected. If a glyph matters to
-how your app works, that's a sign to rethink the design.
+To test an upgrade, customise one event and leave another untouched. Install the new version over the old one and check both. Then restore the customised event to see the new default.
+
+Your app cannot inspect the user’s design, see which other apps are connected or determine which glyph currently has priority.

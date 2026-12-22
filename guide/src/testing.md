@@ -1,61 +1,54 @@
 # Testing and troubleshooting
 
-## See what Glypher says
+Test the design, the installed app and the hardware separately. A working Simulator preview confirms the project can render. It doesn’t confirm that your APK contains the same pack or that the user granted access.
 
-In a debug build the library names every problem in the log:
+## Nothing shows
+
+| Where it fails | What to check |
+|---|---|
+| Simulator | Open the project’s event and inspect **Glyph & style**. Try a known input in **Stories**. Use **Ongoing** for states and **Moments** for one-off events. |
+| Simulator works, app doesn’t | Query `glypher.access`. Check the package, asset path and event ID. The installed app and imported project are separate. |
+| App values arrive but the glyph is missing | Check the event is enabled and inspect priority in **Flow**. Stop any test states left running. |
+| Home shows the correct glyph but the back stays dark | On a Phone (4a) Pro select Glypher as the Always-on Glyph Toy. Confirm Home says **Glyph is set**. |
+| Only charging or ringing looks wrong | Check **Hub › Nothing's lights**. The system’s own lighting takes precedence. |
+
+On an emulator, use the Home preview. The physical LEDs and Nothing’s fonts are unavailable there.
+
+## See what Glypher says
 
 ```sh
 adb logcat -s Glypher GlypherConnect
 ```
 
-```text
-W Glypher       : moment set_dnoe: unknown_event
-W GlypherConnect: Pack of com.example.fit: event "resting" shows "rest_rng", but there is no such glyph
-```
-
-`Glypher` is your app's side, `GlypherConnect` is Glypher's. Every code is explained under
-[Replies and limits](reference/limits.md).
-
-To catch problems in your own tests or logging:
+`Glypher` reports library problems in a debug build. `GlypherConnect` reports pack validation and automation results. For example, `moment set_dnoe: unknown_event` means you should compare the ID with `set_done` in the installed pack. A quiet log alone cannot confirm that a glyph appeared.
 
 ```kotlin
-glypher.setProblemListener { call, code -> Log.w("Matrix", "$call: $code") }
+glypher.setProblemListener { call, code ->
+    android.util.Log.w("Matrix", "$call: $code")
+}
 ```
 
-## Test without the back of the phone
+This callback runs on a background thread. Avoid logging personal values. See [all reply codes and limits](reference/limits.md).
 
-- **Home** in Glypher mirrors the matrix, with the name of the event showing.
-- **Connected apps › your app** shows your values as they arrive, with their ranges.
-- **Simulator** plays your events and sets your values by hand, and fakes calls, charging and notifications, so you can see
-  how your events get along with the rest.
+## Is the right pack installed?
 
-The library works the same on an emulator with Glypher installed, but there's no matrix, and Nothing's fonts are missing.
+For `NO_PACK`, inspect the built APK using Android Studio’s APK Analyzer. Look for exactly `assets/app.glypher`. A validation error in one event can prevent the whole pack from loading. Check the first problem reported in the log.
 
-## Nothing shows
+For stale designs, rebuild and install the updated APK. Apply Changes may leave the old asset in place. If only one event looks stale, check for an override before changing the pack. Restoring the app’s default replaces that event’s personal selection.
 
-| Check | How |
+## Before shipping
+
+| Test | Expected result |
 |---|---|
-| Is Glypher the Always-on Glyph Toy? | Glypher's Home says **Live** |
-| Is your app allowed? | `access { … }` gives `ALLOWED` |
-| Did Glypher get the call? | nothing in the log means yes |
-| Is the event switched on? | look it up on Glypher's Home, under Connected apps |
-| Is something more important showing? | the Simulator lists what's waiting underneath |
-| Are Nothing's own lights in the way? | they always win; see *Hub › Nothing's lights* |
+| Decline access, then use the main feature | The app works without LEDs or repeated prompts. |
+| Allow access halfway through a session | An active state can appear with its current value. Old moments stay in the past. |
+| Start a timed state, interrupt it and wait past its deadline | The expired state stays closed when the interruption ends. |
+| Cancel during a retry | Both the retry and the underlying job stop. |
+| Send the shortest and longest supported text | Labels fit or have enough time to scroll. |
+| Install an update over a customised event | Personal changes remain. Unmodified events use the new defaults. |
 
-## Common surprises
+## Timing and release builds
 
-**"NO_PACK", but the file is there.** It must be `src/main/assets/app.glypher`, and a pack with a mistake in it isn't used at
-all. The `GlypherConnect` log lines say what's wrong.
+A state times out after four hours by default. Set `maxMinutes` in the pack or renew a genuinely active job with `start`. Screen-off doze can delay updates, so use the app’s own notification or alarm for a deadline.
 
-**I changed the pack and see the old one.** Glypher reads it again when your app is updated. Reinstall, rather than using
-Android Studio's *Apply Changes*. If you changed that event yourself in Glypher, your change wins: use "Back to the app's own"
-on its page.
-
-**A state went away on its own.** States have a time limit, four hours unless your pack says otherwise. Call `start` again
-now and then for things that take longer.
-
-**The countdown stutters with the screen off.** The phone is dozing. Glypher never keeps it awake.
-
-## Release builds
-
-The library needs no ProGuard rules. Make sure resource shrinking isn't set up to remove assets, which it doesn't by default.
+Connect requires no extra ProGuard rules. Repeat the access and asset checks with the release APK, especially if you have custom packaging rules.
