@@ -37,4 +37,14 @@ class UpdatePromptTest {
         assertTrue(Updater.checkDue(100, 10_800_100))
         assertTrue(Updater.checkDue(100, 99))
     }
+
+    @Test
+    fun `a downloaded update stays unless there is something to pop up about`() {
+        val newer = next.copy(version = Version(0, 0, 4))
+        val ready = UpdateState.Ready(next, java.io.File("glypher.apk"))
+        assertEquals(ready, Updater.afterCheck(ready, UpdateState.Available(next, prompt = false)))
+        assertEquals(UpdateState.Available(next, prompt = true), Updater.afterCheck(ready, UpdateState.Available(next, prompt = true)))
+        assertEquals(UpdateState.Available(newer, prompt = false), Updater.afterCheck(ready, UpdateState.Available(newer, prompt = false)))
+        assertEquals(UpdateState.Latest, Updater.afterCheck(ready, UpdateState.Latest))
+    }
 }

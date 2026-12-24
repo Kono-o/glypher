@@ -271,5 +271,37 @@ Lightning @70 a:130 ai b:200 ad b a:200 au3 au1
 Saturn @190 a ak b bk aj bj
 Campfire @110 a b aw1 bw2 a*1 b*2 aw3
 Rain cloud @115 a b c d e f
+Dreaming @340 a b c d
+Smitten @220 a b c d
+Singing @190 a b c d
+Thinking @300 a b c d
+Shocked @200 a b c d
+Crying @170 a b c d
+Dizzy @200 a b c d
+Fuming @180 a b c d
+Sweating @260 a b c d
+Smooch @240 a b c d
+Giggle @150 a b c d
+Bored @380 a b c d
+Starstruck @190 a b c d
+Yawning @300 a b c d
+Sniffles @250 a b c d
+Shy @280 a b c d
+Listening @210 a b c d
+On the phone @190 a b c d
+Sunbathing @240 a b c d
+Coffee break @260 a b c d
+Typing @130 a b c d
+Bright idea @260 a b c d
+Party time @150 a b c d
+Gaming @140 a b c d
+Chats @220 a:600 b:140 a c c:120 d:300
+Mail @230 a:500 b c a d:300
+Calendar @260 a:600 b:140 a c d
+Camera @210 a:600 b c:400 d:90 a
+Maps @230 a b c b d
+Weather @240 a b c d
+Shopping @220 a b c d:400 a:500
+Alarm @90 a b c a b c a d:700
 """
 }

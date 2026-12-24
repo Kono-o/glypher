@@ -106,7 +106,6 @@ internal fun UpdatePrompt(updater: Updater, nav: Navigator) {
         dismissButton = { Pill("Later") { later() } },
         confirmButton = {
             Pill("Update", primary = true) {
-                later()
                 nav.go(Routes.UPDATE)
                 updater.download(release)
             }

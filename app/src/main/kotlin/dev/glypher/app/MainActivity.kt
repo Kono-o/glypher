@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import dev.glypher.app.ui.GlypherRoot
 import dev.glypher.app.ui.theme.GlypherTheme
+import dev.glypher.app.update.Updater
 import dev.glypher.core.toys.Way
 import dev.glypher.engine.GlypherRuntime
 
@@ -17,6 +18,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // No saved state: the app is being opened, not brought back.
+        if (savedInstanceState == null) Updater.get(this).opened()
         splashScreen.setOnExitAnimationListener(::landOnTheMatrix)
         enableEdgeToEdge(SystemBarStyle.dark(Color.BLACK), SystemBarStyle.dark(Color.BLACK))
         setContent {

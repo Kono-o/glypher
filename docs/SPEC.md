@@ -319,7 +319,7 @@ rule trace, event log; export as text).
 - 32 ringtone and 32 notification glyphs in the manner of the phone's own (tag `signal`): every LED
   fully on or off, shades as dot patterns, symmetric, snappy, with dark pauses. They are original
   drawings, not copies of Nothing's. Notification ones end dark so two in a row read as two knocks.
-- 175 pictures for people and apps (category `PORTRAIT`) on seven shelves: animals, faces, people,
+- 207 pictures for people and apps (category `PORTRAIT`) on seven shelves: animals, faces, people,
   apps, symbols, objects, shapes. Each is one to six drawings plus a script of moves (shift, squash,
   lean, turn, wave, glint, sparks…) giving at least four different frames. The picture picker shows
   them by shelf, then the event's own glyphs, the user's and everything.
@@ -350,11 +350,11 @@ for it; closing it hands the matrix back.
 
 ### 6.14 Updates
 
-Every time the app starts, Glypher checks GitHub; coming back to it checks again at most every three
-hours. Automatic checks can be disabled. A newer release pops up on Home with its version, download
+Every time the app is opened, Glypher checks GitHub, even though its process has been running all along
+for the toy; coming back to a screen that was left open checks again at most every three hours. Automatic checks can be disabled. A newer release pops up on Home with its version, download
 size and scrollable changelog. Later (or dismissing it) is remembered for that release: it won't pop up
 again until a newer one is out, and the Home row and Updates still offer it.
-Update starts the download and opens the progress screen. Installation requires a separate tap.
+Update is not Later: if it is cancelled or fails, the next opening offers it again. Update starts the download and opens the progress screen. Installation requires a separate tap.
 Manual checks show the release directly in Updates.
 An update is accepted only if it carries the same signing key as the installed app.
 

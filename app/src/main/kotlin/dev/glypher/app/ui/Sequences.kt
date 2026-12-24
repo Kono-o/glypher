@@ -275,13 +275,18 @@ fun SequenceStrip(
     leave: Transition? = null,
     fallback: Transition = Transition.FADE,
     transitionMs: Long = 400,
+    /** The big preview, between the way in and the way out so the three share one band of height. */
+    preview: @Composable () -> Unit,
     onSlot: (SequenceSlot) -> Unit,
 ) {
-    if (arrive != null || leave != null) Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        // Same weights as the stages below, so each arrow sits right over its stage.
-        EdgeArrow(arrive, fallback, down = true, intro ?: loop, t, ctx, transitionMs, Modifier.weight(1f)) { onLink?.invoke(2) }
-        Spacer(Modifier.weight(if (showOutro) 1.9f else 0.45f))
-        EdgeArrow(leave, fallback, down = false, if (showOutro) outro ?: loop else loop, t, ctx, transitionMs, Modifier.weight(1f)) { onLink?.invoke(3) }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        if (arrive != null || leave != null) Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            // Same weights as the stages below, so each arrow sits right over its stage.
+            EdgeArrow(arrive, fallback, down = true, intro ?: loop, t, ctx, transitionMs, Modifier.weight(1f)) { onLink?.invoke(2) }
+            Spacer(Modifier.weight(if (showOutro) 1.9f else 0.45f))
+            EdgeArrow(leave, fallback, down = false, if (showOutro) outro ?: loop else loop, t, ctx, transitionMs, Modifier.weight(1f)) { onLink?.invoke(3) }
+        }
+        preview()
     }
     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         val slots = if (showOutro) SequenceSlot.entries else SequenceSlot.entries - SequenceSlot.OUTRO

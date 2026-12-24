@@ -172,12 +172,17 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
             val showing = if (rotation.size > 1) rotation[(t / 4_000 % rotation.size).toInt()] else selected
             val onTop = action?.mode == DisplayMode.OVERLAY
             if (event.hasSequence && action != null && on && !onTop) {
-                SequencePreview(
-                    intro, showing, outro, action.transition.takeIf { it != Transition.AUTO } ?: settings.transition,
-                    settings.transitionMs.toLong(), t, ctx, 144.dp, leave = action.exitTransition,
-                    introHandover = action.introHandover, outroHandover = action.outroHandover,
-                ) { livePhase = it }
-                SequenceStrip(intro, showing, outro, event.canHaveOutro, slot, livePhase, t, ctx, listOf(action.introHandover, action.outroHandover), { linking = it }, arrive = action.transition, leave = action.exitTransition, fallback = settings.transition, transitionMs = settings.transitionMs.toLong()) {
+                SequenceStrip(
+                    intro, showing, outro, event.canHaveOutro, slot, livePhase, t, ctx, listOf(action.introHandover, action.outroHandover), { linking = it },
+                    arrive = action.transition, leave = action.exitTransition, fallback = settings.transition, transitionMs = settings.transitionMs.toLong(),
+                    preview = {
+                        SequencePreview(
+                            intro, showing, outro, action.transition.takeIf { it != Transition.AUTO } ?: settings.transition,
+                            settings.transitionMs.toLong(), t, ctx, 144.dp, leave = action.exitTransition,
+                            introHandover = action.introHandover, outroHandover = action.outroHandover,
+                        ) { livePhase = it }
+                    },
+                ) {
                     slot = it
                     if (tab.ordinal > EventTab.MINE.ordinal) tab = EventTab.GLYPHS
                 }

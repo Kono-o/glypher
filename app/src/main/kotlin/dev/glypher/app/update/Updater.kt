@@ -61,26 +61,36 @@ class Updater private constructor(private val context: Context, private val scop
     private var job: Job? = null
     private val folder get() = File(context.cacheDir, "updates")
 
-    /** Set once this process has checked: every start of the app checks, coming back to it only now and then. */
-    @Volatile private var checkedSinceStart = false
+    /**
+     * True from the moment the app is opened until GitHub has answered. Not tied to the process: the
+     * toy and the notification listener keep that alive for days, through many openings of the app.
+     */
+    @Volatile private var justOpened = true
+
+    /** The app's screen was newly opened, as opposed to returned to: the next check asks GitHub and may pop up again. */
+    fun opened() {
+        justOpened = true
+    }
 
     /**
-     * Check on foreground entry, without interrupting an update already in progress. The first one
-     * after the app starts always asks GitHub; later ones at most every few hours.
+     * Check on foreground entry, without interrupting a download. The first one after the app is
+     * opened always asks GitHub; later ones at most every few hours, leaving a downloaded update be.
      */
     fun checkQuietly() {
-        if (job?.isActive == true || state.value is UpdateState.Ready || state.value is UpdateState.Installing) return
+        if (job?.isActive == true) return
+        if (!justOpened && (state.value is UpdateState.Ready || state.value is UpdateState.Installing)) return
         job = scope.launch(Dispatchers.IO) {
             try {
                 if (!settings.settings.first().autoUpdate) return@launch
                 val last = settings.note(LAST_CHECK)?.toLongOrNull()
-                if (checkedSinceStart && !checkDue(last, System.currentTimeMillis())) return@launch
+                if (!justOpened && !checkDue(last, System.currentTimeMillis())) return@launch
                 val found = latest()
                 currentCoroutineContextActive()
                 if (!settings.settings.first().autoUpdate) return@launch
-                checkedSinceStart = true
+                justOpened = false
                 settings.setNote(LAST_CHECK, System.currentTimeMillis().toString())
-                _state.value = releaseResult(installed, found, automatic = true, dismissed = settings.note(DISMISSED)?.let(Version::parse))
+                val next = releaseResult(installed, found, automatic = true, dismissed = settings.note(DISMISSED)?.let(Version::parse))
+                _state.value = afterCheck(state.value, next)
             } catch (_: IOException) {
                 // Leave the current offer intact and retry on the next foreground entry.
             }
@@ -244,6 +254,13 @@ class Updater private constructor(private val context: Context, private val scop
         private const val DISMISSED = "update_dismissed"
         private const val EVERY_MS = 3 * 3_600_000L
         internal fun checkDue(last: Long?, now: Long) = last == null || now - last !in 0 until EVERY_MS
+
+        /** A download that is waiting stays, unless there is something to pop up about. */
+        internal fun afterCheck(before: UpdateState, found: UpdateState): UpdateState {
+            val waiting = before as? UpdateState.Ready ?: return found
+            val offer = found as? UpdateState.Available ?: return found
+            return if (!offer.prompt && offer.release.version == waiting.release.version) waiting else found
+        }
 
         /** Automatic checks pop up, unless the user already said Later to this very release. */
         internal fun releaseResult(installed: Version, found: Release?, automatic: Boolean, dismissed: Version? = null): UpdateState =

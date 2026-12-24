@@ -5,7 +5,7 @@
 <h3 align="center">Custom glyphs and animations for the Nothing Phone (4a) Pro</h3>
 
 <p align="center">
-  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/badge/release-v0.0.7-f63535?style=flat-square&labelColor=111" alt="Latest release v0.0.7"></a>
+  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/badge/release-v0.0.8-f63535?style=flat-square&labelColor=111" alt="Latest release v0.0.8"></a>
   <a href="https://github.com/Kono-o/glypher/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/Kono-o/glypher/android.yml?style=flat-square&labelColor=111&label=tests" alt="Tests"></a>
   <a href="https://github.com/Kono-o/glypher/releases"><img src="https://img.shields.io/github/downloads/Kono-o/glypher/total?style=flat-square&color=333&labelColor=111" alt="Downloads"></a>
   <a href="https://kono-o.github.io/glypher/"><img src="https://img.shields.io/badge/guide-read-333?style=flat-square&labelColor=111&logo=mdbook&logoColor=white" alt="Developer guide"></a>
@@ -113,7 +113,7 @@ a separate animation for calls.
   </tr>
 </table>
 
-The library includes 175 animated pictures, with app icons, faces, symbols and 42 animals.
+The library includes 207 animated pictures, with app icons, faces, symbols and 42 animals.
 
 <p align="center"><img src="docs/media/people.gif" alt="32 animated pictures: app icons, faces, people waving and dancing, a launching rocket" width="100%"></p>
 <p align="center"><img src="docs/media/animals.gif" alt="42 animated animals, from a cat flicking its tail to a pufferfish inflating" width="100%"></p>

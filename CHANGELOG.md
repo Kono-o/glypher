@@ -3,6 +3,12 @@
 Versions follow [semantic versioning](https://semver.org). The notes of each GitHub release are
 what the app shows on its Updates page.
 
+## 0.0.8 (2026-12-24)
+
+- 32 more pictures for people and apps: faces with something floating over them (dreaming, smitten, singing, crying, dizzy and more), people at what they do (listening, on the phone, coffee break, gaming), and app characters (chats, mail, calendar, camera, maps, weather, shopping, alarm).
+- The update offer now appears whenever you open the app, even though Glypher has been running in the background. Tapping Update no longer counts as Later, so a cancelled update is offered again.
+- Event pages: the in and out transitions sit beside the big preview, leaving more room for the glyph list.
+
 ## 0.0.7 (2026-12-22)
 
 - 22 more charging glyphs: a socket that smiles, a cable snaking in, bar-by-bar battery, hamster wheel, sprout, sunshine, gather, current, shockwave, whirlpool, strike, fizz, sweep, fuel gauge, Tesla coil, comets, sparks, pour, hyperdrive, recharge, refuel and starlight.
