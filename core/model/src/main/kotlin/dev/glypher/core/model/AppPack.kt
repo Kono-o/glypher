@@ -268,7 +268,7 @@ object AppIds {
     fun isProject(owner: String) = '.' !in owner
 
     /** Shipped with Glypher or by an app: can be remixed, never changed. */
-    fun isReadOnly(sceneId: String) = sceneId.startsWith(AppPack.BUILT_IN) || ownerOf(sceneId)?.let { !isProject(it) } == true
+    fun isReadOnly(sceneId: String) = sceneId.startsWith(AppPack.BUILT_IN) || IconIds.isIcon(sceneId) || ownerOf(sceneId)?.let { !isProject(it) } == true
 }
 
 /**

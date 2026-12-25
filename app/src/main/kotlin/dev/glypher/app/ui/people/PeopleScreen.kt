@@ -39,6 +39,8 @@ import dev.glypher.app.ui.Page
 import dev.glypher.app.ui.Pill
 import dev.glypher.app.ui.Routes
 import dev.glypher.app.ui.ScenePreview
+import dev.glypher.app.ui.ToggleRow
+import dev.glypher.app.ui.groupShape
 import dev.glypher.app.ui.press
 import dev.glypher.app.ui.rememberActiveProfile
 import dev.glypher.app.ui.rememberConfirmDelete
@@ -99,6 +101,11 @@ fun PeopleScreen(runtime: GlypherRuntime, nav: Navigator) {
                 Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted,
             )
         }
+        if (profile != null) item("icons") {
+            Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp)) {
+                ToggleRow(groupShape(0, 1), "Show which app", "Its icon, after the animation", profile.appIcons) { on -> active.save(profile.copy(appIcons = on)) }
+            }
+        }
         if (profile != null && rules.isEmpty()) item("none") {
             Box(Modifier.padding(horizontal = 16.dp)) {
                 Card {
@@ -126,7 +133,7 @@ fun PeopleScreen(runtime: GlypherRuntime, nav: Navigator) {
                 if (rule.isReady) RuleSentence(rule, usualSignal(profile), if (rule.enabled) t else 0, ctx, MaterialTheme.typography.bodyLarge, Modifier.padding(top = 4.dp))
                 else Text("Not finished: choose who and a glyph", style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Red)
                 Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOfNotNull(rule.messageSceneId ?: rule.signalSceneId, rule.callSceneId).distinct().forEach { ScenePreview(scenes[it], if (rule.enabled) t else 0, ctx, 56.dp) }
+                    listOfNotNull(rule.messageSceneId ?: rule.signalSceneId, rule.callSceneId).distinct().forEach { ScenePreview(rule.shown(it, scenes), if (rule.enabled) t else 0, ctx, 56.dp) }
                     Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(36.dp).background(GlypherColors.Outline))
                     Faces(rule)
                 }

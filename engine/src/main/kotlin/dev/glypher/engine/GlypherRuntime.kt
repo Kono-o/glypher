@@ -51,7 +51,8 @@ class GlypherRuntime private constructor(context: Context) {
 
     val database: GlypherDatabase = GlypherDatabase.create(appContext)
     val packs = PackRepository(java.io.File(appContext.filesDir, "packs"))
-    val library = LibraryRepository(database, packs)
+    val icons = AppIcons(appContext, scope)
+    val library = LibraryRepository(database, packs, icons.scenes)
     val settings = SettingsRepository(appContext)
     val hub = ContextHub(SystemClock::elapsedRealtime)
 
@@ -220,6 +221,7 @@ class GlypherRuntime private constructor(context: Context) {
                 settings.setSeededBuiltInRules(library.seedBuiltIns(settings.seededBuiltInRules()))
             }
             safely("look for apps") { apps.scan() }
+            icons.start()
             vault.start()
             contactNames.start()
         }

@@ -56,6 +56,7 @@ import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.app.ui.ConnectedEvent
+import dev.glypher.core.model.IconIds
 import dev.glypher.core.model.AppIds
 import dev.glypher.core.model.ContextKey
 import dev.glypher.core.model.DisplayMode
@@ -127,7 +128,11 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
     fun pick(id: String?) = when (slot) {
         SequenceSlot.INTRO -> save { p -> event.updateAction(p) { it.copy(enterSceneId = id) } }
         SequenceSlot.OUTRO -> save { p -> event.updateAction(p) { it.copy(exitSceneId = id) } }
-        SequenceSlot.LOOP -> if (id == null) Unit else if (!taking) save { event.choose(it, id) } else {
+        SequenceSlot.LOOP -> if (id == null) Unit else if (!taking) save {
+            val chosen = event.choose(it, id)
+            // An app's icon drawn on top of the clock can't be read, so it takes the matrix over.
+            if (id == IconIds.THEIRS) event.updateAction(chosen) { a -> a.copy(mode = DisplayMode.TAKEOVER) } else chosen
+        } else {
             val now = shuffle?.sceneIds ?: listOfNotNull(selectedId)
             val next = if (id in now) now - id else now + id
             // The last ticked glyph stays: an event always has something to show.
@@ -145,7 +150,8 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
     val choices = remember(scenes, tab, slot, key) {
         val stage = slot != SequenceSlot.LOOP
         val categories = if (stage) GlyphEvent.ONE_SHOTS + event.category else event.pickerCategories
-        ordered(scenes.filter { if (tab == EventTab.MINE) !AppIds.isReadOnly(it.id) else own != null && AppIds.ownerOf(it.id) == own || BuiltInPresets.isBuiltIn(it.id) && (it.category in categories || event.tag.isNotEmpty() && event.tag in it.tags) }, event.category, event.tag).sortedBy { own == null || AppIds.ownerOf(it.id) != own }
+        ordered(scenes.filter { if (tab == EventTab.MINE) !AppIds.isReadOnly(it.id) else own != null && AppIds.ownerOf(it.id) == own || BuiltInPresets.isBuiltIn(it.id) && (it.category in categories || event.tag.isNotEmpty() && event.tag in it.tags) || tab != EventTab.MINE && event.knowsApp && it.id == IconIds.THEIRS }, event.category, event.tag)
+            .sortedBy { own == null || AppIds.ownerOf(it.id) != own }.sortedByDescending { it.id == IconIds.THEIRS }
     }
     val tabs = EventTab.entries.filter {
         when (it) {
@@ -166,7 +172,9 @@ fun ContextScreen(runtime: GlypherRuntime, key: String, nav: Navigator) {
         }
     }, pinned = {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(event.blurb, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
+            // With "Show which app" on, the glyph picked here is only the lead-in; say so where it is picked.
+            val thenIcon = profile.appIcons && event.rule(profile)?.trigger == OnEvent(EventKey.NOTIFICATION)
+            Text(if (thenIcon) "Then the sender's app icon (People & apps)." else event.blurb, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = GlypherColors.Muted)
             // With glyphs taking turns, the preview walks through all of them.
             val rotation = shuffle?.sceneIds?.mapNotNull(byId::get).orEmpty()
             val showing = if (rotation.size > 1) rotation[(t / 4_000 % rotation.size).toInt()] else selected

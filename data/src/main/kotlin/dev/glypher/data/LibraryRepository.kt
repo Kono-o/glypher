@@ -4,12 +4,15 @@ import dev.glypher.core.model.AppIds
 import dev.glypher.core.model.ConnectedApp
 import dev.glypher.core.model.GlyphFile
 import dev.glypher.core.model.GlyphJson
+import dev.glypher.core.model.IconIds
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.Scene
 import dev.glypher.core.render.BuiltInPresets
 import dev.glypher.core.render.Compositor
 import dev.glypher.core.render.RenderContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -20,6 +23,8 @@ class LibraryRepository(
     private val db: GlypherDatabase,
     /** Connected apps and projects; their glyphs show up here as `app.<owner>.<glyph>`. */
     private val packs: PackRepository,
+    /** Glyphs made on the fly from installed apps' icons: listed with the rest, never stored here. */
+    private val icons: StateFlow<List<Scene>> = MutableStateFlow(emptyList()),
     private val clock: () -> Long = System::currentTimeMillis,
     private val compositor: Compositor = Compositor(),
 ) {
@@ -29,7 +34,8 @@ class LibraryRepository(
     val scenes: Flow<List<Scene>> = combine(
         db.scenes().observeAll().map { list -> list.mapNotNull { decodeScene(it.json) } },
         packs.apps.map { all -> all.values.flatMap(::scenesOf) }.distinctUntilChanged(),
-    ) { own, theirs -> own + theirs }
+        icons,
+    ) { own, theirs, marks -> own + theirs + marks }
     val profiles: Flow<List<Profile>> = db.profiles().observeAll().map { list -> list.mapNotNull { decodeProfile(it.json) } }
 
     /**
@@ -82,7 +88,11 @@ class LibraryRepository(
     private fun scenesOf(app: ConnectedApp) = if (app.access == ConnectedApp.Access.ASK) emptyList() else app.whole.scenes(app.owner)
     private fun packScene(id: String): Scene? = AppIds.ownerOf(id)?.let(packs::get)?.let(::scenesOf)?.firstOrNull { it.id == id }
 
-    suspend fun scene(id: String): Scene? = if (AppIds.isApp(id)) packScene(id) else db.scenes().get(id)?.let { decodeScene(it.json) }
+    suspend fun scene(id: String): Scene? = when {
+        AppIds.isApp(id) -> packScene(id)
+        IconIds.isIcon(id) -> icons.value.firstOrNull { it.id == id }
+        else -> db.scenes().get(id)?.let { decodeScene(it.json) }
+    }
     suspend fun allScenes(): Map<String, Scene> = db.scenes().getAll().mapNotNull { decodeScene(it.json) }.associateBy { it.id }
     suspend fun profile(id: String): Profile? = db.profiles().get(id)?.let { decodeProfile(it.json) }
 

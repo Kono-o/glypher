@@ -14,8 +14,20 @@ object PortraitPresets {
 
     internal val scenes: List<Scene> by lazy {
         listOf(PortraitArt.ANIMALS, PortraitArt.FACES, PortraitArt.PEOPLE, PortraitArt.APPS, PortraitArt.SYMBOLS, PortraitArt.OBJECTS, PortraitArt.SHAPES)
-            .flatMapIndexed { i, sheet -> read(sheet, shelves[i]) }
+            .flatMapIndexed { i, sheet -> (if (shelves[i] == "Apps") brands() else emptyList()) + read(sheet, shelves[i]) }
     }
+
+    /** The package of the app a bundled brand mark is for, so it can give way to the installed icon. */
+    fun brandApp(sceneId: String): String? = brandApps[sceneId]
+
+    private val brandApps by lazy { BrandIcons.all.associate { "builtin.portrait.apps.${slug(it.name)}" to it.app } }
+
+    private fun brands(): List<Scene> = BrandIcons.all.map { brand ->
+        val mark = IconRaster.frame(SvgShape.fill(brand.path)) ?: error("${brand.name} rasters to nothing")
+        IconGlyphs.scene("builtin.portrait.apps.${slug(brand.name)}", brand.name, mark, SceneCategory.PORTRAIT, "Apps", listOf("apps"))
+    }
+
+    private fun slug(name: String) = name.lowercase().replace(Regex("[^a-z0-9]+"), "-")
 
     /** The shelf a portrait stands on, or null for any other glyph. */
     fun shelfOf(scene: Scene): String? = if (scene.category == SceneCategory.PORTRAIT) shelves.firstOrNull { it.lowercase() in scene.tags } else null
@@ -32,8 +44,7 @@ object PortraitPresets {
             val before = pictures[(i - 1 + pictures.size) % pictures.size].first
             if (before == f || ms < 120) listOf(fd(f, ms)) else listOf(fd(blend(before, f), 60), fd(f, ms - 60))
         }
-        val id = name.lowercase().replace(Regex("[^a-z0-9]+"), "-")
-        look("portrait.${shelf.lowercase()}.$id", name, SceneCategory.PORTRAIT, shelf, anim("Picture", frames), len = settled(steps.sumOf { it.ms }), tags = shelf.lowercase())
+        look("portrait.${shelf.lowercase()}.${slug(name)}", name, SceneCategory.PORTRAIT, shelf, anim("Picture", frames), len = settled(steps.sumOf { it.ms }), tags = shelf.lowercase())
     }
 
     /** Long enough to be seen when it plays once: at least a second and a half, in whole rounds. */

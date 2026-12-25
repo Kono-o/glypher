@@ -5,7 +5,7 @@
 <h3 align="center">Custom glyphs and animations for the Nothing Phone (4a) Pro</h3>
 
 <p align="center">
-  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/badge/release-v0.0.8-f63535?style=flat-square&labelColor=111" alt="Latest release v0.0.8"></a>
+  <a href="https://github.com/Kono-o/glypher/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.0-f63535?style=flat-square&labelColor=111" alt="Latest release v1.0.0"></a>
   <a href="https://github.com/Kono-o/glypher/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/Kono-o/glypher/android.yml?style=flat-square&labelColor=111&label=tests" alt="Tests"></a>
   <a href="https://github.com/Kono-o/glypher/releases"><img src="https://img.shields.io/github/downloads/Kono-o/glypher/total?style=flat-square&color=333&labelColor=111" alt="Downloads"></a>
   <a href="https://kono-o.github.io/glypher/"><img src="https://img.shields.io/badge/guide-read-333?style=flat-square&labelColor=111&logo=mdbook&logoColor=white" alt="Developer guide"></a>
@@ -103,6 +103,9 @@ If you rename a contact, the rule follows the change.
 For each rule, choose the animation that plays when a notification arrives, the picture it settles on and
 a separate animation for calls.
 
+Glypher also turns the icon of every app on your phone into a glyph. Pick one as a picture, or switch on
+**Show which app** to have each notification end on the sender's icon.
+
 <table align="center">
   <tr>
     <td width="34%"><img src="docs/media/app-people.gif" alt="Recording: a new rule, choosing a picture from the animals and apps shelves, then the notification and call animations"></td>
@@ -130,6 +133,7 @@ You can play on the screen or turn the phone over to use the matrix.
 
 Start with a blank matrix or open a preset as a **remix**. A remix gives you an editable copy of the original
 layers, so you can change the timing of a firework or replace its burst without losing the preset.
+You can also start from a photo or a GIF, crop it on the matrix and keep drawing from there.
 
 Draw frame by frame, then layer in text, icons, clocks, gauges, particles or another glyph. On the timeline,
 you can set when each layer appears, animate its position with keyframes, adjust its speed or play it backwards.
@@ -221,6 +225,9 @@ If Glypher isn’t installed, calls to the library have no effect.
 
 Nothing’s built-in lighting takes priority over Glypher for ringtones, notifications and charging.
 Open **Hub › Nothing's lights** to see which settings are active and how to turn them off.
+
+For the night, **Hub › Quiet hours** dims or darkens the matrix while calls and alarms still show. You can
+also add Glypher to Quick Settings and switch it on and off from there.
 
 You can check for updates in **Hub › Updates**. To verify an APK, compare its signing certificate fingerprint
 with the one in [SECURITY.md](SECURITY.md).

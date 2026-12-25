@@ -3,6 +3,16 @@
 Versions follow [semantic versioning](https://semver.org). The notes of each GitHub release are
 what the app shows on its Updates page.
 
+## 1.0.0 (2026-12-25)
+
+- App icons on the matrix: every installed app's own icon is turned into a glyph on your phone, and heads the Apps shelf. The bundled marks for well-known apps are now rastered from the real logos.
+- "Their app's icon": choose it for a notification, a call, music or a People & apps rule, and it becomes whichever app it is.
+- Show which app: one switch on People & apps plays the usual notification animation, then the sender's icon.
+- Studio can make a glyph from a photo or a GIF, with crop, three styles and invert.
+- Quiet hours in Hub: dim or darken the matrix overnight; calls and alarms still show.
+- A Quick Settings tile switches Glypher on and off.
+- The app list in pickers opens faster.
+
 ## 0.0.8 (2026-12-24)
 
 - 32 more pictures for people and apps: faces with something floating over them (dreaming, smitten, singing, crying, dizzy and more), people at what they do (listening, on the phone, coffee break, gaming), and app characters (chats, mail, calendar, camera, maps, weather, shopping, alarm).

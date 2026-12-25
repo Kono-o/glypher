@@ -50,6 +50,12 @@ data class GlypherSettings(
     val automation: Boolean = false,
     /** The user has seen the page about Nothing's own lights, so it needs no badge any more. */
     val lightsSeen: Boolean = false,
+    /** Turn the matrix down, or off, between [quietFrom] and [quietTo] (minutes after midnight). */
+    val quiet: Boolean = false,
+    val quietFrom: Int = 23 * 60,
+    val quietTo: Int = 7 * 60,
+    /** Share of the usual brightness during quiet hours; 0 = dark. */
+    val quietLevel: Float = 0.2f,
 )
 
 /** A toy's chosen options and personal best. */
@@ -76,6 +82,10 @@ class SettingsRepository(private val context: Context) {
         val mediaApps = stringPreferencesKey("media_apps")
         val automation = booleanPreferencesKey("automation")
         val lightsSeen = booleanPreferencesKey("lights_seen")
+        val quiet = booleanPreferencesKey("quiet")
+        val quietFrom = intPreferencesKey("quiet_from")
+        val quietTo = intPreferencesKey("quiet_to")
+        val quietLevel = floatPreferencesKey("quiet_level")
         val toys = stringPreferencesKey("toys")
         val lookTurns = stringPreferencesKey("look_turns")
     }
@@ -157,6 +167,10 @@ class SettingsRepository(private val context: Context) {
             p[Keys.autoUpdate] = next.autoUpdate
             p[Keys.automation] = next.automation
             p[Keys.lightsSeen] = next.lightsSeen
+            p[Keys.quiet] = next.quiet
+            p[Keys.quietFrom] = next.quietFrom.coerceIn(0, 24 * 60 - 1)
+            p[Keys.quietTo] = next.quietTo.coerceIn(0, 24 * 60 - 1)
+            p[Keys.quietLevel] = next.quietLevel.coerceIn(0f, 1f)
             p[Keys.mediaApps] = next.mediaApps.entries.joinToString("\n") { "${it.key}\t${if (it.value) 1 else 0}" }
         }
     }
@@ -185,6 +199,10 @@ class SettingsRepository(private val context: Context) {
             autoUpdate = this[Keys.autoUpdate] ?: d.autoUpdate,
             automation = this[Keys.automation] ?: d.automation,
             lightsSeen = this[Keys.lightsSeen] ?: d.lightsSeen,
+            quiet = this[Keys.quiet] ?: d.quiet,
+            quietFrom = this[Keys.quietFrom] ?: d.quietFrom,
+            quietTo = this[Keys.quietTo] ?: d.quietTo,
+            quietLevel = this[Keys.quietLevel] ?: d.quietLevel,
             mediaApps = this[Keys.mediaApps].orEmpty().split('\n').mapNotNull { line -> line.split('\t').takeIf { it.size == 2 }?.let { (k, v) -> k to (v == "1") } }.toMap(),
         )
     }

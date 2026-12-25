@@ -3,4 +3,7 @@
     <string name="toy_name">Glypher</string>
     <string name="toy_summary">Your own scenes and rules from the Glypher studio</string>
     <string name="listener_label">Glypher glyph contexts</string>
+    <string name="tile_label">Glypher</string>
+    <string name="tile_on">On</string>
+    <string name="tile_off">Off</string>
 </resources>

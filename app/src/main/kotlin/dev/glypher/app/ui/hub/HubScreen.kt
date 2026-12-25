@@ -107,6 +107,10 @@ fun HubScreen(runtime: GlypherRuntime, nav: Navigator) {
             SectionHeader("App icon")
             AppIconChoice()
         }
+        item(key = "quiet") {
+            SectionHeader("Quiet hours")
+            QuietHoursRows(s, ::update)
+        }
         item(key = "updates") {
             SectionHeader("Updates")
             Group(listOf { shape: Shape -> NavRow(shape, "Glypher ${BuildConfig.VERSION_NAME}", if (s.autoUpdate) "Checks GitHub for updates" else "Automatic checks are off", leading = { GitHubIcon() }) { nav.go(Routes.UPDATE) } })
@@ -117,7 +121,7 @@ fun HubScreen(runtime: GlypherRuntime, nav: Navigator) {
                 listOf(
                     "Link" to "${link.status} ${link.detail}".trim(),
                     "Toy" to if (toyBound) "bound (live)" else "not the active toy",
-                    "Output" to if (director.outputAllowed) "to the matrix" else "preview only",
+                    "Output" to if (!director.outputAllowed) "preview only" else if (director.quiet) "quiet hours" else "to the matrix",
                     "Frames sent" to link.framesSent.toString(),
                     "Last error" to (link.lastError ?: "none"),
                     "Engine" to if (director.running) "running" else "stopped",

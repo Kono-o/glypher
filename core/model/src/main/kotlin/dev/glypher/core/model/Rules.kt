@@ -24,6 +24,8 @@ data class Profile(
     val idleShuffle: Shuffle? = null,
     /** Glyphs for particular people and apps. They become rules of their own in [expanded]. */
     val who: List<WhoRule> = emptyList(),
+    /** After the notification animation, show the icon of the app that sent it. */
+    val appIcons: Boolean = false,
 ) {
     fun route(from: String, to: String): Transition? = routes[to]?.get(from)
 
@@ -39,7 +41,7 @@ data class Profile(
      */
     fun expanded(): Profile {
         val ready = who.filter { it.enabled && it.isReady }
-        if (ready.isEmpty()) return this
+        if (ready.isEmpty() && !appIcons) return this
         val notification = OnEvent(EventKey.NOTIFICATION)
         val ringing = WhileContext(ContextKey.CALL_RINGING)
         val messages = { like: Rule? -> ready.mapNotNull { it.messageRule(like) } }
@@ -53,10 +55,20 @@ data class Profile(
                 rules.forEachIndexed { i, rule ->
                     if (i == firstCall) addAll(calls(rule))
                     if (i == firstMessage) addAll(messages(rule))
-                    add(rule)
+                    add(if (appIcons && rule.trigger == notification) rule.withAppIcon() else rule)
                 }
             },
         )
+    }
+
+    /**
+     * The rule's own glyph becomes the intro, and the sender's icon what stays. It takes the matrix over,
+     * because an icon drawn on top of a clock can't be read. Per-app choices still win.
+     */
+    private fun Rule.withAppIcon(): Rule {
+        // A rule already set to the icon has no other glyph to lead in with.
+        val lead = action.enterSceneId ?: action.sceneId.takeIf { it != IconIds.THEIRS }
+        return copy(action = action.copy(sceneId = IconIds.THEIRS, enterSceneId = lead, shuffle = null, mode = DisplayMode.TAKEOVER))
     }
 
     companion object {

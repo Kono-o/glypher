@@ -1,6 +1,9 @@
 package dev.glypher.engine
 
+import dev.glypher.core.model.ContextKey
+import dev.glypher.core.rules.QuietHours
 import dev.glypher.core.matrix.Frame
+import dev.glypher.core.model.IconIds
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.Scene
 import dev.glypher.core.model.Shuffle
@@ -45,6 +48,8 @@ data class DirectorState(
     val nextWakeInMs: Long? = null,
     /** False when the picture is only mirrored in the app because another AOD toy owns the matrix. */
     val outputAllowed: Boolean = false,
+    /** Quiet hours are turning the matrix down or off. */
+    val quiet: Boolean = false,
     /** Which stage of the state machine is showing: intro, loop, outro, and any hand-over. */
     val presentation: Presenter.Status = Presenter.Status(null, null, null, null),
 )
@@ -101,6 +106,8 @@ class Director(
     private var lastReassertAt = 0L
     private var showing = false
     private var toyBound = false
+    /** 1, or how far quiet hours turn the matrix down right now. */
+    private var quietFactor = 1f
     private var playing = false
     private val ruleEngine = RuleEngine(sceneCycleMs = { id -> sceneMap[id]?.let(SceneTiming::onceLength) })
     /** Scenes that threw while rendering, with when we last logged it (to avoid log spam). */
@@ -154,7 +161,7 @@ class Director(
     /** Called by the AOD toy on each EVENT_AOD: mirror the current picture on the toy channel. */
     fun pushToToy() {
         scope.launch(dispatcher) {
-            if (outputAllowed()) driver.submit(MatrixChannel.TOY, _state.value.frame, currentSettings.brightness * ambient)
+            if (outputAllowed()) driver.submit(MatrixChannel.TOY, _state.value.frame, currentSettings.brightness * ambient * quietFactor)
         }
     }
 
@@ -210,13 +217,14 @@ class Director(
         val ruleIndex = profile.rules.withIndex().associate { it.value.id to it.index }
         val target = decision.base?.let { d ->
             val action = d.ruleId?.let { id -> profile.rules.firstOrNull { it.id == id }?.action }
+            fun pick(id: String) = IconIds.resolve(id, d.app) { it in sceneMap }
             Presenter.Target(
                 key = d.ruleId ?: IDLE_KEY,
                 arrivals = profile.routes[d.ruleId ?: IDLE_KEY].orEmpty(),
-                sceneId = d.sceneId,
+                sceneId = pick(d.sceneId),
                 since = d.since,
-                enterSceneId = action?.enterSceneId,
-                exitSceneId = action?.exitSceneId,
+                enterSceneId = action?.enterSceneId?.let(::pick),
+                exitSceneId = action?.exitSceneId?.let(::pick),
                 transition = action?.transition ?: Transition.AUTO,
                 leave = action?.exitTransition ?: Transition.AUTO,
                 introHandover = action?.introHandover ?: Transition.AUTO,
@@ -227,7 +235,7 @@ class Director(
         val overlays = decision.overlays.mapNotNull { d ->
             val action = profile.rules.firstOrNull { it.id == d.ruleId }?.action
             val endsIn = engineState.activations[d.ruleId]?.expiresAt?.let { it - now }
-            sceneMap[d.sceneId]?.let {
+            sceneMap[IconIds.resolve(d.sceneId, d.app) { it in sceneMap }]?.let {
                 Presenter.Overlay(it, (now - d.since).coerceAtLeast(0), endsIn, action?.transition ?: Transition.AUTO, action?.exitTransition ?: Transition.AUTO)
             }
         }
@@ -243,18 +251,28 @@ class Director(
         // The picture is always computed for the in-app mirror, but it only reaches the hardware
         // when Glypher owns the matrix. Otherwise the app channel would cover the user's chosen toy.
         val allowed = outputAllowed()
-        if (dark || !allowed) {
+        val hours = QuietHours(s.quietFrom, s.quietTo).takeIf { s.quiet }
+        val minuteOfDay = localMinute.mod(QuietHours.DAY.toLong()).toInt()
+        val quiet = hours?.covers(minuteOfDay) == true
+        // A call or an alarm is worth seeing even when the matrix is otherwise dark.
+        val urgent = snapshot.isActive(ContextKey.CALL_RINGING) || snapshot.isActive(ContextKey.ALARM_RINGING)
+        quietFactor = when {
+            !quiet -> 1f
+            urgent -> s.quietLevel.coerceAtLeast(URGENT_LEVEL)
+            else -> s.quietLevel
+        }
+        if (dark || !allowed || quietFactor == 0f) {
             if (showing && !playing) driver.clear(MatrixChannel.APP)
             showing = false
         } else {
             val reassertDue = s.reassertMs > 0 && now - lastReassertAt >= s.reassertMs
             if (reassertDue) { driver.invalidate(); lastReassertAt = now }
-            driver.submit(MatrixChannel.APP, frame, s.brightness * ambient)
+            driver.submit(MatrixChannel.APP, frame, s.brightness * ambient * quietFactor)
             lastSubmitAt = now
             showing = true
         }
         _state.value = _state.value.copy(
-            decision = decision, trace = evaluation.trace, frame = frame, outputAllowed = allowed, presentation = out.status,
+            decision = decision, trace = evaluation.trace, frame = frame, outputAllowed = allowed, presentation = out.status, quiet = quiet,
         )
 
         // When must we wake next?
@@ -271,7 +289,8 @@ class Director(
             val shuffle = if (d.ruleId == null) profile.idleShuffle else profile.rules.firstOrNull { it.id == d.ruleId }?.action?.shuffle
             shuffle?.everyMinutes?.takeIf { it > 0 }?.let { now + LookPicker.minutesLeft(localMinute, it) * 60_000 - wall.mod(60_000L) }
         }.minOrNull()
-        return listOfNotNull(renderWake, expiryWake, holdWake, reassertWake, turnWake).minOrNull()
+        val quietWake = hours?.minutesUntilChange(minuteOfDay)?.let { now + it * 60_000L - wall.mod(60_000L) }
+        return listOfNotNull(renderWake, expiryWake, holdWake, reassertWake, turnWake, quietWake).minOrNull()
     }
 
     /** Frames reach the hardware only while Glypher is the active Always-on Glyph Toy. */
@@ -279,6 +298,7 @@ class Director(
 
     private companion object {
         const val ERROR_RETRY_MS = 5_000L
+        const val URGENT_LEVEL = 0.25f
         const val IDLE_KEY = Profile.IDLE_KEY
     }
 }

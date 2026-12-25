@@ -178,25 +178,6 @@ Thumbs up @150 a b a^ b^ a^*1 b*2 a*3
 Peace @190 a:500 ak a aj a*1 a*2
 Rock on @140 a b ak bk aj bj
 Muscle @170 a:300 b b^ b*1 b*2 b*3 a
-WhatsApp @95 a:680 b c b a:220 d e d
-Instagram @90 a:720 b c d:110 c b a:210 e
-Discord @140 a:520 b:320 a c:320 a d:100 e:70 d:90
-Telegram @95 a:600 a< b^> c^> d^> e^> a^> a^
-Messenger @150 a b a^ bs a{ b}
-Signal @170 a b ar1 br1 a^ b
-Snapchat @190 a az1 a^ ak aj as
-X @110 a b an ae a|n a:400 ag2 ag4
-Reddit @190 a:500 ak ah a aj as
-Facebook @130 a:600 b an ae an a ag3
-YouTube @140 a:400 b a] a b] as
-TikTok @110 a b a< b> a^ b^ ak bj
-Spotify @140 a a{ b b} a] b[
-Gmail @190 a b ah2 bh as a^
-Slack @130 a b ar6 br6 ap bp ar1
-LinkedIn @150 a:500 b an ae an a^
-Twitch @130 a b a{ b{ a^ bs
-GitHub @190 a:600 b ak a aj a*1
-Photos @120 a:500 b ai:70 a ag2 ag3 ag4
 Bank @220 a b ag1 ag2 ag3 ag4
 Work @200 a:500 b as b^ a^ ak
 Parcel @180 a:400 b as a^ a^ as ak

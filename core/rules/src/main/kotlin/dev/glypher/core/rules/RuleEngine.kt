@@ -33,6 +33,8 @@ data class Display(
     /** Null for the profile's idle scene. */
     val ruleId: String?,
     val since: Long,
+    /** The app this is about (who sent the message, is calling or playing), when there is one. */
+    val app: String? = null,
 )
 
 /** The engine's answer: a base scene (takeover or idle) plus overlays drawn on top, bottom to top. */
@@ -128,7 +130,7 @@ class RuleEngine(
         activations.keys.retainAll(ruleIds)
 
         // 2. Determine which rules are active, in priority order.
-        data class Candidate(val rule: Rule, val since: Long, val sceneId: String)
+        data class Candidate(val rule: Rule, val since: Long, val sceneId: String, val app: String?)
         val candidates = ArrayList<Candidate>()
         val claimed = HashSet<ContextEvent>()
 
@@ -151,8 +153,8 @@ class RuleEngine(
                     val look = { started(rule.id); choice?.sceneId ?: lookOf(rule, starts, localMinute) }
                     when {
                         choice != null && choice.sceneId == null -> trace += RuleTrace(rule.id, RuleStatus.CONDITIONS_FALSE, "Set to show nothing for ${choice.label}")
-                        contextOk && conditionsOk -> candidates += Candidate(rule, shownAt ?: now, look())
-                        held -> candidates += Candidate(rule, shownAt, look())
+                        contextOk && conditionsOk -> candidates += Candidate(rule, shownAt ?: now, look(), appOf(rule, snapshot, event = null))
+                        held -> candidates += Candidate(rule, shownAt, look(), appOf(rule, snapshot, event = null))
                         !contextOk -> trace += RuleTrace(rule.id, RuleStatus.INACTIVE, "${nameOf(trigger)} is not active")
                         else -> trace += RuleTrace(rule.id, RuleStatus.CONDITIONS_FALSE, "Conditions not met")
                     }
@@ -182,7 +184,7 @@ class RuleEngine(
                     }
                     val activation = activations[rule.id]
                     when {
-                        activation != null -> candidates += Candidate(rule, activation.startedAt, activation.sceneId ?: rule.action.sceneId)
+                        activation != null -> candidates += Candidate(rule, activation.startedAt, activation.sceneId ?: rule.action.sceneId, appOf(rule, snapshot, activation.event))
                         coolingDown -> trace += RuleTrace(rule.id, RuleStatus.COOLDOWN, "Cooling down until $coolingUntil")
                         else -> trace += RuleTrace(rule.id, RuleStatus.INACTIVE, "No ${nameOf(trigger)} event")
                     }
@@ -201,12 +203,12 @@ class RuleEngine(
         val idleSceneId = profile.idleSceneId?.let { id -> pick(Profile.IDLE_KEY, profile.idleShuffle, starts, localMinute) ?: id }
         val idleSince = if (baseCandidate == null && idleSceneId != null) previous.idleSince ?: now else null
         val base = when {
-            baseCandidate != null -> Display(baseCandidate.sceneId, baseCandidate.rule.id, baseCandidate.since)
+            baseCandidate != null -> Display(baseCandidate.sceneId, baseCandidate.rule.id, baseCandidate.since, baseCandidate.app)
             idleSceneId != null && idleSince != null -> Display(idleSceneId, null, idleSince)
             else -> null
         }
         // Overlays are drawn bottom-to-top, so the highest priority goes last.
-        val overlays = shownOverlays.reversed().map { Display(it.sceneId, it.rule.id, it.since) }
+        val overlays = shownOverlays.reversed().map { Display(it.sceneId, it.rule.id, it.since, it.app) }
 
         // 4. Bookkeeping: what is shown now, what stopped showing.
         val shownIds = buildSet {
@@ -277,6 +279,14 @@ class RuleEngine(
         // People first: "Sam" is more specific than "WhatsApp".
         return rule.action.variants.firstOrNull { it.match == LookVariant.Match.PERSON && person != null && it.value.trim().equals(person.trim(), ignoreCase = true) }
             ?: rule.action.variants.firstOrNull { it.match == LookVariant.Match.APP && it.value == app }
+    }
+
+    /** The app behind [rule] right now: the event's sender, or whoever is calling, playing or delivering. */
+    private fun appOf(rule: Rule, snapshot: ContextSnapshot, event: ContextEvent?): String? = event?.sourcePackage ?: when ((rule.trigger as? WhileContext)?.context) {
+        ContextKey.CALL_RINGING, ContextKey.CALL_ACTIVE -> snapshot.values["call.app"]
+        ContextKey.MEDIA_PLAYING -> snapshot.values["media.app"]
+        ContextKey.LIVE_PROGRESS -> snapshot.values["progress.app"]
+        else -> null
     }
 
     private fun expiryFor(rule: Rule, sceneId: String, now: Long): Long? = when (val d = rule.action.duration) {

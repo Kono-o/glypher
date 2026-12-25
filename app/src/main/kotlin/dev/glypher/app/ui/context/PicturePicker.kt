@@ -34,6 +34,7 @@ import dev.glypher.app.ui.press
 import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.GlypherColors
+import dev.glypher.core.model.IconIds
 import dev.glypher.core.model.Scene
 import dev.glypher.core.model.SceneCategory
 import dev.glypher.core.render.BuiltInPresets
@@ -57,17 +58,25 @@ internal fun PicturePickerDialog(
     val tabs = listOf("All pictures") + PortraitPresets.shelves + listOf(made, "My glyphs", "Everything")
     var tab by remember { mutableIntStateOf(if (animations) tabs.indexOf(made) else 0) }
     var query by remember { mutableStateOf("") }
+    val ids = remember(scenes) { scenes.mapTo(HashSet()) { it.id } }
     val shown = remember(scenes, tab, query) {
         val words = query.trim()
         ordered(scenes, category, tag).filter { s ->
             val here = when {
                 words.isNotEmpty() || tabs[tab] == "Everything" -> true
                 tab == 0 -> s.category == SceneCategory.PORTRAIT && BuiltInPresets.isBuiltIn(s.id)
-                tab <= PortraitPresets.shelves.size -> PortraitPresets.shelfOf(s) == tabs[tab]
+                tab <= PortraitPresets.shelves.size -> s.id != IconIds.THEIRS && PortraitPresets.shelfOf(s) == tabs[tab]
                 tabs[tab] == made -> s.category == category
                 else -> !dev.glypher.core.model.AppIds.isReadOnly(s.id)
             }
             here && (words.isEmpty() || listOf(s.name, s.description, s.tags.joinToString(" ")).any { it.contains(words, true) })
+        }.let { found ->
+            if (words.isNotEmpty() || tabs[tab] != "Apps") found
+            // Installed apps first, with their own icons; a bundled mark only for an app that isn't here.
+            else found.filter { s -> PortraitPresets.brandApp(s.id)?.let { IconIds.of(it) in ids } != true }.sortedBy { !IconIds.isIcon(it.id) }
+        }.let { found ->
+            val theirs = scenes.firstOrNull { it.id == IconIds.THEIRS }
+            if (words.isNotEmpty() || theirs == null || tab != 0 && tabs[tab] != "Apps") found else listOf(theirs) + found.filter { it.id != IconIds.THEIRS }
         }
     }
     val t = rememberPreviewTime()

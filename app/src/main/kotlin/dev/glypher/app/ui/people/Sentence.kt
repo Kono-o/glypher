@@ -24,6 +24,8 @@ import dev.glypher.app.ui.LocalScenes
 import dev.glypher.app.ui.ScenePreview
 import dev.glypher.app.ui.theme.GlypherColors
 import dev.glypher.core.model.EventKey
+import dev.glypher.core.model.IconIds
+import dev.glypher.core.model.Scene
 import dev.glypher.core.model.OnEvent
 import dev.glypher.core.model.Profile
 import dev.glypher.core.model.WhoRule
@@ -32,6 +34,9 @@ import dev.glypher.core.render.RenderContext
 /** The glyph the user chose for notifications in Events: what a rule's messages play unless it has its own. */
 internal fun usualSignal(profile: Profile?): String? =
     profile?.rules?.firstOrNull { it.trigger == OnEvent(EventKey.NOTIFICATION) && !it.id.startsWith(WhoRule.PREFIX) }?.action?.sceneId
+
+/** The glyph [id] as this rule would show it: "their app's icon" becomes its first app's. */
+internal fun WhoRule.shown(id: String?, scenes: Map<String, Scene>): Scene? = id?.let { scenes[IconIds.resolve(it, allApps.firstOrNull()) { icon -> icon in scenes }] }
 
 /**
  * The whole rule as one sentence, the way Nothing's Essential Notifications put it: "When **Sam** sends me
@@ -55,8 +60,9 @@ internal fun RuleSentence(rule: WhoRule, usual: String?, t: Long, ctx: RenderCon
         fun white(s: String) = withStyle(SpanStyle(color = GlypherColors.White)) { append(s) }
         fun glyph(id: String?) {
             val key = "glyph:${length}"
-            place(key) { ScenePreview(scenes[id], t, ctx, px) }
-            appendInlineContent(key, scenes[id]?.name ?: "glyph")
+            val scene = rule.shown(id, scenes)
+            place(key) { ScenePreview(scene, t, ctx, px) }
+            appendInlineContent(key, scene?.name ?: "glyph")
         }
         fun apps() {
             if (rule.allApps.isEmpty()) { white("any app"); return }

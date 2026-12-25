@@ -57,11 +57,15 @@ import kotlinx.coroutines.withContext
 
 internal class InstalledApp(val id: String, val name: String, val icon: ImageBitmap)
 
+private val appPictures = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.graphics.ImageBitmap>()
+
 internal fun installedApps(context: Context): List<InstalledApp> {
     val pm = context.packageManager
+    // An app's path changes when it is updated, so a stale icon is never reused.
+    fun picture(info: android.content.pm.ResolveInfo) = appPictures.getOrPut(info.activityInfo.applicationInfo.sourceDir + info.activityInfo.packageName) { info.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }
     return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
         .distinctBy { it.activityInfo.packageName }.filter { it.activityInfo.packageName != context.packageName }
-        .map { InstalledApp(it.activityInfo.packageName, it.loadLabel(pm).toString(), it.loadIcon(pm).toBitmap(96, 96).asImageBitmap()) }
+        .map { InstalledApp(it.activityInfo.packageName, it.loadLabel(pm).toString(), picture(it)) }
         .sortedBy { it.name.lowercase() }
 }
 

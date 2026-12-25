@@ -112,9 +112,9 @@ fun WhoScreen(runtime: GlypherRuntime, id: String, nav: Navigator) {
                     // What their message plays: the notification animation, then their picture.
                     val usual = profile.rules.firstOrNull { it.trigger == OnEvent(EventKey.NOTIFICATION) && !it.id.startsWith(WhoRule.PREFIX) }?.action?.sceneId
                     Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        GlyphSlot("Notification", scenes[rule.signalSceneId ?: usual], rule.signalSceneId == null, "Usual", t, ctx, Modifier.weight(1f)) { asking = Asking.SIGNAL }
-                        GlyphSlot("Then", scenes[rule.messageSceneId], rule.messageSceneId == null, "No picture", t, ctx, Modifier.weight(1f)) { asking = Asking.MESSAGE }
-                        GlyphSlot("Calls", scenes[rule.callSceneId], rule.callSceneId == null, "Usual", t, ctx, Modifier.weight(1f)) { asking = Asking.CALL }
+                        GlyphSlot("Notification", rule.shown(rule.signalSceneId ?: usual, scenes), rule.signalSceneId == null, "Usual", t, ctx, Modifier.weight(1f)) { asking = Asking.SIGNAL }
+                        GlyphSlot("Then", rule.shown(rule.messageSceneId, scenes), rule.messageSceneId == null, "No picture", t, ctx, Modifier.weight(1f)) { asking = Asking.MESSAGE }
+                        GlyphSlot("Calls", rule.shown(rule.callSceneId, scenes), rule.callSceneId == null, "Usual", t, ctx, Modifier.weight(1f)) { asking = Asking.CALL }
                     }
                 }
             }

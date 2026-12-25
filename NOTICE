@@ -20,9 +20,10 @@ Matrix fonts: the proportional and serif pixel fonts were rasterised from DejaVu
 Octicons (the GitHub mark in About): MIT License, Copyright (c) GitHub, Inc. The mark itself is a
   trademark of GitHub, Inc.
 
-The People & apps pictures include small dot drawings that refer to apps (WhatsApp, Instagram,
-Discord, Telegram and others) so that people can tell them apart. Those names and logos are trademarks of
-their owners, who have nothing to do with Glypher.
+The People & apps pictures include marks for well-known apps (WhatsApp, Instagram, Discord, Telegram
+  and others), rastered from the icon paths of Simple Icons 13.21.0 (https://simpleicons.org, CC0 1.0),
+  so that people can tell them apart. Glyphs of installed apps are made on the phone from those apps'
+  own icons. The names and logos are trademarks of their owners, who have nothing to do with Glypher.
 
 No source code was copied from other Glyph projects. Format and platform facts are credited in
 docs/RESEARCH.md. "Nothing" and "Glyph" are trademarks of Nothing Technology Limited; Glypher is

@@ -1,6 +1,11 @@
 package dev.glypher.app.ui.studio
 
 import dev.glypher.app.ui.theme.DotStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +39,7 @@ import dev.glypher.app.ui.Choices
 import dev.glypher.app.ui.ConnectedEvent
 import dev.glypher.core.model.AppIds
 import dev.glypher.core.model.AppPack
+import dev.glypher.core.model.IconIds
 import dev.glypher.app.ui.ExportIcon
 import dev.glypher.app.ui.GlyphContext
 import dev.glypher.app.ui.hub.rememberExport
@@ -102,20 +108,37 @@ private fun Library(runtime: GlypherRuntime, nav: Navigator, onOpen: (Scene) -> 
     val export = rememberExport(runtime)
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(0) }
+    var newMenu by remember { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+    val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> picked = uri }
     val order = remember { BuiltInPresets.scenes.map { it.id } }
     val shown = remember(scenes, filter, query) {
-        scenes.filter { scene ->
+        // "Their app's icon" stands for whoever sends something: there is nothing in it to edit.
+        scenes.filter { it.id != IconIds.THEIRS }.filter { scene ->
             val preset = AppIds.isReadOnly(scene.id)
             val terms = listOf(scene.name, categoryTitle(scene.category), scene.description) + scene.tags +
                 GlyphContext.entries.filter { it.category == scene.category }.map { it.title }
             (filter == 0 || (filter == 2) == preset) && terms.any { it.contains(query.trim(), true) }
-        }.sortedWith(compareBy({ AppIds.isReadOnly(it.id) }, { !AppIds.isApp(it.id) }, { order.indexOf(it.id) }, { it.name }))
+        }.sortedWith(compareBy({ AppIds.isReadOnly(it.id) }, { IconIds.packageOf(it.id) != null }, { !AppIds.isApp(it.id) }, { order.indexOf(it.id) }, { it.name }))
     }
 
     Page("Studio", null, actions = {
         Pill("Import", onClick = import)
         Spacer(Modifier.width(8.dp))
-        Pill("+ New", primary = true, onClick = onNew)
+        Box {
+            Pill("+ New", primary = true) { newMenu = true }
+            DropdownMenu(newMenu, { newMenu = false }, containerColor = GlypherColors.Card) {
+                DropdownMenuItem({ Text("Blank glyph") }, { newMenu = false; onNew() })
+                DropdownMenuItem({ Text("From a photo or GIF") }, {
+                    newMenu = false
+                    try {
+                        pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        android.util.Log.w("Glypher", "No picture picker", e)
+                    }
+                })
+            }
+        }
     }) {
         item("search") { SearchField("Search by glyph or event", query) { query = it } }
         item("filters") { Choices(listOf("All", "My glyphs", "Presets"), filter) { filter = it } }
@@ -158,6 +181,9 @@ private fun Library(runtime: GlypherRuntime, nav: Navigator, onOpen: (Scene) -> 
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+    }
+    picked?.let { uri ->
+        PictureImportDialog(runtime, uri, { picked = null }) { scene -> picked = null; onOpen(scene) }
     }
 }
 

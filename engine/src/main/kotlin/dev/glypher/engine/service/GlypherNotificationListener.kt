@@ -182,7 +182,9 @@ class GlypherNotificationListener : NotificationListenerService() {
 
     private fun inspect(sbn: StatusBarNotification, posted: Boolean) {
         if (sbn.packageName == packageName) return
-        val hub = GlypherRuntime.get(this).hub
+        val runtime = GlypherRuntime.get(this)
+        if (posted) runtime.icons.need(sbn.packageName)
+        val hub = runtime.hub
         val n = sbn.notification
         val extras = n.extras
 

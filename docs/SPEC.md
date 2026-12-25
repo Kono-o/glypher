@@ -127,8 +127,11 @@ Priorities: **P0** = MVP (v0.1), **P1** = v0.2-0.3, **P2** = later.
   life, spiral, comet, noise field, fire.
 - **Live mirror** (P0): toggle to show the editor canvas on the real matrix while editing.
 - **Undo/redo** (P0), autosave drafts.
-- **Import** (P1): image / GIF / short video → 13 × 13 with crop circle, threshold, ordered dither,
-  Floyd–Steinberg, brightness/contrast; GIF/video frames become a frames layer.
+- **Import a picture** (+ New › From a photo or GIF): the system photo picker, then a live matrix
+  preview. Drag and pinch to crop; read as Shades (levels of light), Bold (on/off, threshold chosen
+  from the picture) or Dots (Floyd–Steinberg); Invert. Levels are stretched automatically. A GIF
+  becomes up to 60 frames (the first 12 MB of file at most; larger ones import as a still). "Open in
+  Studio" saves it as one of the user's glyphs with one frames layer. Video import is P2.
 - **Keyframe tweening** (P2): move/fade/rotate a layer between keyframes.
 - **Scripting layer** (P2): sandboxed JS (QuickJS) `frame(t, ctx) → pixels`, with CPU time budget.
 
@@ -201,6 +204,10 @@ connected apps, §6.9). Fallback syntax `{name:default}`. P1: `date`, `notif.cou
   glyph, otherwise it does nothing. Rules run just above the general notification and ringing rules,
   in list order, so they beat those but not an alarm; a message a rule claims doesn't also start the
   general notification rule. "Try a message" and "Try a call" play the rule. The simulator lists them.
+- **Show which app** (switch on People & apps, `Profile.appIcons`, off by default): every ordinary
+  notification plays its usual animation and then holds the sender's app icon, taking the matrix over.
+  The event's own choices are untouched: its glyph is used as the intro (an intro the user set stays,
+  and the icon replaces the main glyph). Per-app and per-person glyphs and People & apps rules win.
 - **Aliases**: a rule's names are one person's names (or several people). Each name can be tied to
   apps (`WhoRule.nameApps`): it then counts only in those apps, whatever the rule's app list says;
   untied names count in the rule's apps. Picking someone from "Wrote or called lately" ties the name to
@@ -309,9 +316,11 @@ them afterwards. Unverified on 4a Pro (spike S7).
 
 ### 6.11 Settings (P0)
 
-Master switch; global brightness; clock format (12-hour, 24-hour, like the phone); max fps (default 30); re-assert interval (default 3 s; 0 = off);
-preview-only mode; keep animating with screen off (P1, warns about battery); quiet hours (P1;
-optionally follow Nothing's Glyph bedtime); diagnostics (link status, frames sent, last error,
+Master switch (on Home, and as a Quick Settings tile the user can add); global brightness; clock format (12-hour, 24-hour, like the phone); max fps (default 30); re-assert interval (default 3 s; 0 = off);
+preview-only mode; keep animating with screen off (P1, warns about battery); quiet hours (Hub: off by
+default, 23:00 to 07:00; the matrix is Dim 20%, Very dim 8% or Dark meanwhile; calls and alarms still
+show, at 25% at least; toys opened by hand are unaffected; following Nothing's Glyph bedtime is P2);
+diagnostics (link status, frames sent, last error,
 rule trace, event log; export as text).
 
 ### 6.15 Signals and pictures
@@ -323,6 +332,16 @@ rule trace, event log; export as text).
   apps, symbols, objects, shapes. Each is one to six drawings plus a script of moves (shift, squash,
   lean, turn, wave, glint, sparks…) giving at least four different frames. The picture picker shows
   them by shelf, then the event's own glyphs, the user's and everything.
+- **App icons as glyphs** (`icon.<package>`): every app with a launcher icon, plus any other that
+  sends a notification, is rastered on the device from its own icon: the themed (monochrome) layer
+  when the app ships one, otherwise the mark lifted off its background colour. The shape is fitted to
+  the round matrix and snapped to whole LEDs. They are read-only (remix to change), are redone when an
+  app is updated, and head the Apps shelf. The 19 bundled brand marks (rastered from Simple Icons)
+  are offered only for apps that aren't installed.
+- **Their app's icon** (`icon.app`): a choice wherever an event knows its app (notifications, calls,
+  music, progress) and in People & apps. It becomes the sending app's icon when the moment happens;
+  if that app has no glyph, a stand-in tile shows. On an event's Loop slot it also switches the event
+  to "Transition in", since an icon drawn over a clock can't be read.
 
 ### 6.13 Toys and tools
 

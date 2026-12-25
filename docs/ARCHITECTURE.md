@@ -179,6 +179,17 @@ Properties: pure, deterministic, O(rules + events), fully unit-tested (`RuleEngi
 - Hostile input never throws or hangs: generator params are clamped (`sanitize`), bad frame data
   decodes blank (`Frame.fromBase64OrBlank`); `RobustnessTest` fuzzes thousands of random scenes.
 
+- **App icons** (`IconRaster`, pure JVM): `fromAlpha` / `fromLayers` / `fromFlat` separate a logo from
+  its background into a coverage map; `frame` centres its bounding box, scales it to fit the grid and
+  the round edge, tries a few slightly smaller sizes and keeps the one with the fewest half-covered
+  LEDs, then quantises to off / half / full with dimmer interiors. `:engine`'s `AppIcons` renders the
+  drawables, caches frames per `lastUpdateTime` in `filesDir/app-icons.txt` (bump `VERSION` when the
+  rastering changes), watches package broadcasts and publishes `icon.*` scenes, which
+  `LibraryRepository.scenes` merges in without storing them. `icon.app` is resolved by `Director` from
+  `Display.app` (`IconIds.resolve`). `ImageRaster` does the same job for photos and GIF frames.
+- **Quiet hours** (`core/rules/QuietHours`) scale the output brightness in `Director`, which also
+  wakes at the next boundary.
+
 ### 6a. Presentation state machine (`core/render/Presenter.kt`)
 
 The rule engine stays derived-state (it says *what* should show); the presenter, called by the
@@ -251,7 +262,7 @@ an "experimental" toggle; gated on spike S7.
   The JSON columns hold the canonical `.glyph` model (`GlyphJson`), so storage and export never
   drift. Decoding is lenient (unknown keys ignored); corrupt rows are skipped.
 - **DataStore** `settings`: master switch, brightness, max fps, active profile, preview-only,
-  re-assert interval, onboarding state, clock format, and whose turn it is among shuffled glyphs.
+  re-assert interval, onboarding state, clock format, quiet hours, and whose turn it is among shuffled glyphs.
 - Built-ins (`builtin.*` ids) are seeded with `INSERT OR IGNORE` and are read-only; edits go to a
   duplicate.
 - **`GlyphVault`** mirrors the user's glyphs and projects to files, 1.5 s after a change. The database stays the truth. Files are
@@ -370,6 +381,8 @@ audio ──MediaExtractor/MediaCodec decode──▶ PCM ──MediaCodec Opus 
   are data with size limits, and apps get nothing back but reply codes and whether Glypher is the chosen toy. What apps send
   stays on the phone and is never logged. Broadcasts can't be traced to a sender, so they are off by default and reach only
   projects.
+- App icons are read and rastered on the device; which apps are installed never leaves it. Pictures
+  for import come from the system photo picker, which needs no storage permission.
 - Imported `.glyph` files are data only; the script layer (P2) runs in a QuickJS sandbox with CPU
   and memory budgets and no host APIs.
 

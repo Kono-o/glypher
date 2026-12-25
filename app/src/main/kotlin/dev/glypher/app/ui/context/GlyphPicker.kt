@@ -29,6 +29,7 @@ import dev.glypher.app.ui.groupShape
 import dev.glypher.app.ui.rememberPreviewContext
 import dev.glypher.app.ui.rememberPreviewTime
 import dev.glypher.app.ui.theme.GlypherColors
+import dev.glypher.core.model.IconIds
 import dev.glypher.core.model.Scene
 import dev.glypher.core.model.SceneCategory
 import dev.glypher.core.model.AppIds
@@ -54,7 +55,8 @@ internal fun FullDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
 internal fun ordered(scenes: List<Scene>, category: SceneCategory?, tag: String): List<Scene> {
     val order = BuiltInPresets.scenes.withIndex().associate { it.value.id to it.index }
     return scenes.sortedWith(
-        compareBy({ AppIds.isReadOnly(it.id) && !(tag.isNotEmpty() && tag in it.tags) }, { it.category != category }, { order[it.id] ?: -1 }, { it.name.lowercase() }),
+        // The many app icons go after everything else.
+        compareBy({ IconIds.packageOf(it.id) != null }, { AppIds.isReadOnly(it.id) && !(tag.isNotEmpty() && tag in it.tags) }, { it.category != category }, { order[it.id] ?: -1 }, { it.name.lowercase() }),
     )
 }
 
